@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -69,6 +70,12 @@ func RunConfig(ctx context.Context, opts ConfigOptions) error {
 	render.FillCloud(old, paths)
 	fillEnvOnly(s, paths)
 	fillEnvOnly(old, paths)
+	// services.mapping.enabled lives in config.yaml, and that file decides it:
+	// seeded onto both, the form opens on what is running and the diff shows
+	// only what this edit changes.
+	doc := configDoc(opts.Home.ConfigYAML())
+	seedMapping(s, doc)
+	seedMapping(old, doc)
 
 	// A state change does not migrate what is already stored, and the new
 	// backend would look empty. Say so before asking, not after writing.
@@ -79,6 +86,15 @@ func RunConfig(ctx context.Context, opts ConfigOptions) error {
 
 	if err := section.Ask(opts.UI, s); err != nil {
 		return err
+	}
+
+	// Rotation is the one edit whose effect the diff cannot show: the tokens
+	// are masked there, and the new values do not exist yet. Name them, and
+	// what rotating costs, before asking to write.
+	if rotated := rotatedTokens(old, s); len(rotated) > 0 {
+		fmt.Fprintf(out, "Regenerating %s.\n", strings.Join(rotated, ", "))
+		fmt.Fprintln(out, "Each new value is written to core/.env and to the sidecar's own file, and both containers are recreated with it.")
+		fmt.Fprintln(out, "Any other client still holding an old token is refused until it is updated.")
 	}
 
 	// Same gate as init: the service refuses to boot without a webhook.
@@ -238,9 +254,13 @@ func fillEnvOnly(s *state.State, p render.EnvPaths) {
 	iac := render.ReadEnv(p.IAC)
 	s.Git.User = first(s.Git.User, core["GIT_USER"])
 	s.Git.Token = first(s.Git.Token, core["GIT_TOKEN"])
-	s.LLM.Credentials = fillFrom(s.LLM.Credentials, core)
-	s.Storage.Credentials = fillFrom(s.Storage.Credentials, core)
-	s.Storage.BackendCredentials = fillFrom(s.Storage.BackendCredentials, iac)
+	// Everything the file holds, minus the keys a state field of its own owns:
+	// the credential maps are keyed by whatever is in the file, and the
+	// renderer merges them last, so a swept-up copy outranks the field. That
+	// is how a token cleared for rotation came back unchanged.
+	s.LLM.Credentials = fillFrom(s.LLM.Credentials, core, render.ReservedCoreKeys())
+	s.Storage.Credentials = fillFrom(s.Storage.Credentials, core, render.ReservedCoreKeys())
+	s.Storage.BackendCredentials = fillFrom(s.Storage.BackendCredentials, iac, render.ReservedIACKeys())
 	s.Engine.Binary = first(s.Engine.Binary, iac["IAC_BINARY"])
 	s.Notifications.SlackWebhookURL = first(s.Notifications.SlackWebhookURL, render.ReadEnv(p.Notifications)["SLACK_WEBHOOK_URL"])
 	s.Mapping.Prefix = first(s.Mapping.Prefix, render.ReadEnv(p.Mapping)["MAPPING_PREFIX_IDENTIFIER"])
@@ -248,7 +268,7 @@ func fillEnvOnly(s *state.State, p render.EnvPaths) {
 
 // fillFrom copies the env vars m does not already hold, so a key the user
 // cleared on purpose in this run stays cleared.
-func fillFrom(m, vars map[string]string) map[string]string {
+func fillFrom(m, vars map[string]string, reserved []string) map[string]string {
 	if len(vars) == 0 {
 		return m
 	}
@@ -256,6 +276,9 @@ func fillFrom(m, vars map[string]string) map[string]string {
 		m = map[string]string{}
 	}
 	for k, v := range vars {
+		if slices.Contains(reserved, k) {
+			continue
+		}
 		if _, ok := m[k]; !ok {
 			m[k] = v
 		}

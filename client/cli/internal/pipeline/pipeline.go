@@ -93,7 +93,7 @@ func RunPipeline(ctx context.Context, opts Options) error {
 	}
 
 	// An existing kumoss.yaml means asking whether to reconfigure or keep.
-	s := &state.State{SchemaVersion: 1}
+	s := freshState()
 	mode := tui.ModeFresh
 	exists, err := state.StateFileExist(opts.Home.StateFile())
 	if err != nil {
@@ -118,7 +118,9 @@ func RunPipeline(ctx context.Context, opts Options) error {
 	// The form shows what config.yaml holds, so a fresh install does not ask
 	// for a value that already has one. A file that does not parse is not a
 	// reason to stop: the fields just stay blank.
-	opts.UI.SetDefaults(configDoc(opts.Home.ConfigYAML()))
+	doc := configDoc(opts.Home.ConfigYAML())
+	opts.UI.SetDefaults(doc)
+	seedMapping(s, doc)
 
 	// Seed the secrets a form asks for from the files an earlier run wrote,
 	// before the forms open. Fill below does this for the generated tokens,
@@ -154,19 +156,17 @@ func RunPipeline(ctx context.Context, opts Options) error {
 	}
 
 	// Write the three env files. ModeKeep leaves them alone: they hold the
-	// only copy of the secrets. Otherwise reuse them, offering a rotation.
+	// only copy of the secrets. Otherwise reuse every token already installed.
+	//
+	// A reconfigure never rotates one. The tokens only have to match between
+	// the core and the sidecar that validates them, which reusing guarantees;
+	// regenerating is a deliberate act, and `kumoss config secrets` is where
+	// it is asked for, so this flow does not stop to offer it.
 	if mode != tui.ModeKeep {
 		paths := envPaths(opts.Home)
-		existing, found := render.LoadSecrets(paths)
-		var rotate []string
-		if found {
-			rotate, err = opts.UI.RotateSecrets(existingSecretList(existing))
-			if err != nil {
-				return err
-			}
-		}
-		// Write then generates fresh values for exactly the rotated keys.
-		render.Fill(s, existing, rotate)
+		existing, _ := render.LoadSecrets(paths)
+		// Write generates a value only for a token that is missing.
+		render.Fill(s, existing, nil)
 		render.FillCloud(s, paths)
 
 		env := &render.Env{Samples: samples}
@@ -275,6 +275,34 @@ func seedAskedSecrets(s *state.State, paths render.EnvPaths) {
 	}
 }
 
+// seedMapping takes services.mapping.enabled from the installed config.yaml,
+// which is the file that decides it.
+//
+// kumoss.yaml records a plain bool, so an install written before this section
+// existed is indistinguishable from a deliberate No, and the form would open
+// on No for a service that is running. Seeding from the file makes the form
+// show what is in force; the answer is then written back unconditionally.
+func seedMapping(s *state.State, doc map[string]any) {
+	v, ok := lookup(doc, "services", "mapping", "enabled")
+	if !ok {
+		return
+	}
+	if enabled, ok := v.(bool); ok {
+		s.Mapping.Enabled = enabled
+	}
+}
+
+// freshState is the state a first install starts from. Mapping follows the
+// shipped config.yaml, which enables it: the home has no config.yaml yet to
+// seed from, and defaulting to false would switch off a service the repo
+// ships on.
+func freshState() *state.State {
+	return &state.State{
+		SchemaVersion: 1,
+		Mapping:       state.Mapping{Enabled: true},
+	}
+}
+
 // configDoc parses the installed config.yaml for the wizard's defaults, or nil
 // when it is missing or unreadable.
 func configDoc(path string) map[string]any {
@@ -306,7 +334,7 @@ func dryRun(ctx context.Context, opts Options) error {
 		out = io.Discard
 	}
 
-	s := &state.State{SchemaVersion: 1}
+	s := freshState()
 	mode := tui.ModeFresh
 	exists, err := state.StateFileExist(opts.Home.StateFile())
 	if err != nil {
@@ -320,6 +348,7 @@ func dryRun(ctx context.Context, opts Options) error {
 			return err
 		}
 	}
+	seedMapping(s, configDoc(opts.Home.ConfigYAML()))
 	samples, err := render.FetchSamples(ctx, dl)
 	if err != nil {
 		warn(opts.Warn, "could not fetch the env samples (%v); falling back to the built-in key list. Review the generated .env files against core/env.sample and services/*/env.sample in the repo, or the documentation.", err)
@@ -349,14 +378,9 @@ func dryRun(ctx context.Context, opts Options) error {
 	}
 
 	paths := envPaths(opts.Home)
-	existing, found := render.LoadSecrets(paths)
-	var rotate []string
-	if found {
-		if rotate, err = opts.UI.RotateSecrets(existingSecretList(existing)); err != nil {
-			return err
-		}
-	}
-	render.Fill(s, existing, rotate)
+	existing, _ := render.LoadSecrets(paths)
+	// As in the real run: tokens are reused, never rotated here.
+	render.Fill(s, existing, nil)
 	render.FillCloud(s, paths)
 	env := &render.Env{Samples: samples}
 
@@ -464,15 +488,16 @@ func envPaths(h home.Home) render.EnvPaths {
 	}
 }
 
-// existingSecretList names the secrets to offer for rotation. Only the
-// generated ones: docker-compose.yml fixes the Postgres and RustFS values, so
-// rotating those would only break the connection.
+// existingSecretList names the secrets `kumoss config secrets` offers to
+// rotate. Only the generated ones: docker-compose.yml fixes the Postgres and
+// RustFS values, so rotating those would only break the connection.
 func existingSecretList(s state.Secrets) []tui.Secret {
 	candidates := []struct {
 		key, label, value string
 	}{
 		{"KUMOSS_IAC_TOKEN", "IaC service bearer token", s.IACToken},
 		{"KUMOSS_NOTIFICATIONS_TOKEN", "Notifications service bearer token", s.NotificationsToken},
+		{"KUMOSS_MAPPING_TOKEN", "Repository-mapping service bearer token", s.MappingToken},
 	}
 	var out []tui.Secret
 	for _, c := range candidates {

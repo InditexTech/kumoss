@@ -308,3 +308,35 @@ func TestConfigWritesAnExplicitZeroTemperature(t *testing.T) {
 
 // ptr is the address of a literal, for the optional tuning knobs.
 func ptr[T any](v T) *T { return &v }
+
+// The answer is written whichever way it was given. Writing only a turned-on
+// one left the wizard unable to switch the service off: the key kept the value
+// the shipped config.yaml has, and `kumoss run` then reported a drift whose
+// named fix rewrote the file the same way.
+func TestMappingEnabledFollowsTheAnswer(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		dir := t.TempDir()
+		c := stubConfig(dir, repoDefault)
+		s := &state.State{Mapping: state.Mapping{Enabled: enabled}}
+		if err := c.Write(context.Background(), s); err != nil {
+			t.Fatalf("Write: %v", err)
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, "config", "config.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc map[string]any
+		if err := yaml.Unmarshal(raw, &doc); err != nil {
+			t.Fatal(err)
+		}
+		services, _ := doc["services"].(map[string]any)
+		mapping, _ := services["mapping"].(map[string]any)
+		if got := mapping["enabled"]; got != enabled {
+			t.Errorf("mapping.enabled = %v, want %v:\n%s", got, enabled, raw)
+		}
+		// The keys the wizard does not own stay as the file had them.
+		if got := mapping["endpoint"]; got != "" {
+			t.Errorf("mapping.endpoint = %v, want it preserved", got)
+		}
+	}
+}

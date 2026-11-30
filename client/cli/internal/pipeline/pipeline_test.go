@@ -21,15 +21,19 @@ import (
 
 // stubUI answers with fixed values and records what it was asked.
 type stubUI struct {
-	mode     tui.Mode
-	regen    bool
-	run      bool
-	askedReg []string
+	mode        tui.Mode
+	regen       bool
+	run         bool
+	askedReg    []string
+	rotateAsked bool
 }
 
-func (s *stubUI) SelectStateAction() (tui.Mode, error)         { return s.mode, nil }
-func (s *stubUI) Configure(tui.Mode, *state.State) error       { return nil }
-func (s *stubUI) RotateSecrets([]tui.Secret) ([]string, error) { return nil, nil }
+func (s *stubUI) SelectStateAction() (tui.Mode, error)   { return s.mode, nil }
+func (s *stubUI) Configure(tui.Mode, *state.State) error { return nil }
+func (s *stubUI) RotateSecrets([]tui.Secret) ([]string, error) {
+	s.rotateAsked = true
+	return nil, nil
+}
 func (s *stubUI) ConfirmRegenerate(what string) (bool, error) {
 	s.askedReg = append(s.askedReg, what)
 	return s.regen, nil
@@ -491,4 +495,32 @@ func (u *seedEchoUI) Configure(_ tui.Mode, s *state.State) error {
 	s.Secrets.RustFSAccessKey = seed(s.Secrets.RustFSAccessKey)
 	s.Secrets.RustFSSecretKey = seed(s.Secrets.RustFSSecretKey)
 	return nil
+}
+
+// A reconfigure reuses every installed token and never offers to rotate one.
+// The pair only has to match between the core and its sidecar, which reusing
+// guarantees; regenerating is what `kumoss config secrets` is for, and asking
+// here put a screen in front of every reconfigure whose answer was always
+// "none".
+func TestReconfigureReusesTheTokensWithoutAsking(t *testing.T) {
+	h, _ := install(t)
+	ui := &stubUI{mode: tui.ModeReconfigure, regen: true}
+
+	if err := RunPipeline(context.Background(), Options{
+		Home:     h,
+		UI:       ui,
+		Docker:   &stubDocker{},
+		Download: &render.Download{Fetch: noFetch, Tag: "v1.0.0"},
+	}); err != nil {
+		t.Fatalf("RunPipeline: %v", err)
+	}
+
+	if ui.rotateAsked {
+		t.Error("a reconfigure offered to rotate the tokens")
+	}
+	for _, path := range []string{h.CoreEnv(), h.ServiceEnv("iac")} {
+		if got := render.ReadEnv(path)["KUMOSS_IAC_TOKEN"]; got != "keep" {
+			t.Errorf("%s: KUMOSS_IAC_TOKEN = %q, want the installed one", path, got)
+		}
+	}
 }

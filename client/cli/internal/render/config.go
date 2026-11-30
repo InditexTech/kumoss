@@ -175,12 +175,14 @@ func servicesBlock(doc map[string]any, s *state.State) map[string]any {
 			mapping[k] = v
 		}
 	}
-	// Only a turned-on answer is written: mapping defaults to on in the shipped
-	// config.yaml, so a state loaded before this section existed records false
-	// and would silently switch a hand-enabled service off.
-	if s.Mapping.Enabled {
-		mapping["enabled"] = true
-	}
+	// Written whichever way it was answered, like notifications above. Writing
+	// only a turned-on answer left no way to switch the service off: the key
+	// kept the value the shipped config.yaml ships it with, `kumoss run` then
+	// reported the drift against kumoss.yaml, and the `kumoss config mapping`
+	// it named rewrote the file the same way. The state loaded before this
+	// section existed is handled where the form is seeded, not by dropping
+	// the write.
+	mapping["enabled"] = s.Mapping.Enabled
 	block["mapping"] = mapping
 	return block
 }

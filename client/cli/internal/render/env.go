@@ -247,6 +247,62 @@ func resolveSample(sample *Sample, owned, extra map[string]string, extraKeys []s
 	return vars
 }
 
+// ReservedCoreKeys are the core/.env keys owned() takes from a state field of
+// their own, rather than from the credential maps.
+//
+// A caller refilling those maps from the file on disk has to skip them. The
+// maps are keyed by whatever the file holds, owned() merges them last, and a
+// stale copy therefore wins over the field: a token cleared for rotation came
+// back as the value it was supposed to replace.
+//
+// Cloud variables are deliberately absent. AWS_ACCESS_KEY_ID in core/.env is
+// Bedrock's model credential, which the LLM map owns; the cloud's copy of it
+// lives in the iac file, and ReservedIACKeys covers it there.
+func ReservedCoreKeys() []string {
+	return []string{
+		"KUMOSS_IAC_TOKEN",
+		"KUMOSS_NOTIFICATIONS_TOKEN",
+		"KUMOSS_MAPPING_TOKEN",
+		"KUMOSS_AUTHZ_TOKEN",
+		"GIT_USER",
+		"GIT_TOKEN",
+		"LANGFUSE_PUBLIC_KEY",
+		"LANGFUSE_SECRET_KEY",
+		"RUSTFS_ACCESS_KEY",
+		"RUSTFS_SECRET_KEY",
+		"KUMOSS_SQL_DATABASE_URL",
+	}
+}
+
+// ReservedIACKeys is ReservedCoreKeys for services/iac/.env: the bearer token,
+// the engine answer, and every cloud variable, which FillCloud restores into
+// s.Cloud. Swept into the backend-credential map instead, a cloud variable the
+// user moved away from — a static key after switching to a profile — would be
+// written back from the map the next time the file is rendered.
+func ReservedIACKeys() []string {
+	return append([]string{"KUMOSS_IAC_TOKEN", "IAC_BINARY"}, CloudEnvKeys()...)
+}
+
+// CloudEnvKeys is every variable CloudVars can write, whichever cloud and
+// method was picked. Keep in step with it.
+func CloudEnvKeys() []string {
+	return []string{
+		"AWS_ACCESS_KEY_ID",
+		"AWS_SECRET_ACCESS_KEY",
+		"AWS_REGION",
+		"AWS_PROFILE",
+		"AWS_SHARED_CREDENTIALS_FILE",
+		"AWS_CONFIG_FILE",
+		"ARM_TENANT_ID",
+		"ARM_CLIENT_ID",
+		"ARM_CLIENT_SECRET",
+		"GOOGLE_CREDENTIALS",
+		"GOOGLE_APPLICATION_CREDENTIALS",
+		"OCI_CONFIG_FILE",
+		"KUBE_CONFIG_PATH",
+	}
+}
+
 // owned maps every env key the wizard collects to its value, which wins over
 // the sample. Credentials drop their blank entries so an empty value cannot
 // shadow a sample default; secrets and cloud vars keep theirs, since an empty

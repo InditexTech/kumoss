@@ -52,7 +52,9 @@ var Sections = []Section{
 	// container whose definition changed only picks it up when recreated.
 	{Name: "langfuse", Services: []string{"core", "langfuse-web"}, Ask: func(ui SectionUI, s *state.State) error { return ui.Langfuse(s) }},
 	{Name: "notifications", Services: []string{"core", "notifications"}, Ask: func(ui SectionUI, s *state.State) error { return ui.Notifications(s) }},
-	{Name: "secrets", Services: []string{"core", "iac", "notifications"}, Ask: rotateSecrets},
+	// mapping too: its bearer token is one of the three, and the sidecar only
+	// takes the new value when its container comes back with it.
+	{Name: "secrets", Services: []string{"core", "iac", "notifications", "mapping"}, Ask: rotateSecrets},
 }
 
 // SectionByName returns the section, or nil.
@@ -66,17 +68,13 @@ func SectionByName(name string) *Section {
 }
 
 // rotateSecrets regenerates the bearer tokens on both sides of each pair. It
-// never generates: an empty answer keeps every token, since rotating breaks
-// any client holding the old one.
+// is the only place that does: every other flow reuses what is installed.
+//
+// Clearing a token is what rotates it — the writer generates a fresh value for
+// an empty one. An empty answer keeps all three, since rotating breaks any
+// client still holding the old value.
 func rotateSecrets(ui SectionUI, s *state.State) error {
-	found := []Secret{}
-	if s.Secrets.IACToken != "" {
-		found = append(found, Secret{Key: "KUMOSS_IAC_TOKEN", Label: "IaC service bearer token"})
-	}
-	if s.Secrets.NotificationsToken != "" {
-		found = append(found, Secret{Key: "KUMOSS_NOTIFICATIONS_TOKEN", Label: "Notifications service bearer token"})
-	}
-	rotate, err := ui.RotateSecrets(found)
+	rotate, err := ui.RotateSecrets(existingSecretList(s.Secrets))
 	if err != nil {
 		return err
 	}
@@ -86,7 +84,29 @@ func rotateSecrets(ui SectionUI, s *state.State) error {
 			s.Secrets.IACToken = ""
 		case "KUMOSS_NOTIFICATIONS_TOKEN":
 			s.Secrets.NotificationsToken = ""
+		case "KUMOSS_MAPPING_TOKEN":
+			s.Secrets.MappingToken = ""
 		}
 	}
 	return nil
+}
+
+// rotatedTokens names the tokens this edit cleared, so the command can say
+// what it is about to regenerate. A token is rotated exactly when it was
+// installed and the section emptied it.
+func rotatedTokens(before, after *state.State) []string {
+	var out []string
+	for _, t := range []struct {
+		key      string
+		was, now string
+	}{
+		{"KUMOSS_IAC_TOKEN", before.Secrets.IACToken, after.Secrets.IACToken},
+		{"KUMOSS_NOTIFICATIONS_TOKEN", before.Secrets.NotificationsToken, after.Secrets.NotificationsToken},
+		{"KUMOSS_MAPPING_TOKEN", before.Secrets.MappingToken, after.Secrets.MappingToken},
+	} {
+		if t.was != "" && t.now == "" {
+			out = append(out, t.key)
+		}
+	}
+	return out
 }

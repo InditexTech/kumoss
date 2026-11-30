@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -315,7 +316,8 @@ func TestSectionsMapToTheContainersThatReadThem(t *testing.T) {
 		"mapping":       "core mapping",
 		"langfuse":      "core langfuse-web",
 		"notifications": "core notifications",
-		"secrets":       "core iac notifications",
+		// mapping: its bearer token is one of the three this section rotates.
+		"secrets": "core iac notifications mapping",
 	}
 	for name, services := range want {
 		s := SectionByName(name)
@@ -475,4 +477,200 @@ func (consoleSection) Storage(s *state.State) error {
 	s.Secrets.RustFSAccessKey = "ak"
 	s.Secrets.RustFSSecretKey = "sk"
 	return nil
+}
+
+// disablingSection answers No to the mapping question, as a user turning the
+// service off would.
+type disablingSection struct{ stubSection }
+
+func (disablingSection) Mapping(s *state.State) error {
+	s.Mapping.Enabled = false
+	return nil
+}
+
+// Turning the service off has to reach config.yaml, which is the file the core
+// reads. It did not: only a turned-on answer was written, so `kumoss run`
+// reported a drift and named a fix that could not resolve it.
+func TestConfigMappingOffReachesConfigYAMLAndClearsTheDrift(t *testing.T) {
+	h, s := configured(t)
+	// An install with the service on, in both files.
+	write(t, h.ConfigYAML(), strings.Replace(configuredConfigYAML,
+		"  mapping:\n    enabled: false", "  mapping:\n    enabled: true", 1))
+	s.Mapping = state.Mapping{Enabled: true, Prefix: "https://github.com/my-org/"}
+	if err := state.Save(h.StateFile(), s); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := RunConfig(context.Background(), ConfigOptions{
+		Home:    h,
+		Section: "mapping",
+		UI:      disablingSection{},
+		Docker:  &stubDocker{},
+		Confirm: func(string) (bool, error) { return true, nil },
+		Warn:    io.Discard,
+		Out:     io.Discard,
+	}); err != nil {
+		t.Fatalf("RunConfig: %v", err)
+	}
+
+	got, err := os.ReadFile(h.ConfigYAML())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "enabled: false") {
+		t.Errorf("config.yaml still enables mapping:\n%s", got)
+	}
+	after, err := state.Load(h.StateFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if problems := Preflight(h, after); len(problems) != 0 {
+		t.Errorf("the drift survived the edit:\n%s", messages(problems))
+	}
+}
+
+// kumoss.yaml holds a plain bool, so an install written before the mapping
+// section existed is indistinguishable from a deliberate No. config.yaml is
+// the file that decides, so the form opens on what it says — otherwise the
+// first edit of any section would switch a running service off.
+func TestConfigSeedsMappingFromConfigYAML(t *testing.T) {
+	doc := map[string]any{"services": map[string]any{"mapping": map[string]any{"enabled": true}}}
+	s := &state.State{}
+	seedMapping(s, doc)
+	if !s.Mapping.Enabled {
+		t.Error("the file's true did not reach the state")
+	}
+	seedMapping(s, map[string]any{"services": map[string]any{"mapping": map[string]any{"enabled": false}}})
+	if s.Mapping.Enabled {
+		t.Error("the file's false did not reach the state")
+	}
+	// A file with no such key, or none at all, leaves the answer alone.
+	s.Mapping.Enabled = true
+	seedMapping(s, nil)
+	seedMapping(s, map[string]any{"services": map[string]any{}})
+	if !s.Mapping.Enabled {
+		t.Error("a missing key overwrote the recorded answer")
+	}
+}
+
+// A first install has no config.yaml to seed from, so the default mirrors the
+// shipped one, which ships the service on.
+func TestFreshStateEnablesMapping(t *testing.T) {
+	if !freshState().Mapping.Enabled {
+		t.Error("a fresh install starts with mapping off")
+	}
+}
+
+// rotatingSection selects every token the secrets section offers.
+type rotatingSection struct {
+	stubSection
+	offered []string
+}
+
+func (r *rotatingSection) RotateSecrets(found []Secret) ([]string, error) {
+	var keys []string
+	for _, s := range found {
+		r.offered = append(r.offered, s.Key)
+		keys = append(keys, s.Key)
+	}
+	return keys, nil
+}
+
+// `kumoss config secrets` is the only path that rotates, and it rotates all
+// three bearer tokens: the mapping one is generated like the others and the
+// core refuses to boot when the pair disagrees. It says which ones it is
+// regenerating, since the diff masks them and the new values do not exist yet.
+func TestConfigSecretsRotatesTheThreeTokensAndSaysSo(t *testing.T) {
+	h, s := configured(t)
+	if err := state.Save(h.StateFile(), s); err != nil {
+		t.Fatal(err)
+	}
+	// The mapping token is in core/.env too, which is where LoadSecrets reads.
+	write(t, h.ServiceEnv("notifications"), "KUMOSS_NOTIFICATIONS_TOKEN=shared-notifications\n")
+	write(t, h.CoreEnv(), "ANTHROPIC_API_KEY=sk-test\nKUMOSS_IAC_TOKEN=shared-iac\n"+
+		"KUMOSS_MAPPING_TOKEN=shared-mapping\nKUMOSS_NOTIFICATIONS_TOKEN=shared-notifications\n")
+
+	ui := &rotatingSection{}
+	var out strings.Builder
+	if err := RunConfig(context.Background(), ConfigOptions{
+		Home:    h,
+		Section: "secrets",
+		UI:      ui,
+		Docker:  &stubDocker{},
+		Confirm: func(string) (bool, error) { return true, nil },
+		Warn:    io.Discard,
+		Out:     &out,
+	}); err != nil {
+		t.Fatalf("RunConfig: %v", err)
+	}
+
+	for _, key := range []string{"KUMOSS_IAC_TOKEN", "KUMOSS_NOTIFICATIONS_TOKEN", "KUMOSS_MAPPING_TOKEN"} {
+		if !slices.Contains(ui.offered, key) {
+			t.Errorf("%s was not offered for rotation", key)
+		}
+		if !strings.Contains(out.String(), key) {
+			t.Errorf("%s was rotated without saying so:\n%s", key, out.String())
+		}
+	}
+
+	core := render.ReadEnv(h.CoreEnv())
+	pairs := map[string]string{
+		"KUMOSS_IAC_TOKEN":           h.ServiceEnv("iac"),
+		"KUMOSS_NOTIFICATIONS_TOKEN": h.ServiceEnv("notifications"),
+		"KUMOSS_MAPPING_TOKEN":       h.ServiceEnv("mapping"),
+	}
+	for key, sidecar := range pairs {
+		got := core[key]
+		if got == "" || strings.HasPrefix(got, "shared-") {
+			t.Errorf("%s in core/.env = %q, want a fresh value", key, got)
+		}
+		if side := render.ReadEnv(sidecar)[key]; side != got {
+			t.Errorf("%s = %q in core/.env and %q in %s; the sidecar rejects every call",
+				key, got, side, sidecar)
+		}
+	}
+}
+
+// The credential maps are refilled from the files on disk, and the renderer
+// merges them last, so anything swept into them outranks the state field that
+// owns it. The keys those fields own have to stay out: a cloud variable the
+// user moved away from would otherwise be written back from the backend map,
+// and the SDK prefers a static key to the profile that replaced it.
+func TestFillEnvOnlyLeavesTheReservedKeysToTheirOwnFields(t *testing.T) {
+	h := home.Home{Root: t.TempDir()}
+	if err := h.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	write(t, h.CoreEnv(), "ANTHROPIC_API_KEY=sk-test\nKUMOSS_IAC_TOKEN=old-iac\n"+
+		"GIT_TOKEN=ghp-old\nSTORAGE_ACCOUNT_KEY=storage-key\n")
+	write(t, h.ServiceEnv("iac"), "KUMOSS_IAC_TOKEN=old-iac\nIAC_BINARY=tofu\n"+
+		"AWS_ACCESS_KEY_ID=AKIAOLD\nTF_VAR_hand_added=kept\n")
+
+	s := &state.State{}
+	fillEnvOnly(s, envPaths(h))
+
+	// What the maps are for: a credential with no field of its own, whatever
+	// its name, survives an edit of another section.
+	for key, want := range map[string]string{"ANTHROPIC_API_KEY": "sk-test"} {
+		if got := s.LLM.Credentials[key]; got != want {
+			t.Errorf("LLM.Credentials[%q] = %q, want %q", key, got, want)
+		}
+	}
+	if got := s.Storage.Credentials["STORAGE_ACCOUNT_KEY"]; got != "storage-key" {
+		t.Errorf("STORAGE_ACCOUNT_KEY = %q, want it carried over", got)
+	}
+	if got := s.Storage.BackendCredentials["TF_VAR_hand_added"]; got != "kept" {
+		t.Errorf("a hand-added backend key = %q, want it carried over", got)
+	}
+
+	for _, key := range []string{"KUMOSS_IAC_TOKEN", "GIT_TOKEN"} {
+		if _, ok := s.LLM.Credentials[key]; ok {
+			t.Errorf("%s was swept into LLM.Credentials, where it outranks its own field", key)
+		}
+	}
+	for _, key := range []string{"KUMOSS_IAC_TOKEN", "IAC_BINARY", "AWS_ACCESS_KEY_ID"} {
+		if _, ok := s.Storage.BackendCredentials[key]; ok {
+			t.Errorf("%s was swept into BackendCredentials, where it outranks s.Cloud", key)
+		}
+	}
 }

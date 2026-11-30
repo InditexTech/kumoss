@@ -524,3 +524,42 @@ func TestCoreEnvKeepsTheSampleConsoleKeysWhenUnanswered(t *testing.T) {
 		t.Errorf("RUSTFS_ACCESS_KEY = %q, want the sample value", got)
 	}
 }
+
+// CloudEnvKeys is the filter the config command uses to keep a cloud variable
+// out of the credential maps, so it has to list what CloudVars can write. A
+// variable missing here is one that can be resurrected after the answer that
+// produced it is gone.
+func TestCloudEnvKeysCoversEveryCloudVar(t *testing.T) {
+	every := state.Cloud{
+		AWS:        &state.AWSAuth{Method: "static", AccessKey: "AKIA", SecretKey: "s", Region: "eu-west-1"},
+		Azure:      &state.AzureAuth{TenantID: "t", ClientID: "c", ClientSecret: "s"},
+		GCP:        &state.GCPAuth{Method: "json", InlineJSON: `{"type":"service_account"}`},
+		OCI:        &state.OCIAuth{ConfigPath: "/keys/oci"},
+		Kubernetes: &state.KubernetesAuth{KubeconfigPath: "/keys/kube"},
+	}
+	seen := map[string]bool{}
+	for key := range CloudVars(every) {
+		seen[key] = true
+	}
+	// The profile method writes keys the static one does not.
+	every.AWS = &state.AWSAuth{Method: "profile", Profile: "prod", Region: "eu-west-1"}
+	every.GCP = &state.GCPAuth{Method: "file", KeyFile: "/keys/sa.json"}
+	for key := range CloudVars(every) {
+		seen[key] = true
+	}
+
+	listed := map[string]bool{}
+	for _, key := range CloudEnvKeys() {
+		listed[key] = true
+	}
+	for key := range seen {
+		if !listed[key] {
+			t.Errorf("CloudVars writes %s, which CloudEnvKeys does not list", key)
+		}
+	}
+	for key := range listed {
+		if !seen[key] {
+			t.Errorf("CloudEnvKeys lists %s, which CloudVars never writes", key)
+		}
+	}
+}
