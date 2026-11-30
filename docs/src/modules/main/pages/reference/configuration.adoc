@@ -877,6 +877,14 @@ yes.
 nginx on port 80, so `\http://localhost` is enough. Add
 `\http://localhost:5173` when running the Vite dev server against the
 API container. Set your real origin for a deployed instance.
+
+|`http.public_url`
+|string
+|`null` (shipped `config.yaml`: `\http://localhost`)
+|Optional
+|Browser-facing base URL of the web app. Notifications about a session
+carry an "Open session" link to `<public_url>/home/results/<session id>`.
+Unset drops that link. The Helm chart sets it from `publicUrl`.
 |===
 
 Requires restart: yes.
@@ -1212,6 +1220,7 @@ telemetry:
 http:
   cors_origins:
     - "https://kumoss.example.invalid"
+  public_url: "https://kumoss.example.invalid"
 
 storage:
   provider: "STORAGE_ACCOUNT"

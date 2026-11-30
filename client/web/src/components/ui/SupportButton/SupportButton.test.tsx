@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useEffect } from "react";
 import { server } from "@/test/server";
-import { mockState, makeSessionDetail } from "@/test/factories";
+import { mockState } from "@/test/factories";
 import { renderWithProviders } from "@/test/render";
 import { useSession } from "@/contexts/SessionContext";
 import type { UserInfo } from "@/types";
@@ -69,8 +69,7 @@ beforeEach(() => {
 });
 
 describe("SupportButton", () => {
-  it("sends a support.contact_team notification carrying the session metadata", async () => {
-    mockState.addSession(makeSessionDetail({ uuid: SESSION_ID, is_blocked: false }));
+  it("sends a support.contact_team notification carrying only the session id", async () => {
     let received: Record<string, unknown> | null = null;
     server.use(
       http.post("/api/v1/notifications", async ({ request }) => {
@@ -92,34 +91,18 @@ describe("SupportButton", () => {
     await userEvent.click(screen.getByRole("button", { name: STRINGS.support.buttonText }));
 
     await waitFor(() => expect(received).not.toBeNull());
-    expect(received).toMatchObject({
+    // The core reads the session's context and links and derives the
+    // subject and recipients; the browser sends only what it alone knows.
+    expect(received).toEqual({
       kind: "support.contact_team",
-      severity: "info",
-      subject: `Support request from someone@example.com – session ${SESSION_ID}`,
-      links: [
-        { label: "Open session", url: `${window.location.origin}/home/results/${SESSION_ID}` },
-        { label: "Pull request", url: "https://github.com/org/infra/pull/7" },
-      ],
-      context: {
-        user_email: "someone@example.com",
-        session_id: SESSION_ID,
-        cloud: "azurerm",
-        project: "demo",
-        environment: "dev",
-        repository: "https://github.com/org/demo",
-        request: "Create a storage account in west europe",
-        pull_request: "https://github.com/org/infra/pull/7",
-        has_deletes_or_recreates: false,
-        trigger: "manual",
-      },
+      body: "The user asked for help with this session.",
+      session_id: SESSION_ID,
+      context: { trigger: "manual" },
     });
-    // Recipients are derived by the core from the signed-in user.
-    expect(received).not.toHaveProperty("audience");
     expect(await screen.findByText(STRINGS.support.groupCreated)).toBeInTheDocument();
   });
 
   it("tags an auto-triggered notification as automatic", async () => {
-    mockState.addSession(makeSessionDetail({ uuid: SESSION_ID, is_blocked: false }));
     const received = captureNotification();
 
     renderButton({ uuid: SESSION_ID }, undefined, true);
@@ -128,26 +111,6 @@ describe("SupportButton", () => {
     expect(received.current).toMatchObject({
       kind: "support.contact_team",
       context: { trigger: "automatic" },
-    });
-  });
-
-  it("escalates to warning severity when the session is blocked", async () => {
-    mockState.addSession(makeSessionDetail({ uuid: SESSION_ID, is_blocked: true }));
-    let received: Record<string, unknown> | null = null;
-    server.use(
-      http.post("/api/v1/notifications", async ({ request }) => {
-        received = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json({ delivery_id: "d-2" }, { status: 202 });
-      }),
-    );
-
-    renderButton({ uuid: SESSION_ID });
-    await userEvent.click(screen.getByRole("button", { name: STRINGS.support.buttonText }));
-
-    await waitFor(() => expect(received).not.toBeNull());
-    expect(received).toMatchObject({
-      severity: "warning",
-      context: { has_deletes_or_recreates: true },
     });
   });
 

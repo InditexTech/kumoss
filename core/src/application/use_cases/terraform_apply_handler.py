@@ -83,7 +83,7 @@ class TerraformApplyHandler:
                 ctx.history.append_turn(q, report.execution_summary)
                 if not apply_result.ok:
                     await NotificationServiceClient.notify_apply_failure(
-                        ctx.id, ctx.user_id, report.execution_summary
+                        ctx, report.execution_summary
                     )
             finally:
                 self.__workspace_svc.discard_pinned(ctx.id)

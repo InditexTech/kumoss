@@ -106,9 +106,7 @@ class TestTerraformApplyHandler(unittest.IsolatedAsyncioTestCase):
         self.ctx.history.append_turn.assert_called_once_with(
             "Apply the IaC session changes", "apply failed: boom"
         )
-        self.notify.assert_awaited_once_with(
-            self.ctx.id, self.ctx.user_id, "apply failed: boom"
-        )
+        self.notify.assert_awaited_once_with(self.ctx, "apply failed: boom")
         # Hard fail: exactly one apply attempt, and the pin is spent.
         self.terraform_svc.apply.assert_awaited_once_with()
         self.workspace_svc.discard_pinned.assert_called_once_with(self.ctx.id)

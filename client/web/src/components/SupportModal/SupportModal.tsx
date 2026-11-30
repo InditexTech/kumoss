@@ -4,17 +4,10 @@
 
 import { useState, useCallback } from "react";
 import { ButtonBase } from "@mui/material";
-import { useAuth } from "@/contexts/AuthContext";
 import { useSession } from "@/contexts/SessionContext";
 import { useNotification } from "@/contexts/NotificationContext";
 import { sendNotification } from "@/services/notifications/notification";
-import {
-  buildSupportContext,
-  buildSupportLinks,
-  buildSupportSubject,
-} from "@/services/notifications/support";
 import { getApiErrorMessage } from "@/services/api";
-import { NotificationSeverity } from "@/types/api_notifications";
 import { containsHtml } from "@/utils/sanitize";
 import { STRINGS } from "@/constants/strings";
 import { Modal } from "@/components/ui";
@@ -27,8 +20,7 @@ interface SupportModalProps {
 }
 
 export default function SupportModal({ onClose }: SupportModalProps) {
-  const { user } = useAuth();
-  const { session, prDetails } = useSession();
+  const { session } = useSession();
   const { showNotification } = useNotification();
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -53,11 +45,8 @@ export default function SupportModal({ onClose }: SupportModalProps) {
     try {
       await sendNotification({
         kind: "support.user_question",
-        severity: NotificationSeverity.INFO,
-        subject: buildSupportSubject("Support question", user, session),
         body: question.trim(),
-        links: buildSupportLinks(session, prDetails),
-        context: buildSupportContext({ user, session, prDetails }),
+        session_id: session.uuid ?? null,
       });
 
       showNotification("success", STRINGS.supportModal.success);
@@ -70,7 +59,7 @@ export default function SupportModal({ onClose }: SupportModalProps) {
     } finally {
       setIsSubmitting(false);
     }
-  }, [question, validate, user, session, prDetails, showNotification, onClose]);
+  }, [question, validate, session.uuid, showNotification, onClose]);
 
   return (
     <Modal title={STRINGS.supportModal.title} onClose={onClose}>

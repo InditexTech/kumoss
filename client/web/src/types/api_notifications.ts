@@ -2,24 +2,17 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-export enum NotificationSeverity {
-  INFO = "info",
-  WARNING = "warning",
-  ERROR = "error",
-  CRITICAL = "critical",
-}
-
-export interface NotificationLink {
-  label: string;
-  url: string;
-}
-
+/**
+ * Body of `POST /v1/notifications`. The core builds the subject, the
+ * audience and, from `session_id`, the session's context and links; the
+ * client only describes the event and the message.
+ */
 export interface Notification {
   kind: string;
-  severity: NotificationSeverity;
-  subject: string;
   body: string;
-  links?: NotificationLink[];
+  /** Session the notification is about; omit/null for a raw notification. */
+  session_id?: string | null;
+  /** Event-specific extras only the browser knows (e.g. the trigger). */
   context?: { [key: string]: unknown };
 }
 

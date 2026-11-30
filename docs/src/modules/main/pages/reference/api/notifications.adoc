@@ -138,14 +138,20 @@ example.
 == How the core uses it
 
 The core never exposes this contract directly. Its own
-`POST /api/v1/notifications` route takes the same event description
-*minus* `audience`, and derives the recipient list server-side from
-the caller's identity before forwarding. A client therefore cannot
-address a notification to somebody else. See
+`POST /api/v1/notifications` route takes only the event (`kind`), the
+message (`body`) and an optional session id, and builds the subject,
+the severity (`info`), the recipient list, the context and the links
+server-side before forwarding. A client therefore cannot address a
+notification to somebody else nor misreport the session. See
 xref:main:reference/api/core.adoc[Core API].
 
 The core also fires notifications of its own accord — an apply
-failure, for instance, is reported this way rather than raised. When
+failure, for instance, is reported this way rather than raised. Both
+kinds attach the session's full context in `context` — its facts
+(owner, operation, providers, repository, branch, root module path,
+project identifier, first request), its current status and lock, and
+its pull request urls — and links to the session and its pull
+requests. The session's inference and chat histories are never sent. When
 the service is disabled the core's route answers `503`; when a
 forward fails it answers `502`.
 

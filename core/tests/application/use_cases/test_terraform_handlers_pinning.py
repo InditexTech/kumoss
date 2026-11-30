@@ -200,7 +200,7 @@ class TestCrudHandlerBlocking(_CrudHandlerTestCase):
 
         self.set_lock.assert_awaited_once_with(self.ctx.id, True)
         self.notifications.notify_compliance_failure.assert_awaited_once_with(
-            self.ctx.id, self.ctx.user_id, "rule NEB-001 violated"
+            self.ctx, "rule NEB-001 violated"
         )
         self.notifications.notify_high_impact.assert_not_awaited()
 
@@ -227,7 +227,7 @@ class TestCrudHandlerBlocking(_CrudHandlerTestCase):
 
         self.set_lock.assert_awaited_once_with(self.ctx.id, True)
         self.notifications.notify_high_impact.assert_awaited_once_with(
-            self.ctx.id, self.ctx.user_id, "high impact detail"
+            self.ctx, "high impact detail"
         )
         self.notifications.notify_compliance_failure.assert_not_awaited()
 
