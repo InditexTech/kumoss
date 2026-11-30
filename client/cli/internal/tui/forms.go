@@ -995,10 +995,12 @@ func awsGroup(s *state.State) *stepGroup {
 		// keys only for the static method, so under a named profile they are
 		// on screen but unused, and demanding them would block a setup that
 		// authenticates entirely from the mounted ~/.aws.
+		// Not masked: AWS_ACCESS_KEY_ID is an identifier, like the tenant and
+		// client ids beside Azure's secret, and reading it back is how a
+		// mistyped key is caught. Only the secret below is hidden.
 		huh.NewInput().
 			TitleFunc(func() string { return titled("Access key id", a.Method == "profile") }, &a.Method).
 			Description("AWS_ACCESS_KEY_ID").
-			EchoMode(huh.EchoModePassword).
 			Value(&a.AccessKey).
 			Validate(func(v string) error { return awsStaticKey(a, v) }),
 		huh.NewInput().

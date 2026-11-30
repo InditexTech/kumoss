@@ -233,3 +233,21 @@ func TestAWSOffersStaticKeysOnly(t *testing.T) {
 		t.Error("a blank access key passed")
 	}
 }
+
+// An access key id is an identifier, not a secret — secretByName says so for
+// the LLM and storage tables, and the cloud form has to agree. Masking it
+// hides the one field a typo is caught in.
+func TestAWSMasksTheSecretKeyOnly(t *testing.T) {
+	s := &state.State{}
+	s.Cloud.AWS = &state.AWSAuth{AccessKey: "AKIAEXAMPLEKEYID", SecretKey: "s3cretaccesskey"}
+	fields := awsGroup(s).fields
+	if len(fields) < 2 {
+		t.Fatalf("fields = %d, want the key pair", len(fields))
+	}
+	if !strings.Contains(fields[0].View(), "AKIAEXAMPLEKEYID") {
+		t.Error("the access key id is masked")
+	}
+	if strings.Contains(fields[1].View(), "s3cretaccesskey") {
+		t.Error("the secret access key is shown")
+	}
+}
