@@ -67,15 +67,13 @@ describe("SupportModal", () => {
     await userEvent.click(screen.getByRole("button", { name: STRINGS.supportModal.send }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(received).toMatchObject({
+    // Outside a session: a raw notification. The core adds the caller's
+    // identity, the subject and the recipients itself.
+    expect(received).toEqual({
       kind: "support.user_question",
-      severity: "info",
-      subject: "Support question from someone@example.com",
       body: "How do I import an existing resource group?",
-      context: { user_email: "someone@example.com", user_name: "Someone" },
+      session_id: null,
     });
-    // Recipients are derived by the core from the signed-in user.
-    expect(received).not.toHaveProperty("audience");
     expect(await screen.findByText(STRINGS.supportModal.success)).toBeInTheDocument();
   });
 

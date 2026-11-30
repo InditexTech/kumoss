@@ -245,13 +245,17 @@ telemetry:
   otel_attribute_count_limit: 1024
   otel_console_exporter: false
 
-# Browser-facing CORS origins. The docker-compose stack serves the
+# cors_origins: Browser-facing CORS origins. The docker-compose stack serves the
 # frontend via nginx on :80, so http://localhost is the default. Add
 # http://localhost:5173 if you run the Vite dev server outside docker
 # and point it at the API container.
+# public_url: Browser-facing base URL of the web app. Notifications use it to link
+# to the session (<public_url>/home/results/<session id>); unset drops
+# that link.
 http:
   cors_origins:
     - "http://localhost"
+  public_url: "http://localhost"
 
 # Object storage for generated artifacts (reports, terraform plans, code
 # changes). `provider` is ObjectStorageProvider enum names (see

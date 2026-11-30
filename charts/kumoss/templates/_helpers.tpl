@@ -133,7 +133,7 @@ wiring, then the user's `config` overrides (each layer wins).
 {{- define "kumoss.coreConfig" -}}
 {{- $base := .Files.Get "files/config.yaml" | fromYaml }}
 {{- $wiring := dict
-  "http" (dict "cors_origins" (list .Values.publicUrl))
+  "http" (dict "cors_origins" (list .Values.publicUrl) "public_url" .Values.publicUrl)
   "services" (dict
     "iac" (dict "endpoint" (printf "http://%s:8082" (include "kumoss.component" (list . "iac"))))
     "notifications" (dict

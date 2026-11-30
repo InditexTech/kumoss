@@ -34,8 +34,9 @@ caBundle:
   certificates: ""
 
 # URLs the *browser* uses to reach Kumoss. They feed the core's CORS
-# allow-list (http.cors_origins) and the host baked into presigned
-# artifact URLs (storage.public_endpoint_url). They must match the
+# allow-list (http.cors_origins), the session deep links in notifications
+# (http.public_url) and the host baked into presigned artifact URLs
+# (storage.public_endpoint_url). They must match the
 # Ingress hosts / port-forwards / NodePorts you expose.
 publicUrl: "http://localhost"
 # Browser-facing URL of the proxy's object-storage port (9000). Only

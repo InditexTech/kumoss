@@ -643,11 +643,26 @@ open to any signed-in user.
 
 `POST /api/v1/notifications` submits a user-originated notification —
 today, the support request typed into the web application's header —
-and the core relays it to the notifications sidecar. The body mirrors
-the sidecar contract's `NotificationRequest` with one deliberate
-difference: it has *no* `audience` field. The core derives the
-audience server-side from the caller and the users store, so the
-browser cannot choose recipients. Unknown fields are rejected.
+and the core relays it to the notifications sidecar. The client only
+describes the event and the message; the core builds the rest of the
+sidecar contract's `NotificationRequest` server-side, so the browser
+neither holds nor can forge it:
+
+* the `audience`, from the caller and the users store;
+* the `subject`, from the `kind`, the caller's e-mail and the session id;
+* the `severity`: always `info` for user-originated notifications;
+* the `context`: the client's extras plus, with a `session_id`, the
+  session read from the database — its facts (owner, operation,
+  providers and their scopes, repository, branch, root module path,
+  project identifier, first request), its current status, whether it is
+  locked, and the url of every pull request opened in it;
+* the `links`: with a `session_id`, an *Open session* link (when
+  `http.public_url` is set) and one per pull request.
+
+Without a `session_id` the notification is raw: only the client's
+extras are attached. With one, the caller needs read access to the
+session (`403` otherwise, `404` for an unknown session). Unknown fields
+are rejected.
 
 [cols="2,1,4",options="header"]
 |===
@@ -658,26 +673,18 @@ browser cannot choose recipients. Unknown fields are rejected.
 |Event category, dotted lowercase, for example
 `support.user_question`. 1 to 128 characters.
 
-|`severity`
-|yes
-|One of `info`, `warning`, `error`, `critical`.
-
-|`subject`
-|yes
-|1 to 256 characters.
-
 |`body`
 |yes
 |1 to 16384 characters.
 
-|`links`
+|`session_id`
 |no
-|Up to 32 objects, each `{"label": ..., "url": ...}` with a label of 1
-to 128 characters and an absolute HTTP URL of up to 2048 characters.
+|UUID of the session the notification is about.
 
 |`context`
 |no
-|Free-form object.
+|Free-form object of event-specific extras, for example what triggered
+the request. Session fields read by the core take precedence.
 |===
 
 Success is `202` with the sidecar's delivery id:

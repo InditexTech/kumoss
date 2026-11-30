@@ -399,6 +399,9 @@ class HttpConfig(BaseModel):
     # you run the Vite dev server (npm run dev) outside docker and point it
     # at the API container.
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost"])
+    # Browser-facing base URL of the SPA. When set, notifications carry an
+    # "Open session" deep link (`<public_url>/home/results/<session id>`).
+    public_url: str | None = None
 
 
 class GitConfig(BaseModel):

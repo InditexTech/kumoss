@@ -6,16 +6,13 @@ import { describe, it, expect } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "@/test/server";
 import { ApiError } from "@/services/api";
-import { NotificationSeverity } from "@/types/api_notifications";
 import { sendNotification } from "./notification";
 
 const NOTIFICATION = {
   kind: "support.user_question",
-  severity: NotificationSeverity.INFO,
-  subject: "Support request from someone@example.com",
   body: "How do I import a resource group?",
-  audience: ["someone@example.com"],
-  context: { cloud: "azure" },
+  session_id: "21434e55-fa1f-43c5-ab4a-ecafb4d3729e",
+  context: { trigger: "manual" },
 };
 
 describe("sendNotification", () => {
