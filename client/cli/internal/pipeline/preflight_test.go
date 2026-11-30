@@ -191,7 +191,8 @@ func TestPreflightDoesNotDemandStaticKeysForAnAWSProfile(t *testing.T) {
 	h, s := configured(t)
 	s.Cloud.AWS = &state.AWSAuth{Method: "profile", Profile: "corp", Region: "eu-west-1"}
 	write(t, h.ServiceEnv("iac"), "KUMOSS_IAC_TOKEN=shared-iac\nAWS_REGION=eu-west-1\n"+
-		"AWS_PROFILE=corp\nAWS_SHARED_CREDENTIALS_FILE="+render.ContainerAWSProfile+"/credentials\n")
+		"AWS_PROFILE=corp\nAWS_SHARED_CREDENTIALS_FILE="+render.ContainerAWSProfile+"/credentials\n"+
+		"AWS_CONFIG_FILE="+render.ContainerAWSProfile+"/config\n")
 
 	if got := Preflight(h, s); len(got) != 0 {
 		t.Errorf("a profile-based AWS setup reported problems:\n%s", messages(got))

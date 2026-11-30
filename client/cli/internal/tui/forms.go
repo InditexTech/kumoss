@@ -741,7 +741,7 @@ func (w *Wizard) cloudStep(s *state.State) (*stepForm, func()) {
 		newStepGroup(
 			huh.NewMultiSelect[string]().
 				Title("Cloud providers").
-				Description("Pick the clouds your Terraform code deploys to. Next, you enter the credentials each one needs: AWS profile or access key, Azure service principal, GCP service-account file.").
+				Description("Pick the clouds your Terraform code deploys to. Next, you enter the credentials each one needs: AWS access keys, Azure service principal, GCP service-account key.").
 				Options(cloudOptions()...).
 				// One line per cloud, plus title, description and help bar.
 				Height(len(clouds) + 5).
@@ -750,7 +750,7 @@ func (w *Wizard) cloudStep(s *state.State) (*stepForm, func()) {
 		).Title("Clouds"),
 	}
 	for _, c := range clouds {
-		groups = append(groups, cloudGroup(s, c, &picked))
+		groups = append(groups, cloudGroups(s, c, &picked)...)
 	}
 	// ensureCloud allocated every struct so the fields could be bound; drop
 	// the unpicked ones so the renderer sees only real answers.
@@ -763,6 +763,26 @@ func (w *Wizard) cloudStep(s *state.State) (*stepForm, func()) {
 		}
 		if !selected(picked, "gcp") {
 			s.Cloud.GCP = nil
+		} else if g := s.Cloud.GCP; g != nil {
+			// The two methods have their own screen, so an answer given to the
+			// one that was dropped must go with it: the renderer prefers inline
+			// JSON over a key file and would otherwise use a key the user moved
+			// away from.
+			if g.Method == "json" {
+				g.KeyFile = ""
+				// Store the repaired, one-line key rather than the characters
+				// the terminal happened to deliver; the validator already
+				// proved it normalizes.
+				if key, err := normalizeKey(g.InlineJSON); err == nil {
+					g.InlineJSON = key
+				}
+			} else {
+				g.InlineJSON = ""
+				// Store the path Docker will bind, not the ~ or $HOME the user
+				// typed: kumoss.yaml then shows the file that is actually
+				// mounted, and a later `kumoss config` diff is honest.
+				g.KeyFile = state.HostPath(g.KeyFile)
+			}
 		}
 		if !selected(picked, "oci") {
 			s.Cloud.OCI = nil
@@ -891,53 +911,119 @@ func cloudOptions() []huh.Option[string] {
 	return opts
 }
 
-// cloudGroup builds the credential group for one cloud, hidden unless picked.
-func cloudGroup(s *state.State, c cloud, picked *[]string) *stepGroup {
-	var g *stepGroup
+// cloudGroups builds the credential groups for one cloud, all hidden unless the
+// cloud is picked. Most clouds need a single group; GCP asks its question over
+// two, so a cloud contributes a slice.
+func cloudGroups(s *state.State, c cloud, picked *[]string) []*stepGroup {
+	var gs []*stepGroup
 	switch c.Key {
 	case "aws":
-		g = awsGroup(s)
+		gs = []*stepGroup{awsGroup(s)}
 	case "azure":
-		g = azureGroup(s)
+		gs = []*stepGroup{azureGroup(s)}
 	case "gcp":
-		g = gcpGroup(s)
+		gs = gcpGroups(s)
 	case "oci":
-		g = ociGroup(s)
+		gs = []*stepGroup{ociGroup(s)}
 	case "kubernetes":
-		g = kubernetesGroup(s)
+		gs = []*stepGroup{kubernetesGroup(s)}
 	}
-	return g.WithHideFunc(func() bool { return !selected(*picked, c.Key) })
+	for _, g := range gs {
+		own := g.hidden
+		g.WithHideFunc(func() bool {
+			if !selected(*picked, c.Key) {
+				return true
+			}
+			return own != nil && own()
+		})
+	}
+	return gs
 }
+
+// awsProfileName and awsStaticKey are the rules the form uses, kept callable
+// so a test checks them without a terminal. Each method demands its own
+// credential and leaves the other method's fields alone: both sets are on the
+// same screen, and CloudVars writes only the ones the chosen method uses.
+func awsProfileName(a *state.AWSAuth, v string) error {
+	if a.Method != "profile" {
+		return nil
+	}
+	return required(v)
+}
+
+func awsStaticKey(a *state.AWSAuth, v string) error {
+	if a.Method == "profile" {
+		return nil
+	}
+	return required(v)
+}
+
+// awsProfileMethod offers the named-profile method in the form. It is off: the
+// mount cannot serve the method's most common shape. An SSO profile resolves
+// its access token from a cache under the container's own HOME
+// (/home/kumoss/.aws/sso/cache), a path no AWS_* variable can move, while the
+// mount lands on ContainerAWSProfile — so the profile parses and then fails to
+// authenticate. Only static keys are asked for until the mount lands on the
+// container's ~/.aws.
+//
+// Nothing behind the option was removed: awsProfileName, the profile field,
+// the ~/.aws mount in IACMounts and the profile branch of CloudVars all stay,
+// and flipping this back turns the method on again.
+const awsProfileMethod = false
 
 func awsGroup(s *state.State) *stepGroup {
 	a := ensureCloud(s, "aws").(*state.AWSAuth)
-	return newStepGroup(
-		huh.NewSelect[string]().
+	if !awsProfileMethod {
+		// The only method on offer, and the one CloudVars then writes. Set
+		// here too, or a state file recorded before this was switched off
+		// would keep a method the form no longer shows.
+		a.Method = "static"
+	}
+
+	var fields []huh.Field
+	if awsProfileMethod {
+		fields = append(fields, huh.NewSelect[string]().
 			Title("AWS authentication").
 			Options(
 				huh.NewOption("Static access keys", "static"),
 				huh.NewOption("Named profile", "profile"),
 			).
-			Value(&a.Method),
+			Value(&a.Method))
+	}
+	fields = append(fields,
+		// The mirror of the profile name below: CloudVars writes the static
+		// keys only for the static method, so under a named profile they are
+		// on screen but unused, and demanding them would block a setup that
+		// authenticates entirely from the mounted ~/.aws.
 		huh.NewInput().
-			Title(titled("Access key id", false)).
+			TitleFunc(func() string { return titled("Access key id", a.Method == "profile") }, &a.Method).
 			Description("AWS_ACCESS_KEY_ID").
 			EchoMode(huh.EchoModePassword).
-			Value(&a.AccessKey),
+			Value(&a.AccessKey).
+			Validate(func(v string) error { return awsStaticKey(a, v) }),
 		huh.NewInput().
-			Title(titled("Secret access key", false)).
+			TitleFunc(func() string { return titled("Secret access key", a.Method == "profile") }, &a.Method).
 			Description("AWS_SECRET_ACCESS_KEY").
 			EchoMode(huh.EchoModePassword).
-			Value(&a.SecretKey),
+			Value(&a.SecretKey).
+			Validate(func(v string) error { return awsStaticKey(a, v) }),
 		huh.NewInput().
 			Title(titled("Region", false)).
 			Description("AWS_REGION. Required.").
 			Value(&a.Region),
-		huh.NewInput().
-			Title(titled("Profile name", true)).
+	)
+	if awsProfileMethod {
+		// Optional only while the other method is picked: the named-profile
+		// method has nothing without it. A blank name mounts no ~/.aws and
+		// writes no AWS_* file paths, so the engine would quietly fall back to
+		// the container's own empty credential chain.
+		fields = append(fields, huh.NewInput().
+			TitleFunc(func() string { return titled("Profile name", a.Method != "profile") }, &a.Method).
 			Description("AWS_PROFILE. For the named-profile method; mounts ~/.aws read-only.").
-			Value(&a.Profile),
-	).Title("AWS")
+			Value(&a.Profile).
+			Validate(func(v string) error { return awsProfileName(a, v) }))
+	}
+	return newStepGroup(fields...).Title("AWS")
 }
 
 func azureGroup(s *state.State) *stepGroup {
@@ -950,12 +1036,19 @@ func azureGroup(s *state.State) *stepGroup {
 	).Title("Azure")
 }
 
-func gcpGroup(s *state.State) *stepGroup {
+// gcpKeyFileExample is the path gcloud writes its application default
+// credentials to, shown as the placeholder so the answer's shape is obvious.
+const gcpKeyFileExample = "$HOME/.config/gcloud/application_default_credentials.json"
+
+// gcpGroups asks for the Google Cloud credential over two screens: the method
+// first, then the one field that method needs. huh hides groups and not fields,
+// so each answer is its own group and the unpicked one stays hidden.
+func gcpGroups(s *state.State) []*stepGroup {
 	a := ensureCloud(s, "gcp").(*state.GCPAuth)
 	if a.Method == "" {
 		a.Method = "json"
 	}
-	return newStepGroup(
+	method := newStepGroup(
 		huh.NewSelect[string]().
 			Title("Google Cloud credentials").
 			Description("Inline JSON needs no file mount; a key file is mounted read-only into the iac container.").
@@ -964,9 +1057,13 @@ func gcpGroup(s *state.State) *stepGroup {
 				huh.NewOption("Service-account key file path", "file"),
 			).
 			Value(&a.Method),
-		huh.NewText().
+	).Title("Google Cloud")
+
+	inline := newStepGroup(
+		huh.NewInput().
 			Title(titled("Service-account JSON", false)).
 			Description("GOOGLE_CREDENTIALS. The whole key, pasted. It stays in services/iac/.env, never in kumoss.yaml.").
+			EchoMode(huh.EchoModePassword).
 			Value(&a.InlineJSON).
 			Validate(func(v string) error {
 				if a.Method == "json" {
@@ -974,17 +1071,23 @@ func gcpGroup(s *state.State) *stepGroup {
 				}
 				return nil
 			}),
+	).Title("Google Cloud").WithHideFunc(func() bool { return a.Method != "json" })
+
+	file := newStepGroup(
 		huh.NewInput().
 			Title(titled("Service-account key file path", false)).
-			Description("GOOGLE_APPLICATION_CREDENTIALS. Host path, mounted read-only into the iac container.").
+			Description("GOOGLE_APPLICATION_CREDENTIALS. Host path, mounted read-only into the iac container. Typically " + gcpKeyFileExample + ".").
+			Placeholder(gcpKeyFileExample).
 			Value(&a.KeyFile).
 			Validate(func(v string) error {
 				if a.Method == "file" {
-					return required(v)
+					return credentialFile(v)
 				}
 				return nil
 			}),
-	).Title("Google Cloud")
+	).Title("Google Cloud").WithHideFunc(func() bool { return a.Method != "file" })
+
+	return []*stepGroup{method, inline, file}
 }
 
 func ociGroup(s *state.State) *stepGroup {

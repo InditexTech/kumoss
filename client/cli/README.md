@@ -108,7 +108,7 @@ kumoss init
 ### 🏢 Designed to fit the stack you already run
 
 - **Works with what you already have.** GitHub, Azure DevOps or GitLab; OpenTofu or Terraform; the bundled RustFS. External stores — an S3-compatible one, or an Azure Storage Account — are set in `config.yaml`.
-- **Multicloud.** AWS, Azure, Google Cloud, Oracle Cloud Infrastructure and Kubernetes, with only the methods that work inside the Compose stack.
+- **Multicloud.** AWS, Azure, Google Cloud, Oracle Cloud Infrastructure and Kubernetes, with only the methods that work inside the Compose stack: AWS static access keys, an Azure service principal, a Google Cloud service-account key pasted inline or mounted from a file, an OCI config file, a kubeconfig. A credential file is bind-mounted read-only; nothing but the path reaches `services/iac/.env`. AWS named profiles are not offered yet — see the [roadmap](#roadmap).
 - **Your rules, your definition of critical.** OIDC, the bootstrap administrator, the mapping and authorization sidecars and `llm.model_list` routing stay hand-edited in `config.yaml`; the CLI preserves the keys it does not own.
 - **Nothing hidden.** Every generated file is plain text under `~/.kumoss`, readable, diffable and reviewable before the stack starts.
 
@@ -567,7 +567,8 @@ dc config                         # the fully merged stack
 | Port 80 or 9000 in use                     | `ss -lntp` or `lsof -i :80` / `-i :9000`; stop the process, run `kumoss init` again |
 | The core exits right after start           | `dc logs core`; the first error line names the cause                |
 | Notifications container shows `Exited`     | Webhook missing or empty: re-run and paste one, or answer No        |
-| A cloud credential file is not found       | File-based methods only; re-pick the cloud, or paste the GCP JSON inline |
+| A cloud credential file is not found       | The wizard checks the GCP key file as you enter it; for a path edited into `kumoss.yaml` by hand, re-run `kumoss config cloud`, or paste the GCP JSON inline |
+| The engine cannot read a mounted key file  | The `iac` container runs as uid `10001`: `chmod o+r` the file on the host, or paste the GCP JSON inline |
 | `bubbletea: could not open TTY`            | `kumoss init` needs a terminal; headless mode is not implemented    |
 
 When a stack will not start at all, `kumoss doctor` turns the daemon, Compose
@@ -621,6 +622,7 @@ The full documentation is published at **[inditextech.github.io/kumoss](https://
 | ------------------------------------------------- | ----------- | ---------------------------------------------------------- |
 | **Headless mode**                                 | Planned     | Describe the answers file your CI would want               |
 | **Live credential validation**                    | Planned     | Run it against your providers and report what fails        |
+| **AWS named profiles in the wizard**              | Planned     | The `~/.aws` mount has to land on the container's own home before an SSO profile can resolve its token cache |
 | **Preflight checks**                              | Planned     | Share the host conditions that break a start               |
 | **Wizard polish: step sidebar, back navigation**  | Planned     | Describe where you got lost                                |
 | **Published docs page for the CLI**               | Planned     | Contribute examples from your own setup                    |

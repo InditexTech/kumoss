@@ -103,7 +103,18 @@ The wizard asks, in order:
   storage models (an external S3-compatible store and an Azure Storage Account)
   are not offered by the wizard yet.
 . *Cloud* - the clouds the IaC engine will target, with credentials. At least
-  one cloud is required.
+  one cloud is required. Each cloud is asked for the one method that works
+  inside the Compose stack: AWS static access keys and a region, an Azure
+  service principal, a Google Cloud service-account key, an OCI config file, a
+  kubeconfig. AWS named profiles are not offered yet.
++
+The Google Cloud credential is asked over two screens, the method and then the
+one field it needs: the service-account JSON pasted inline, which is written to
+`services/iac/.env` as `GOOGLE_CREDENTIALS` and needs no file, or the path of a
+key file, which is bind-mounted read-only into the `iac` container with
+`GOOGLE_APPLICATION_CREDENTIALS` pointing at it. A path may use `~` or `$HOME`
+and is stored resolved; the wizard refuses one with no file behind it, and one
+the `iac` container could not read, since it runs as uid `10001`.
 . *Engine* - OpenTofu (the default) or Terraform.
 . *Notifications* - whether to enable the Slack sidecar, and its webhook.
 . *Mapping* - whether to resolve bare repository names, and the prefix they are

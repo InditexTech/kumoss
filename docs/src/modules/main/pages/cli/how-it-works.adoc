@@ -333,6 +333,31 @@ and any backend credentials.
 The bearer tokens are the one deliberate overlap: each appears in `core/.env`
 and in the sidecar that validates it, and the two values must match exactly.
 
+=== A credential file is mounted, never copied
+
+A cloud credential that lives in a file — the Google Cloud service-account key,
+the OCI config, a kubeconfig — stays on the host. `compose.override.yml`
+bind-mounts it read-only into the `iac` container under `/etc/kumoss/creds/`,
+and `services/iac/.env` carries only the path it landed on. The contents are
+never copied into a generated file.
+
+The path you type is resolved before it is mounted: `~` and `$HOME` are the
+shell's, and a compose volume source gets no shell, so the wizard expands them,
+makes the path absolute, and records the result in `kumoss.yaml`. A path with
+no file behind it would make Docker create an empty directory and mount that,
+so the wizard refuses one — and refuses a file the container could not read,
+since `iac` runs as uid `10001` and a key readable only by its owner needs a
+`chmod o+r` on the host.
+
+The exceptions are the credentials that are not files. A Google Cloud key
+pasted inline is written to `services/iac/.env` as `GOOGLE_CREDENTIALS`,
+compacted onto one line, and nothing is mounted. AWS static access keys are
+written the same way. The AWS named-profile method, which mounts the host's
+`~/.aws`, is not offered by the wizard yet: an IAM Identity Center profile
+resolves its access token from a cache under the container's own home, a path
+no `AWS_*` variable can move, so the profile would be read and then fail to
+authenticate.
+
 === Secrets are generated once
 
 The core-to-sidecar bearer tokens are 32 random bytes, hex-encoded, generated

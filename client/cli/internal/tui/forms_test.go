@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/huh/v2"
+
 	"github.com/InditexTech/kumoss/client/cli/internal/state"
 )
 
@@ -85,5 +87,149 @@ func TestRequiredCredentialsRejectBlank(t *testing.T) {
 	}
 	if !optionalCredentials["VERTEXAI_CREDENTIALS"] {
 		t.Error("VERTEXAI_CREDENTIALS must stay optional: blank means ADC")
+	}
+}
+
+// The Google Cloud credential is asked over two screens: the method, then the
+// one field it needs. huh hides groups and not fields, so the answer the user
+// did not pick must be a hidden group of its own.
+func TestGCPAsksTheMethodBeforeTheCredential(t *testing.T) {
+	s := &state.State{}
+	gs := gcpGroups(s)
+	if len(gs) != 3 {
+		t.Fatalf("gcpGroups = %d groups, want 3", len(gs))
+	}
+	if gs[0].hidden != nil {
+		t.Error("the method select is hidden")
+	}
+	a := s.Cloud.GCP
+	if a.Method != "json" {
+		t.Fatalf("default method = %q, want json", a.Method)
+	}
+	if gs[1].hidden() || !gs[2].hidden() {
+		t.Error("the json method shows the wrong field")
+	}
+	a.Method = "file"
+	if !gs[1].hidden() || gs[2].hidden() {
+		t.Error("the file method shows the wrong field")
+	}
+}
+
+// The key file path field shows where gcloud puts the file, so the answer's
+// shape is obvious without leaving the wizard.
+func TestGCPKeyFileShowsAnExamplePath(t *testing.T) {
+	if !strings.Contains(gcpKeyFileExample, "application_default_credentials.json") {
+		t.Errorf("example path = %q", gcpKeyFileExample)
+	}
+}
+
+// Both credential screens are bound to the same struct, so the answer to the
+// method that was abandoned has to be dropped: the renderer prefers inline
+// JSON and would otherwise ignore the key file the user moved to.
+func TestCloudCommitKeepsOnlyTheChosenGCPCredential(t *testing.T) {
+	w := &Wizard{}
+
+	s := &state.State{}
+	s.Cloud.GCP = &state.GCPAuth{Method: "file", KeyFile: "/keys/sa.json", InlineJSON: `{"type":"service_account"}`}
+	_, commit := w.cloudStep(s)
+	commit()
+	if s.Cloud.GCP.InlineJSON != "" || s.Cloud.GCP.KeyFile != "/keys/sa.json" {
+		t.Errorf("file method kept %+v", s.Cloud.GCP)
+	}
+
+	s = &state.State{}
+	s.Cloud.GCP = &state.GCPAuth{Method: "json", KeyFile: "/keys/sa.json", InlineJSON: "{\n  \"type\": \"service_account\"\n}"}
+	_, commit = w.cloudStep(s)
+	commit()
+	if s.Cloud.GCP.KeyFile != "" {
+		t.Errorf("json method kept the key file %q", s.Cloud.GCP.KeyFile)
+	}
+	if got := s.Cloud.GCP.InlineJSON; got != `{"type":"service_account"}` {
+		t.Errorf("inline key stored as %q, want it compacted", got)
+	}
+}
+
+// The profile name is what the named-profile method authenticates with: blank
+// mounts no ~/.aws and writes no file paths, so the engine would fall back to
+// the container's empty credential chain. It stays optional for static keys,
+// where the field is on screen but unused.
+func TestAWSProfileNameIsRequiredForTheProfileMethod(t *testing.T) {
+	a := &state.AWSAuth{Method: "profile"}
+	if err := awsProfileName(a, "  "); err == nil {
+		t.Error("a blank profile name passed for the named-profile method")
+	}
+	if err := awsProfileName(a, "prod"); err != nil {
+		t.Errorf("a named profile was refused: %v", err)
+	}
+	a.Method = "static"
+	if err := awsProfileName(a, ""); err != nil {
+		t.Errorf("blank refused while static keys are the method: %v", err)
+	}
+	// The title has to say which it is, or the form asks for a value it then
+	// refuses to skip.
+	if got := titled("Profile name", a.Method != "profile"); !strings.HasSuffix(got, optionalTitle) {
+		t.Errorf("static title = %q, want it optional", got)
+	}
+	a.Method = "profile"
+	if got := titled("Profile name", a.Method != "profile"); !strings.Contains(got, "required") {
+		t.Errorf("profile title = %q, want it required", got)
+	}
+}
+
+// The static keys are the other half of the same screen: the named-profile
+// method writes none of them, so demanding them would block a setup that
+// authenticates entirely from the mounted ~/.aws.
+func TestAWSStaticKeysAreRequiredOnlyForTheStaticMethod(t *testing.T) {
+	a := &state.AWSAuth{Method: "static"}
+	if err := awsStaticKey(a, ""); err == nil {
+		t.Error("a blank access key passed for the static method")
+	}
+	if err := awsStaticKey(a, "AKIA"); err != nil {
+		t.Errorf("an access key was refused: %v", err)
+	}
+	if got := titled("Access key id", a.Method == "profile"); !strings.Contains(got, "required") {
+		t.Errorf("static title = %q, want it required", got)
+	}
+
+	a.Method = "profile"
+	if err := awsStaticKey(a, ""); err != nil {
+		t.Errorf("blank refused while a named profile is the method: %v", err)
+	}
+	if got := titled("Access key id", a.Method == "profile"); !strings.HasSuffix(got, optionalTitle) {
+		t.Errorf("profile title = %q, want it optional", got)
+	}
+}
+
+// The named-profile method is hidden for now: its most common shape, an SSO
+// profile, cannot resolve its token cache through the mount. The form asks for
+// the static keys directly, and converts a method recorded before the option
+// was switched off.
+func TestAWSOffersStaticKeysOnly(t *testing.T) {
+	if awsProfileMethod {
+		t.Skip("the named-profile method is on again")
+	}
+	s := &state.State{}
+	s.Cloud.AWS = &state.AWSAuth{Method: "profile", Profile: "corp"}
+
+	g := awsGroup(s)
+
+	if got := s.Cloud.AWS.Method; got != "static" {
+		t.Errorf("method = %q, want it forced to static", got)
+	}
+	for _, f := range g.fields {
+		if _, ok := f.(*huh.Select[string]); ok {
+			t.Error("the method select is still on screen")
+		}
+	}
+	if len(g.fields) != 3 {
+		t.Errorf("fields = %d, want the two keys and the region", len(g.fields))
+	}
+	// The answer is kept, not dropped: the option is hidden, not removed.
+	if s.Cloud.AWS.Profile != "corp" {
+		t.Errorf("profile name = %q, want it kept", s.Cloud.AWS.Profile)
+	}
+	// And the keys the only method writes are demanded.
+	if err := awsStaticKey(s.Cloud.AWS, ""); err == nil {
+		t.Error("a blank access key passed")
 	}
 }

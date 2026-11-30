@@ -383,9 +383,21 @@ func CloudVars(c state.Cloud) map[string]string {
 	if a := c.AWS; a != nil {
 		if a.Method == "profile" {
 			// AWS_PROFILE alone would read the image's own empty ~/.aws,
-			// which the mount never reaches.
-			vars["AWS_SHARED_CREDENTIALS_FILE"] = ContainerAWSProfile + "/credentials"
-			vars["AWS_PROFILE"] = a.Profile
+			// which the mount never reaches. Both files are pointed at the
+			// mount: a profile is often declared only in config, where SSO,
+			// assume-role and the profile's own region live, and leaving
+			// AWS_CONFIG_FILE out sends the SDK back to the empty ~/.aws for
+			// half the answer.
+			//
+			// A blank profile name writes neither: IACMounts adds no mount
+			// without one, and pointing the SDK at a path nothing mounted
+			// fails further from the cause than falling back to the
+			// container's own credential chain.
+			if a.Profile != "" {
+				vars["AWS_SHARED_CREDENTIALS_FILE"] = ContainerAWSProfile + "/credentials"
+				vars["AWS_CONFIG_FILE"] = ContainerAWSProfile + "/config"
+				vars["AWS_PROFILE"] = a.Profile
+			}
 		} else {
 			vars["AWS_ACCESS_KEY_ID"] = a.AccessKey
 			vars["AWS_SECRET_ACCESS_KEY"] = a.SecretKey

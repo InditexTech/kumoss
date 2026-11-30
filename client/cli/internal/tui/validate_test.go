@@ -5,6 +5,9 @@
 package tui
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -96,10 +99,47 @@ func TestJSONKeyAcceptsPrettyJSON(t *testing.T) {
 	if err := jsonKey(pretty); err != nil {
 		t.Errorf("jsonKey(pretty) = %v, want nil", err)
 	}
-	for _, bad := range []string{"", "   ", "not json", "{\"type\": "} {
+	for _, bad := range []string{"", "   ", "not json", "{\"type\": ", `"a string"`, "[1]"} {
 		if err := jsonKey(bad); err == nil {
 			t.Errorf("jsonKey(%q) = nil, want an error", bad)
 		}
+	}
+}
+
+// The key goes into a single-line field, so a paste reaches the validator with
+// its newlines and tabs collapsed to spaces, or, from a terminal that pastes
+// without bracketing, raw inside the JSON strings. Both are the same key.
+func TestNormalizeKeyRepairsAPastedKey(t *testing.T) {
+	want := `{"type":"service_account","private_key":"-----BEGIN-----\nabc\n-----END-----\n"}`
+	for name, pasted := range map[string]string{
+		"pretty":          "{\n  \"type\": \"service_account\",\n  \"private_key\": \"-----BEGIN-----\\nabc\\n-----END-----\\n\"\n}",
+		"collapsed":       `{   "type": "service_account",   "private_key": "-----BEGIN-----\nabc\n-----END-----\n" }`,
+		"shell quoted":    `'{"type":"service_account","private_key":"-----BEGIN-----\nabc\n-----END-----\n"}'`,
+		"raw newlines":    "{\"type\":\"service_account\",\"private_key\":\"-----BEGIN-----\nabc\n-----END-----\n\"}",
+		"raw tab in name": "{\"type\":\"service_account\",\"private_key\":\"-----BEGIN-----\\nabc\\n-----END-----\\n\"\t}",
+	} {
+		got, err := normalizeKey(pasted)
+		if err != nil {
+			t.Errorf("normalizeKey(%s) = %v, want nil", name, err)
+			continue
+		}
+		if got != want {
+			t.Errorf("normalizeKey(%s) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+// A control character outside a string is whitespace and must not be escaped
+// into the output, and one with no textual escape gets the \u form.
+func TestEscapeRawControls(t *testing.T) {
+	if got := escapeRawControls("{\n\"a\":\"b\"}"); got != "{\n\"a\":\"b\"}" {
+		t.Errorf("escapeRawControls outside a string = %q, want it unchanged", got)
+	}
+	if got := escapeRawControls("{\"a\":\"b\x01\"}"); got != `{"a":"b\u0001"}` {
+		t.Errorf("escapeRawControls(\\x01) = %q", got)
+	}
+	if got := escapeRawControls(`{"a":"b\"c"}` + "\n"); got != `{"a":"b\"c"}`+"\n" {
+		t.Errorf("escapeRawControls with an escaped quote = %q", got)
 	}
 }
 
@@ -159,5 +199,59 @@ func TestOptionalMappingPrefix(t *testing.T) {
 		if err := optionalMappingPrefix(bad); err == nil {
 			t.Errorf("prefix %q was accepted", bad)
 		}
+	}
+}
+
+// Docker creates an empty directory for a bind source that is not there, so a
+// path with a typo has to be refused here: afterwards the stack starts and the
+// provider reports a credential file it cannot read.
+func TestCredentialFileChecksThePathIsAReadableFile(t *testing.T) {
+	dir := t.TempDir()
+	key := filepath.Join(dir, "sa.json")
+	if err := os.WriteFile(key, []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := credentialFile(key); err != nil {
+		t.Errorf("credentialFile(readable file) = %v, want nil", err)
+	}
+	if err := credentialFile(filepath.Join(dir, "absent.json")); err == nil {
+		t.Error("a path with no file passed")
+	}
+	if err := credentialFile(dir); err == nil {
+		t.Error("a directory passed")
+	}
+	if err := credentialFile("  "); err == nil {
+		t.Error("a blank path passed")
+	}
+}
+
+// The iac container runs as uid 10001, so a key only its owner can read is
+// mounted and then unreadable: the gcloud file is 0600 by default.
+func TestCredentialFileRejectsAnOwnerOnlyKey(t *testing.T) {
+	if os.Getuid() < 0 || os.Getuid() == iacUID {
+		t.Skip("the permission bits say nothing for this user")
+	}
+	key := filepath.Join(t.TempDir(), "adc.json")
+	if err := os.WriteFile(key, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := credentialFile(key)
+	if err == nil {
+		t.Fatal("an owner-only key passed")
+	}
+	if !strings.Contains(err.Error(), "chmod o+r") {
+		t.Errorf("error = %q, want the remedy in it", err)
+	}
+}
+
+// The shell's shorthands are resolved before the check, so the error names the
+// file the mount would use.
+func TestCredentialFileResolvesTheHostPath(t *testing.T) {
+	err := credentialFile("~/kumoss-no-such-key.json")
+	if err == nil {
+		t.Fatal("an absent key passed")
+	}
+	if strings.Contains(err.Error(), "~") {
+		t.Errorf("error = %q, want the resolved path", err)
 	}
 }

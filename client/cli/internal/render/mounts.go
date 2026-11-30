@@ -45,9 +45,11 @@ type Mount struct {
 }
 
 // containerPath is where one cloud's credential file lands, and what CloudVars
-// writes into services/iac/.env.
+// writes into services/iac/.env. It resolves the host path the same way
+// IACMounts does, so the file name in the variable is the file name of the
+// mount and the two cannot name different files.
 func containerPath(cloud, host string) string {
-	return credsDir(cloud) + "/" + filepath.Base(host)
+	return credsDir(cloud) + "/" + filepath.Base(state.HostPath(host))
 }
 
 // awsHomeDir is the host ~/.aws the named-profile method needs. AWS_PROFILE is
@@ -69,7 +71,11 @@ func IACMounts(s *state.State) []Mount {
 	var mounts []Mount
 	// The key file alone: mounting its directory would put every neighbour of
 	// it, SSH keys included, in reach of the provider code.
+	// Through state.HostPath first: a compose volume source gets no shell, so
+	// a ~ or a $HOME the user typed has to be resolved here or the bind lands
+	// on a path that does not hold the key.
 	addFile := func(cloud, host string) {
+		host = state.HostPath(host)
 		if host == "" {
 			return
 		}
@@ -78,6 +84,7 @@ func IACMounts(s *state.State) []Mount {
 	// A directory, because these formats read companion files beside the
 	// selected one.
 	addDir := func(cloud, host string) {
+		host = state.HostPath(host)
 		if host == "" {
 			return
 		}

@@ -184,3 +184,67 @@ func TestAWSStaticKeysMountNothing(t *testing.T) {
 		t.Errorf("mounts = %v, want none", mounts)
 	}
 }
+
+// A credential path the user typed with the shell's shorthands is bound by
+// Docker, which has no shell: ~ and $HOME are resolved before the mount, or
+// Docker creates an empty directory at a relative path and mounts that.
+func TestCredentialMountsResolveTheHostPath(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip("no home directory")
+	}
+	s := &state.State{Cloud: state.Cloud{
+		GCP:        &state.GCPAuth{Method: "file", KeyFile: "~/.config/gcloud/adc.json"},
+		Kubernetes: &state.KubernetesAuth{KubeconfigPath: "$HOME/.kube/config"},
+	}}
+	mounts := IACMounts(s)
+	if len(mounts) != 2 {
+		t.Fatalf("mounts = %v, want two", mounts)
+	}
+	if want := filepath.Join(home, ".config/gcloud/adc.json"); mounts[0].Source != want {
+		t.Errorf("GCP Source = %q, want %q", mounts[0].Source, want)
+	}
+	if want := credsDir(cloudGCP) + "/adc.json"; mounts[0].Target != want {
+		t.Errorf("GCP Target = %q, want %q", mounts[0].Target, want)
+	}
+	if want := filepath.Join(home, ".kube"); mounts[1].Source != want {
+		t.Errorf("kubeconfig Source = %q, want %q", mounts[1].Source, want)
+	}
+	// The variable must name the file the mount put there.
+	vars := CloudVars(s.Cloud)
+	if got := vars["GOOGLE_APPLICATION_CREDENTIALS"]; got != mounts[0].Target {
+		t.Errorf("GOOGLE_APPLICATION_CREDENTIALS = %q, want %q", got, mounts[0].Target)
+	}
+}
+
+// A profile is as often declared in ~/.aws/config as in ~/.aws/credentials:
+// SSO, assume-role and the profile's own region live there. Leaving
+// AWS_CONFIG_FILE out sends the SDK to the image's empty ~/.aws for those.
+func TestAWSProfilePointsAtBothMountedFiles(t *testing.T) {
+	vars := CloudVars(state.Cloud{AWS: &state.AWSAuth{Method: "profile", Profile: "prod", Region: "eu-west-1"}})
+	if want := ContainerAWSProfile + "/config"; vars["AWS_CONFIG_FILE"] != want {
+		t.Errorf("AWS_CONFIG_FILE = %q, want %q", vars["AWS_CONFIG_FILE"], want)
+	}
+	if want := ContainerAWSProfile + "/credentials"; vars["AWS_SHARED_CREDENTIALS_FILE"] != want {
+		t.Errorf("AWS_SHARED_CREDENTIALS_FILE = %q, want %q", vars["AWS_SHARED_CREDENTIALS_FILE"], want)
+	}
+}
+
+// Without a profile name IACMounts binds no ~/.aws, so the file paths must
+// stay out of the env too: pointing the SDK at a path nothing mounted fails
+// further from the cause than the container's own credential chain does.
+func TestAWSProfileWithoutANameWritesNoPaths(t *testing.T) {
+	c := state.Cloud{AWS: &state.AWSAuth{Method: "profile", Region: "eu-west-1"}}
+	if got := IACMounts(&state.State{Cloud: c}); len(got) != 0 {
+		t.Fatalf("mounts = %v, want none", got)
+	}
+	vars := CloudVars(c)
+	for _, key := range []string{"AWS_PROFILE", "AWS_SHARED_CREDENTIALS_FILE", "AWS_CONFIG_FILE"} {
+		if vars[key] != "" {
+			t.Errorf("%s = %q, want empty", key, vars[key])
+		}
+	}
+	if vars["AWS_REGION"] != "eu-west-1" {
+		t.Errorf("AWS_REGION = %q, want it written anyway", vars["AWS_REGION"])
+	}
+}
