@@ -109,7 +109,7 @@ kumoss init
 
 - **Works with what you already have.** GitHub, Azure DevOps or GitLab; OpenTofu or Terraform; the bundled RustFS. External stores — an S3-compatible one, or an Azure Storage Account — are set in `config.yaml`.
 - **Multicloud.** AWS, Azure, Google Cloud, Oracle Cloud Infrastructure and Kubernetes, with only the methods that work inside the Compose stack: AWS static access keys, an Azure service principal, a Google Cloud service-account key pasted inline or mounted from a file, an OCI config file, a kubeconfig. A credential file is bind-mounted read-only; nothing but the path reaches `services/iac/.env`. AWS named profiles are not offered yet — see the [roadmap](#roadmap).
-- **Your rules, your definition of critical.** OIDC, the bootstrap administrator, the mapping and authorization sidecars and `llm.model_list` routing stay hand-edited in `config.yaml`; the CLI preserves the keys it does not own.
+- **Your rules, your definition of critical.** OIDC, the bootstrap administrator, the authorization sidecar and `llm.model_list` routing stay hand-edited in `config.yaml`; the CLI preserves the keys it does not own.
 - **Nothing hidden.** Every generated file is plain text under `~/.kumoss`, readable, diffable and reviewable before the stack starts.
 
 ### 🔌 What the CLI covers
@@ -122,8 +122,9 @@ kumoss init
 | **IaC executor**    | OpenTofu or Terraform    | The sidecar-supplied backend                     |
 | **State**           | The bundled RustFS, with its console | Timeouts and presign settings, external stores |
 | **Notifications**   | Slack webhook, on or off | —                                                |
+| **Mapping**         | On or off, and the repository prefix | The sidecar's endpoint and timeout   |
 | **Identity**        | —                        | OIDC and the bootstrap administrator             |
-| **Authorization**   | —                        | The mapping and authorization contracts          |
+| **Authorization**   | —                        | The authorization contract, including its token  |
 
 The CLI is for local development only. Production deployment (Kubernetes,
 Azure Container Apps, secret stores, TLS termination) is out of scope: see
@@ -321,7 +322,7 @@ and recreates **only** the containers that read them.
 | `mapping`       | `core`, `mapping`      |
 | `langfuse`      | `core`, `langfuse-web` |
 | `notifications` | `core`, `notifications` |
-| `secrets`       | the token pairs        |
+| `secrets`       | `core`, `iac`, `notifications`, `mapping` — the three token pairs |
 
 `docker compose up -d <svc>`, never `restart`: a restart does not reload
 `env_file` or a mounted file. When the edit changes a container's
@@ -485,8 +486,10 @@ kumoss init --foreground
 ```
 
 **Reconfigure one thing.** Run `kumoss init`, choose Reconfigure, change only
-what you need. Leave all secrets unselected to keep a running stack's tokens
-valid.
+what you need. Every form opens on what is installed, credentials included, so
+a question you have already answered is answered again by pressing enter. The
+bearer tokens are reused as they are; `kumoss config secrets` is the only
+command that regenerates one.
 
 **Pin a version.**
 

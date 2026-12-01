@@ -121,6 +121,12 @@ generated file, and offers to start the stack.
 Every step is idempotent. Run it again on an existing install and it offers
 *reconfigure* or *keep*. Keep writes nothing, and ask if you want to pull/run the stack with docker.
 
+A reconfigure opens every form on what is installed. The answers `kumoss.yaml`
+cannot hold — the Git credentials, the model and storage keys, the engine, the
+webhook, the cloud secrets — are read back from the `.env` files first, so a
+question already answered is answered again by pressing enter, and a field you
+may leave blank cannot blank a credential that is in use.
+
 ==== Moving around the wizard
 
 The wizard's questions behave as one long form, so a typo spotted three
@@ -195,16 +201,18 @@ since moved offline. The sections and the containers each one recreates:
 |`mapping` |`core`, `mapping`
 |`langfuse` |`core`, `langfuse-web`
 |`notifications` |`core`, `notifications`
-|`secrets` |`core`, `iac`, `notifications`
+|`secrets` |`core`, `iac`, `notifications`, `mapping`
 |===
 
 Before writing, it shows a diff of the generated files with the secrets masked,
 and asks for confirmation. `docker compose restart` would keep the old
 environment, so the affected containers are recreated rather than restarted.
 
-`kumoss config secrets` is the only path that rotates the bearer tokens. It
-writes the same value to the core and to the sidecar that validates it, since a
-mismatch makes the sidecar reject every call.
+`kumoss config secrets` is the only path that rotates the bearer tokens, all
+three of them: the iac, notifications and mapping pairs. It writes the same
+value to the core and to the sidecar that validates it, since a mismatch makes
+the sidecar reject every call, and names the tokens it is about to regenerate
+— the diff masks their values, and the new ones do not exist yet.
 
 === kumoss status
 
@@ -361,9 +369,10 @@ authenticate.
 === Secrets are generated once
 
 The core-to-sidecar bearer tokens are 32 random bytes, hex-encoded, generated
-on the first write. They are never rotated on a reconfigure unless you select
-them in `kumoss config secrets`, because rotating one breaks any client holding
-the old value.
+on the first write. A reconfigure never rotates one: the pair only has to match
+between the core and the sidecar that validates it, which reusing the installed
+value guarantees, and rotating breaks any other client holding the old one.
+Regenerating is asked for deliberately, in `kumoss config secrets`.
 
 The Postgres password and the RustFS keys are *not* generated: the bundled
 Compose file hardcodes them, so a random value could never match the containers.
@@ -385,8 +394,10 @@ never drops a line because its value is empty.
 
 `config.yaml` is read, the wizard's answers are written into the keys it owns,
 and the result is written back. Every key it does not own keeps the value it
-already has: OIDC, the bootstrap administrator, the mapping and authorization
-sidecars, `llm.model_list` and the rest stay hand-edited.
+already has: OIDC, the bootstrap administrator, the authorization sidecar,
+`llm.model_list` and the rest stay hand-edited. Of the mapping sidecar the
+wizard owns one key, `services.mapping.enabled`, which it writes whichever way
+the question was answered; the endpoint and timeout beside it are yours.
 
 On an existing install both `init` (reconfigure) and `config <section>` read
 the `config.yaml` you actually run, never the shipped default, so a key you

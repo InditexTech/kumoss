@@ -131,7 +131,9 @@ Then it offers to pull the images and start the stack.
 ====
 Re-running `kumoss init` on an existing install offers *reconfigure* or *keep*.
 Keep writes nothing at all, so it is safe to answer when you only wanted to see
-the options.
+the options. A reconfigure opens every form on what is installed, credentials
+included, and reuses the bearer tokens; `kumoss config secrets` is the only
+command that regenerates one.
 ====
 
 === 4. Watch it come up
