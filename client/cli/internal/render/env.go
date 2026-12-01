@@ -93,6 +93,7 @@ func LoadSecrets(p EnvPaths) (state.Secrets, bool) {
 		s.RustFSSecretKey = first(s.RustFSSecretKey, vars["RUSTFS_SECRET_KEY"])
 		s.LangfusePublicKey = first(s.LangfusePublicKey, vars["LANGFUSE_PUBLIC_KEY"])
 		s.LangfuseSecretKey = first(s.LangfuseSecretKey, vars["LANGFUSE_SECRET_KEY"])
+		s.CoreDBURL = first(s.CoreDBURL, vars["KUMOSS_SQL_DATABASE_URL"])
 		if pw := dbPassword(vars["KUMOSS_SQL_DATABASE_URL"]); pw != "" {
 			s.CoreDBPassword = first(s.CoreDBPassword, pw)
 		}
@@ -143,6 +144,7 @@ func Fill(s *state.State, existing state.Secrets, rotate []string) {
 	s.Secrets.LangfusePublicKey = first(s.Secrets.LangfusePublicKey, keep("LANGFUSE_PUBLIC_KEY", existing.LangfusePublicKey))
 	s.Secrets.LangfuseSecretKey = first(s.Secrets.LangfuseSecretKey, keep("LANGFUSE_SECRET_KEY", existing.LangfuseSecretKey))
 	s.Secrets.CoreDBPassword = keep("KUMOSS_SQL_DATABASE_URL", existing.CoreDBPassword)
+	s.Secrets.CoreDBURL = keep("KUMOSS_SQL_DATABASE_URL", existing.CoreDBURL)
 }
 
 // generate fills every empty token with 32 random bytes, hex-encoded. The
@@ -308,8 +310,13 @@ func CloudEnvKeys() []string {
 // shadow a sample default; secrets and cloud vars keep theirs, since an empty
 // var is how the stack says "not configured".
 //
-// KUMOSS_SQL_DATABASE_URL and the RUSTFS keys are absent on purpose: only the
-// sample's values match the containers docker-compose.yml starts.
+// KUMOSS_SQL_DATABASE_URL and the RUSTFS keys are here only once an install
+// has them: the values that match the containers docker-compose.yml starts
+// come from the sample, so a fresh install takes the sample's, and a later
+// render keeps what the file already held. `kumoss config` renders from the
+// env files on disk with their values dropped, so a key nothing owns is
+// written blank — which is how the database URL was emptied by a section
+// edit that had nothing to do with it.
 func (e *Env) owned(s *state.State) map[string]string {
 	// Every key is set even when blank, or the sample's dev-*-token placeholder
 	// would win for a secret the wizard deliberately left empty.
@@ -346,6 +353,11 @@ func (e *Env) owned(s *state.State) map[string]string {
 	}
 	if s.Secrets.RustFSSecretKey != "" {
 		owned["RUSTFS_SECRET_KEY"] = s.Secrets.RustFSSecretKey
+	}
+	// The database URL an install already has, verbatim. Blank is left to the
+	// sample, whose value is the one compose's Postgres answers on.
+	if s.Secrets.CoreDBURL != "" {
+		owned["KUMOSS_SQL_DATABASE_URL"] = s.Secrets.CoreDBURL
 	}
 	// Object-storage credentials (STORAGE_ACCOUNT_KEY). Blanks skipped so they
 	// cannot shadow a sample default the user never overrode.

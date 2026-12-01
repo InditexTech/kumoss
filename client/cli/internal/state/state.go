@@ -222,7 +222,11 @@ type Secrets struct {
 
 	// → core/.env. Never generated: docker-compose.yml fixes these, so they
 	// come from the env sample and Fill carries them over on reconfigure.
-	CoreDBPassword  string // embedded in KUMOSS_SQL_DATABASE_URL
+	CoreDBPassword string // embedded in KUMOSS_SQL_DATABASE_URL
+	// CoreDBURL is that variable whole, kept verbatim rather than rebuilt
+	// from the password: an install pointed at a Postgres of its own must
+	// keep the host and database it was given.
+	CoreDBURL       string // KUMOSS_SQL_DATABASE_URL
 	RustFSAccessKey string // RUSTFS_ACCESS_KEY
 	RustFSSecretKey string // RUSTFS_SECRET_KEY
 
