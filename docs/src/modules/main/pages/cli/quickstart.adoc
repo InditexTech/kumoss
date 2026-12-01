@@ -8,7 +8,7 @@ xref:main:guides/deploy-to-production.adoc[Deploy to production] and
 xref:main:guides/deploy-with-helm.adoc[Deploy with Helm].
 
 The `kumoss` CLI writes the files the manual setup asks you to write by hand -
-the three `.env` files, `config.yaml`, and the Compose override - from a short
+the four `.env` files, `config.yaml`, and the Compose override - from a short
 wizard, then starts the stack. This page goes from an empty machine to the
 running web application. For what the wizard does behind the scenes, see
 xref:main:cli/how-it-works.adoc[How the CLI works].
@@ -193,6 +193,7 @@ The same stack also serves, on the host:
 │   ├── docker-compose.yml # downloaded at the CLI's release tag
 │   ├── core/.env          # generated (0600)
 │   ├── langfuse.env       # generated, only when you gave a key pair (0600)
+│   ├── object-storage.env # generated, only with the console on (0600)
 │   └── services/
 │       ├── iac/.env       # generated (0600)
 │       ├── mapping/.env   # generated (0600)

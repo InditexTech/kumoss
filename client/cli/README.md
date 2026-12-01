@@ -11,7 +11,7 @@ SPDX-License-Identifier: Apache-2.0
 ### One command from nothing to a running Kumoss stack
 
 `kumoss` replaces the manual local setup — copying `env.sample` files, editing
-`config.yaml`, keeping bearer tokens in step across three `.env` files and
+`config.yaml`, keeping bearer tokens in step across four `.env` files and
 rebuilding the core after every change — with a short wizard that writes them
 all, consistently, into a managed directory.
 
@@ -136,7 +136,7 @@ Azure Container Apps, secret stores, TLS termination) is out of scope: see
 2. **The CLI checks the machine.** It detects the OS and architecture, then resolves the release to install.
 3. **You run `kumoss init`.** The wizard asks for the LLM providers, Git, cloud credentials, the IaC engine, the state backend, notifications, repository mapping and Langfuse keys.
 4. **It fetches the stack.** `docker-compose.yml`, `config.yaml` and the `env.sample` files come from the release tag the binary was built at.
-5. **It writes every file.** `kumoss.yaml`, `config/config.yaml`, three `.env` files and `compose.override.yml`, atomically, with `.env` files at `0600`.
+5. **It writes every file.** `kumoss.yaml`, `config/config.yaml`, four `.env` files and `compose.override.yml`, atomically, with `.env` files at `0600`.
 6. **It starts the stack.** Pulls the missing images and runs `docker compose up -d`, or attached with `--foreground`.
 7. **You start it again later.** `kumoss run` checks the files still agree with the recorded answers, then starts the stack — pulling images only when there are no containers, and recreating them when a generated file changed underneath.
 8. **You change something later.** Re-run `kumoss init`, choose Reconfigure, and change only what you need; the containers are recreated with the new values.
@@ -312,7 +312,9 @@ keeps running.
 
 Reopens one wizard section prefilled from the current files, shows a diff of
 the generated files with the secrets masked, and on confirmation writes them
-and recreates **only** the containers that read them.
+and recreates **only** the containers that read them. A stopped stack is left
+stopped: the files are written, nothing is started, and the next `kumoss run`
+brings the containers up with them.
 
 | Section         | Recreates (normally)   |
 | --------------- | ---------------------- |
@@ -343,7 +345,9 @@ One screen for the whole stack:
   `docker compose ps`. An empty table means the home holds no stack; a home
   with no compose file is named as an incomplete install instead.
 - **The probes** — the core's `/api/v1/auth/config`, which proves it serves and
-  not merely runs, then `/healthz` for each running sidecar.
+  not merely runs, then each running sidecar's own health endpoint: `/healthz`
+  for iac, mapping and notifications, and the path its own compose healthcheck
+  uses for langfuse-web.
 - **The Kumoss tag** the stack was built from, and the optional pieces `init`
   left unset.
 - **Pending recreates** — any generated file whose mtime is newer than the
@@ -412,22 +416,26 @@ Everything lives under one directory, `~/.kumoss` by default.
 
 ```
 ~/.kumoss/
-├── kumoss.yaml            # non-secret answers, cloud included (0600)
+├── kumoss.yaml             # non-secret answers, cloud included (0600)
 ├── src/
-│   ├── docker-compose.yml # downloaded at the release tag
-│   ├── core/.env          # generated (0600)
+│   ├── docker-compose.yml  # downloaded at the release tag
+│   ├── core/.env           # generated (0600)
+│   ├── langfuse.env        # generated, only with a key pair (0600)
+│   ├── object-storage.env  # generated, only with the console on (0600)
 │   └── services/
-│       ├── iac/.env       # generated (0600)
+│       ├── iac/.env        # generated (0600)
+│       ├── mapping/.env    # generated (0600)
 │       ├── notifications/.env
 │       └── searxng/
 ├── config/
-│   ├── config.yaml        # generated, mounted into the core
-│   └── config.yaml.example# the repo's file, verbatim, comments included
-└── compose.override.yml   # generated
+│   ├── config.yaml         # generated, mounted into the core
+│   └── config.yaml.example # the repo's file, verbatim, comments included
+└── compose.override.yml    # generated
 ```
 
 Choose another root with `KUMOSS_HOME=<dir>`, or leave the default. `kumoss home`
-prints which one is in use.
+prints which one is in use; no command takes a `--home` flag, since one home per
+user is the supported setup.
 
 ### What each file is
 
@@ -444,9 +452,11 @@ cannot truncate an `.env` — the only copy of the stack's tokens.
 
 Each `.env` carries only the keys its own container reads: `core/.env` the LLM,
 Git and object-storage credentials, `services/iac/.env` the cloud and state
-backend ones, `services/notifications/.env` the webhook. The exception is a
-bearer token, which appears in `core/.env` and in the sidecar that validates it
-and must match exactly there.
+backend ones, `services/notifications/.env` the webhook, `services/mapping/.env`
+the repository prefix. `langfuse.env` and `object-storage.env` sit beside them
+and are written only when you gave a Langfuse key pair or turned the storage
+console on. The exception is a bearer token, which appears in `core/.env` and in
+the sidecar that validates it and must match exactly there.
 
 ## Examples
 
@@ -510,15 +520,16 @@ kumoss uninstall --purge    # no question, for a script
 ```
 
 It runs `docker compose down -v` against the managed home, which stops the
-containers and **deletes the four data volumes**, then removes the home
-directory and the persisted home pointer. The next `kumoss init` therefore
-starts from an empty database, not from the old one.
+containers and **deletes every data volume**, then removes the home directory
+and the persisted home pointer. The next `kumoss init` therefore starts from an
+empty database, not from the old one.
 
 Each volume name is the home's Compose project name plus the volume name. On
 the default home the project is `kumoss`, so they are `kumoss_core_db_data`,
-`kumoss_phoenix_db_data`, `kumoss_object_storage_data` and `kumoss_workspaces`;
-on any other home the project is `kumoss-<hash>`, and every volume name starts
-with it.
+`kumoss_object_storage_data`, `kumoss_workspaces` and the four Langfuse ones
+(`kumoss_langfuse_db_data`, `kumoss_langfuse_clickhouse_data`,
+`kumoss_langfuse_clickhouse_logs`, `kumoss_langfuse_redis_data`); on any other
+home the project is `kumoss-<hash>`, and every volume name starts with it.
 
 Only that home is touched: each home runs under its own Compose project, so a
 second home keeps its containers and volumes.

@@ -186,7 +186,7 @@ a plain `up -d` would keep the old values.
 
 Reopens one wizard section, prefilled from the current files, and applies it.
 It reads the files already under the home — `kumoss.yaml`, `config.yaml` and
-the three `.env` files — so it needs no network and works on a stack you have
+the four `.env` files — so it needs no network and works on a stack you have
 since moved offline. The sections and the containers each one recreates:
 
 [cols="2,3",options="header"]
@@ -207,6 +207,9 @@ since moved offline. The sections and the containers each one recreates:
 Before writing, it shows a diff of the generated files with the secrets masked,
 and asks for confirmation. `docker compose restart` would keep the old
 environment, so the affected containers are recreated rather than restarted.
+A stopped stack is left stopped: the files are written, nothing is started, and
+`kumoss run` brings the containers up with them — it replaces any whose
+generated file is newer than the container itself.
 
 `kumoss config secrets` is the only path that rotates the bearer tokens, all
 three of them: the iac, notifications and mapping pairs. It writes the same
@@ -222,8 +225,9 @@ One screen for the running stack:
   An empty table means this home holds no stack; a home with no compose file
   is named as an incomplete install rather than shown as empty;
 * live probes: the core's `/api/v1/auth/config`, which proves the API answers
-  rather than merely that the container runs, and `/healthz` for each running
-  sidecar;
+  rather than merely that the container runs, then each running sidecar's own
+  health endpoint — `/healthz` for iac, mapping and notifications, and for
+  langfuse-web the path its own compose healthcheck uses;
 * the Kumoss tag the stack was built from, and the optional pieces `init` left
   unset;
 * *pending recreates*: any generated file whose mtime is newer than the
@@ -295,7 +299,7 @@ locally goes with it.
 
 === The key set comes from the repository
 
-`kumoss init` does not hardcode the variables. It fetches the three `env.sample`
+`kumoss init` does not hardcode the variables. It fetches the four `env.sample`
 files at the release tag and uses their uncommented keys as the key set for the
 generated files. A variable added to the repository therefore reaches the
 generated files without a new CLI release.
