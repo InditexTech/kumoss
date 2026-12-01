@@ -38,9 +38,15 @@ type LLM struct {
 }
 
 type Git struct {
-	Provider    string `yaml:"provider" json:"provider"`         // → config.yaml git.provider (GITHUB | AZURE_DEVOPS | GITLAB)
-	AuthorName  string `yaml:"author_name" json:"author_name"`   // → config.yaml git.author_name
-	AuthorEmail string `yaml:"author_email" json:"author_email"` // → config.yaml git.author_email
+	Provider string `yaml:"provider" json:"provider"` // → config.yaml git.provider (GITHUB | AZURE_DEVOPS | GITLAB)
+
+	// The commit author. Not persisted: the wizard does not ask for it, so
+	// config.yaml is the only place it is set, and recording a copy here
+	// would be a second answer to the same question — one that a load would
+	// then write back over the file. Blank is what leaves the file's own
+	// value alone.
+	AuthorName  string `yaml:"-" json:"-"` // → config.yaml git.author_name
+	AuthorEmail string `yaml:"-" json:"-"` // → config.yaml git.author_email
 
 	// → core/.env: GIT_USER and GIT_TOKEN. The token is a secret.
 	User  string `yaml:"-" json:"-"`

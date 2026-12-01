@@ -247,3 +247,51 @@ func TestStorageModelSurvivesASave(t *testing.T) {
 		t.Errorf("model after a round trip = %q", back.Storage.Model)
 	}
 }
+
+// The commit author is config.yaml's, not kumoss.yaml's. Recording a copy
+// would be a second answer to the same question, and a load would write it
+// back over the file — including over an author edited there by hand.
+func TestAuthorIsNotPersisted(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kumoss.yaml")
+	s := &State{
+		SchemaVersion: 1,
+		Git:           Git{Provider: "GITHUB", AuthorName: "Kumoss", AuthorEmail: "kumoss@noreply.invalid"},
+	}
+	if err := Save(path, s); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, gone := range []string{"author_name", "author_email", "Kumoss", "kumoss@noreply.invalid"} {
+		if strings.Contains(string(raw), gone) {
+			t.Errorf("kumoss.yaml carries %q:\n%s", gone, raw)
+		}
+	}
+	// The provider beside them is still recorded: that one the wizard asks.
+	if !strings.Contains(string(raw), "provider: GITHUB") {
+		t.Errorf("kumoss.yaml lost the git provider:\n%s", raw)
+	}
+}
+
+// A file written before the author was dropped loads without it, so the next
+// render leaves config.yaml's own author alone and the next save drops the
+// two keys for good.
+func TestLoadIgnoresARecordedAuthor(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kumoss.yaml")
+	body := "schema_version: 1\ngit:\n  provider: GITLAB\n  author_name: Bot\n  author_email: bot@example.invalid\n"
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Git.AuthorName != "" || s.Git.AuthorEmail != "" {
+		t.Errorf("author = %q <%q>, want it left to config.yaml", s.Git.AuthorName, s.Git.AuthorEmail)
+	}
+	if s.Git.Provider != "GITLAB" {
+		t.Errorf("provider = %q, want it read", s.Git.Provider)
+	}
+}
