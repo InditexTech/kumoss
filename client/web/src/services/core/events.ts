@@ -58,7 +58,7 @@ export function subscribeToSession(
 
       try {
         // Token read on every (re)connect so reconnects pick up renewals.
-        const token = getAccessToken();
+        const token = await getAccessToken();
         const response = await fetch(
           `${BASE}/subscribe/${encodeURIComponent(sessionId)}`,
           {
