@@ -97,7 +97,7 @@ export async function apiFetch<T = unknown>(
 
   const timeoutId = setTimeout(() => controller.abort("timeout"), timeout);
 
-  const token = getAccessToken();
+  const token = await getAccessToken();
 
   let response: Response;
   try {

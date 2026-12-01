@@ -12,10 +12,12 @@ import {
   useState,
 } from "react";
 import type { ReactNode } from "react";
+import type { User } from "oidc-client-ts";
 import { useAuth as useOidcAuth } from "react-oidc-context";
 import type { UserInfo } from "@/types";
 import type { OperationRole, PanelRole } from "@/types/api";
-import { isOidcEnabled, toUserInfo } from "@/services/auth";
+import { AUTH } from "@/constants/auth";
+import { getUserManager, isOidcEnabled, toUserInfo } from "@/services/auth";
 import type { SigninState } from "@/services/auth";
 import { getMe } from "@/services/core/admin";
 import { getApiErrorMessage } from "@/services/api";
@@ -63,23 +65,116 @@ function buildValue(
   };
 }
 
-/** OIDC mode: identity comes from the IdP token, roles from /users/me. */
+/** Where the IdP round trip should land the user back. */
+function currentSigninState(): SigninState {
+  const path = window.location.pathname + window.location.search;
+  return { returnTo: path.startsWith("/auth") ? "/home" : path };
+}
+
+/** OIDC mode: identity comes from the IdP token, roles from /users/me.
+ *
+ *  A stale access token is refreshed with the stored refresh token —
+ *  on page load and before any request that would carry it — because
+ *  oidc-client-ts only schedules its automatic renew for tokens still
+ *  valid when loaded. Only when the refresh token cannot save the
+ *  session does the user go back through the IdP, automatically. */
 function OidcAuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const oidc = useOidcAuth();
   const { signinRedirect, signoutRedirect, removeUser } = oidc;
   const [user, setUser] = useState<UserInfo | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [meError, setMeError] = useState<string | null>(null);
-  const tokenRef = useRef<string | null>(null);
+  const [restore, setRestore] = useState<"pending" | "running" | "done">(
+    "pending",
+  );
+  const userRef = useRef<User | null | undefined>(null);
+  const renewing = useRef<Promise<User | null> | null>(null);
+  const redirecting = useRef(false);
 
   useEffect(() => {
-    tokenRef.current = oidc.user?.access_token ?? null;
+    userRef.current = oidc.user;
   }, [oidc.user]);
 
-  useEffect(() => {
-    setAccessTokenProvider(() => tokenRef.current);
-    return () => setAccessTokenProvider(null);
+  /** Trade the refresh token for a fresh access token. Single-flight, so
+   *  concurrent requests share one token call; null when there is no
+   *  refresh token or the IdP refuses it. */
+  const renew = useCallback((): Promise<User | null> => {
+    renewing.current ??= (async () => {
+      const userManager = getUserManager();
+      const stored = await userManager.getUser();
+      // Another tab may have refreshed the shared store already; reload
+      // it raising UserLoaded so the React OIDC context adopts it too.
+      if ((stored?.expires_in ?? 0) > AUTH.renewSkewSeconds) {
+        const adopted = await userManager.getUser(true);
+        userRef.current = adopted;
+        return adopted;
+      }
+      if (!stored?.refresh_token) return null;
+      try {
+        const fresh = await userManager.signinSilent();
+        userRef.current = fresh;
+        return fresh;
+      } catch (err) {
+        console.warn("Access token refresh failed:", err);
+        return null;
+      }
+    })().finally(() => {
+      renewing.current = null;
+    });
+    return renewing.current;
   }, []);
+
+  /** Send a stale session back through the IdP, whose SSO session
+   *  normally returns the user without a prompt. False when that already
+   *  happened moments ago, so a rejected token cannot loop forever. */
+  const reauthenticate = useCallback(async (): Promise<boolean> => {
+    if (redirecting.current) return true;
+    const last = Number(sessionStorage.getItem(AUTH.reauthStorageKey) ?? 0);
+    if (Date.now() - last < AUTH.reauthCooldownMs) return false;
+    sessionStorage.setItem(AUTH.reauthStorageKey, String(Date.now()));
+    redirecting.current = true;
+    try {
+      await getUserManager().signinRedirect({ state: currentSigninState() });
+      return true;
+    } catch (err) {
+      console.error("Automatic re-authentication failed:", err);
+      redirecting.current = false;
+      return false;
+    }
+  }, []);
+
+  useEffect(() => {
+    setAccessTokenProvider(async () => {
+      const current = userRef.current;
+      if (!current) return null;
+      const secondsLeft = current.expires_in;
+      if (secondsLeft === undefined || secondsLeft > AUTH.renewSkewSeconds) {
+        return current.access_token;
+      }
+      return (await renew())?.access_token ?? null;
+    });
+    return () => setAccessTokenProvider(null);
+  }, [renew]);
+
+  // Page load with an expired stored user: refresh it before deciding the
+  // user is signed out, instead of showing the sign-in view.
+  useEffect(() => {
+    if (oidc.isLoading || restore !== "pending") return;
+    if (!oidc.user?.expired) {
+      setRestore("done");
+      return;
+    }
+    setRestore("running");
+    void (async () => {
+      if (await renew()) {
+        setRestore("done");
+        return;
+      }
+      if (await reauthenticate()) return;
+      setSessionExpired(true);
+      setRestore("done");
+    })();
+  }, [oidc.isLoading, oidc.user, restore, renew, reauthenticate]);
 
   useEffect(() => {
     if (!oidc.isAuthenticated) {
@@ -105,24 +200,46 @@ function OidcAuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     };
   }, [oidc.isAuthenticated, removeUser]);
 
+  // The stored user is shared through localStorage, but each tab keeps its
+  // own copy in memory: follow sign-in, refresh and sign-out from others.
   useEffect(() => {
+    const userManager = getUserManager();
+    const { authority, client_id } = userManager.settings;
+    // "oidc." is the WebStorageStateStore default prefix.
+    const userKey = `oidc.user:${authority}:${client_id}`;
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea !== window.localStorage) return;
+      if (event.key !== null && event.key !== userKey) return;
+      if (event.key === null || event.newValue === null) {
+        userRef.current = null;
+        void removeUser();
+      } else {
+        void userManager.getUser(true);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [removeUser]);
+
+  useEffect(() => {
+    // Tokens are refreshed before use, so a 401 means the backend rejects
+    // the session itself: re-authenticate rather than strand the user.
     const onUnauthorized = () => {
-      setSessionExpired(true);
-      setUser(null);
-      void removeUser();
+      void (async () => {
+        if (await reauthenticate()) return;
+        setSessionExpired(true);
+        setUser(null);
+        await removeUser();
+      })();
     };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
-  }, [removeUser]);
+  }, [reauthenticate, removeUser]);
 
   const login = useCallback(async () => {
     setSessionExpired(false);
     setMeError(null);
-    const path = window.location.pathname + window.location.search;
-    const state: SigninState = {
-      returnTo: path.startsWith("/auth") ? "/home" : path,
-    };
-    await signinRedirect({ state });
+    await signinRedirect({ state: currentSigninState() });
   }, [signinRedirect]);
 
   const logout = useCallback(async () => {
@@ -135,7 +252,10 @@ function OidcAuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     }
   }, [signoutRedirect, removeUser]);
 
-  const isLoading = oidc.isLoading || (oidc.isAuthenticated && user === null);
+  const isLoading =
+    oidc.isLoading ||
+    restore !== "done" ||
+    (oidc.isAuthenticated && user === null);
   const authError = meError ?? oidc.error?.message ?? null;
 
   const value = useMemo(

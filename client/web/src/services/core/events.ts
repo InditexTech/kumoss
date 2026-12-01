@@ -36,7 +36,7 @@ export function subscribeToSession(
     },
   };
 
-  (async () => {
+  void (async () => {
     for (let attempt = 0; attempt <= SSE_MAX_RETRIES; attempt++) {
       if (controller.signal.aborted) return;
 
@@ -58,7 +58,7 @@ export function subscribeToSession(
 
       try {
         // Token read on every (re)connect so reconnects pick up renewals.
-        const token = getAccessToken();
+        const token = await getAccessToken();
         const response = await fetch(
           `${BASE}/subscribe/${encodeURIComponent(sessionId)}`,
           {
