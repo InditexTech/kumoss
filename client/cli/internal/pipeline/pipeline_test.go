@@ -524,3 +524,68 @@ func TestReconfigureReusesTheTokensWithoutAsking(t *testing.T) {
 		}
 	}
 }
+
+// Everything kumoss.yaml cannot hold lives only in the env files, so a
+// reconfigure has to read it back before the forms open. Without it the forms
+// asked for an installed value again, and a field that accepts blank — the Git
+// token, an optional provider credential — was answered blank and written
+// blank. The stub answers nothing, which is what a user keeping every
+// prefilled value amounts to.
+func TestReconfigureKeepsWhatOnlyTheEnvFilesHold(t *testing.T) {
+	h := home.Home{Root: t.TempDir()}
+	if err := h.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		h.StateFile(): "schema_version: 1\nllm:\n  model: anthropic/claude-sonnet-5\n" +
+			"  small_model: anthropic/claude-haiku-4-5\ngit:\n  provider: GITHUB\n" +
+			"  author_name: K\n  author_email: k@x.invalid\nstorage:\n  provider: RUSTFS\n" +
+			"  bucket: b\nnotifications:\n  enabled: true\nmapping:\n  enabled: true\n" +
+			"cloud:\n  aws:\n    method: static\n    region: eu-west-1\n",
+		h.ConfigYAML(): "services:\n  mapping:\n    enabled: true\n",
+	}
+	files[h.CoreEnv()] = "ANTHROPIC_API_KEY=sk-live\nVERTEXAI_CREDENTIALS={\"type\":\"service_account\"}\n" +
+		"GIT_USER=me\nGIT_TOKEN=ghp-live\nKUMOSS_IAC_TOKEN=tok\n"
+	files[h.ServiceEnv("iac")] = "KUMOSS_IAC_TOKEN=tok\nIAC_BINARY=terraform\nAWS_ACCESS_KEY_ID=AKIALIVE\nAWS_SECRET_ACCESS_KEY=s3cret\n"
+	files[h.ServiceEnv("notifications")] = "KUMOSS_NOTIFICATIONS_TOKEN=ntok\nSLACK_WEBHOOK_URL=https://hooks.slack.test/live\n"
+	for path, body := range files {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(h.ComposeFile(), []byte("services: {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := RunPipeline(context.Background(), Options{
+		Home:     h,
+		UI:       &stubUI{mode: tui.ModeReconfigure, regen: true},
+		Docker:   &stubDocker{},
+		Download: &render.Download{Fetch: noFetch, Tag: "v1.0.0"},
+		Warn:     io.Discard,
+	}); err != nil {
+		t.Fatalf("RunPipeline: %v", err)
+	}
+
+	core := render.ReadEnv(h.CoreEnv())
+	iac := render.ReadEnv(h.ServiceEnv("iac"))
+	notifications := render.ReadEnv(h.ServiceEnv("notifications"))
+	for _, c := range []struct{ file, key, want string }{
+		{"core", "GIT_USER", "me"},
+		{"core", "GIT_TOKEN", "ghp-live"},
+		{"core", "ANTHROPIC_API_KEY", "sk-live"},
+		{"core", "VERTEXAI_CREDENTIALS", `{"type":"service_account"}`},
+		{"iac", "IAC_BINARY", "terraform"},
+		{"iac", "AWS_ACCESS_KEY_ID", "AKIALIVE"},
+		{"iac", "AWS_SECRET_ACCESS_KEY", "s3cret"},
+		{"notifications", "SLACK_WEBHOOK_URL", "https://hooks.slack.test/live"},
+	} {
+		got := map[string]map[string]string{"core": core, "iac": iac, "notifications": notifications}[c.file][c.key]
+		if got != c.want {
+			t.Errorf("%s/.env %s = %q, want %q", c.file, c.key, got, c.want)
+		}
+	}
+}

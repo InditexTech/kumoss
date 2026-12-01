@@ -122,12 +122,19 @@ func RunPipeline(ctx context.Context, opts Options) error {
 	opts.UI.SetDefaults(doc)
 	seedMapping(s, doc)
 
-	// Seed the secrets a form asks for from the files an earlier run wrote,
-	// before the forms open. Fill below does this for the generated tokens,
-	// but it runs after the wizard: the storage console keys are typed, so
-	// their boxes would open on the container default and re-confirming one
-	// would reset a key that was already changed.
-	seedAskedSecrets(s, envPaths(opts.Home))
+	// Seed from the files an earlier run wrote, before the forms open.
+	//
+	// Everything kumoss.yaml cannot hold lives only in the env files: the Git
+	// credentials, the LLM and storage keys, the engine, the webhook, the
+	// cloud secrets. Opening the forms without them asked for an installed
+	// value again, and a field that accepts blank — the Git token, an
+	// optional provider credential — was answered blank and written blank,
+	// erasing it. `kumoss config <section>` has always seeded this way; this
+	// flow did not.
+	paths := envPaths(opts.Home)
+	seedAskedSecrets(s, paths)
+	fillEnvOnly(s, paths)
+	render.FillCloud(s, paths)
 
 	// Collect answers. ModeKeep skips the forms entirely.
 	if err := opts.UI.Configure(mode, s); err != nil {
@@ -163,11 +170,12 @@ func RunPipeline(ctx context.Context, opts Options) error {
 	// regenerating is a deliberate act, and `kumoss config secrets` is where
 	// it is asked for, so this flow does not stop to offer it.
 	if mode != tui.ModeKeep {
-		paths := envPaths(opts.Home)
 		existing, _ := render.LoadSecrets(paths)
 		// Write generates a value only for a token that is missing.
 		render.Fill(s, existing, nil)
-		render.FillCloud(s, paths)
+		// No FillCloud here: the cloud answers were seeded before the forms,
+		// so a field left empty in them is a credential the user cleared, and
+		// restoring it from the old file would undo that.
 
 		env := &render.Env{Samples: samples}
 		if err := env.Write(paths, s); err != nil {
@@ -348,11 +356,21 @@ func dryRun(ctx context.Context, opts Options) error {
 			return err
 		}
 	}
-	seedMapping(s, configDoc(opts.Home.ConfigYAML()))
+	doc := configDoc(opts.Home.ConfigYAML())
+	opts.UI.SetDefaults(doc)
+	seedMapping(s, doc)
 	samples, err := render.FetchSamples(ctx, dl)
 	if err != nil {
 		warn(opts.Warn, "could not fetch the env samples (%v); falling back to the built-in key list. Review the generated .env files against core/env.sample and services/*/env.sample in the repo, or the documentation.", err)
 	}
+	// Seeded exactly as the real run does, or the preview asks different
+	// questions from the run it is previewing and reports losses that would
+	// not happen.
+	paths := envPaths(opts.Home)
+	seedAskedSecrets(s, paths)
+	fillEnvOnly(s, paths)
+	render.FillCloud(s, paths)
+
 	if err := opts.UI.Configure(mode, s); err != nil {
 		return err
 	}
@@ -377,11 +395,10 @@ func dryRun(ctx context.Context, opts Options) error {
 		return err
 	}
 
-	paths := envPaths(opts.Home)
 	existing, _ := render.LoadSecrets(paths)
-	// As in the real run: tokens are reused, never rotated here.
+	// As in the real run: tokens are reused, never rotated here, and the
+	// cloud answers were seeded before the forms rather than after them.
 	render.Fill(s, existing, nil)
-	render.FillCloud(s, paths)
 	env := &render.Env{Samples: samples}
 
 	override, err := renderCompose(opts.Home, s, opts.HostCerts)
