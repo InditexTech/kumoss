@@ -71,13 +71,15 @@ and the log level.
 (`MAPPING_PREFIX_IDENTIFIER`, optional) and the log level.
 
 |`src/langfuse.env`
-|The Langfuse project key pair, `0600`. Written only when you give a pair; the
-same values are mirrored into `core/.env`. Langfuse provisions a project's keys
-on its first start only, so after that copy a pair from its UI.
+|The Langfuse project key pair, `0600`. The wizard does not ask for one, so
+this file appears only on an install whose `kumoss.yaml` carries a pair from
+an earlier release; the same values are mirrored into `core/.env`. Langfuse
+provisions a project's keys on its first start only, so a different pair is
+copied from its UI.
 
 |`src/object-storage.env`
-|The bundled RustFS container's own access and secret keys, `0600`. Written
-only when you enable the storage console; the same pair is mirrored into
+|The bundled RustFS container's own access and secret keys, `0600`. The
+console is on, so this is always written; the same pair is mirrored into
 `src/core/.env`, because the core signs download links with them and RustFS
 has to accept the signature. Its own file so the storage container is handed
 those two keys and nothing else the core holds.
@@ -93,8 +95,8 @@ and for diffing.
 
 |`compose.override.yml`
 |The override that mounts the generated `config.yaml` and any cloud credential
-files into the containers, and — when the storage console is enabled — turns
-it on and binds it to `127.0.0.1:9001`. Holds no secret: the console keys
+files into the containers, turns the storage console on and binds it to
+`127.0.0.1:9001`. Holds no secret: the console keys
 reach the container through `src/object-storage.env`, since this file is
 world-readable and the `.env` files are not.
 |===
@@ -198,8 +200,6 @@ since moved offline. The sections and the containers each one recreates:
 |`cloud` |`iac`
 |`engine` |`iac`
 |`storage` |`core`, `iac`, `object-storage`
-|`mapping` |`core`, `mapping`
-|`langfuse` |`core`, `langfuse-web`
 |`notifications` |`core`, `notifications`
 |`secrets` |`core`, `iac`, `notifications`, `mapping`
 |===
@@ -399,9 +399,10 @@ never drops a line because its value is empty.
 `config.yaml` is read, the wizard's answers are written into the keys it owns,
 and the result is written back. Every key it does not own keeps the value it
 already has: OIDC, the bootstrap administrator, the authorization sidecar,
-`llm.model_list` and the rest stay hand-edited. Of the mapping sidecar the
-wizard owns one key, `services.mapping.enabled`, which it writes whichever way
-the question was answered; the endpoint and timeout beside it are yours.
+`llm.model_list` and the rest stay hand-edited. `services.mapping.enabled` is
+the one key of a sidecar the CLI writes: the wizard no longer asks, so a first
+install writes `false` and every later run writes back what the file already
+says — turn the sidecar on there and it stays on.
 
 On an existing install both `init` (reconfigure) and `config <section>` read
 the `config.yaml` you actually run, never the shipped default, so a key you

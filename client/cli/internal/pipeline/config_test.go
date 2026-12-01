@@ -17,6 +17,7 @@ import (
 	"github.com/InditexTech/kumoss/client/cli/internal/home"
 	"github.com/InditexTech/kumoss/client/cli/internal/render"
 	"github.com/InditexTech/kumoss/client/cli/internal/state"
+	"github.com/InditexTech/kumoss/client/cli/internal/tui"
 )
 
 // A rewritten mount block changes the service definition, so the container has
@@ -319,9 +320,15 @@ func TestSectionsMapToTheContainersThatReadThem(t *testing.T) {
 		// mapping: its bearer token is one of the three this section rotates.
 		"secrets": "core iac notifications mapping",
 	}
+	// Checked against the full list: a section the wizard hides keeps its
+	// entry, so turning its forms back on brings a correct mapping with it.
+	byName := map[string]Section{}
+	for _, s := range allSections {
+		byName[s.Name] = s
+	}
 	for name, services := range want {
-		s := SectionByName(name)
-		if s == nil {
+		s, ok := byName[name]
+		if !ok {
 			t.Errorf("section %q missing", name)
 			continue
 		}
@@ -329,8 +336,28 @@ func TestSectionsMapToTheContainersThatReadThem(t *testing.T) {
 			t.Errorf("%s recreates %q, want %q", name, got, services)
 		}
 	}
-	if len(Sections) != len(want) {
-		t.Errorf("registry has %d sections, want %d", len(Sections), len(want))
+	if len(allSections) != len(want) {
+		t.Errorf("registry has %d sections, want %d", len(allSections), len(want))
+	}
+}
+
+// A section whose forms are hidden has nothing to reopen, so `kumoss config`
+// must not offer it: it would show a diff of no changes and recreate
+// containers for an edit that never happened.
+func TestHiddenSectionsAreNotOffered(t *testing.T) {
+	for name, hidden := range map[string]bool{
+		"mapping":  tui.MappingFormHidden,
+		"langfuse": tui.LangfuseFormHidden,
+	} {
+		if got := SectionByName(name) != nil; got == hidden {
+			t.Errorf("section %q offered = %v, want %v", name, got, !hidden)
+		}
+	}
+	// Every other section is still there.
+	for _, name := range []string{"llm", "git", "cloud", "engine", "storage", "notifications", "secrets"} {
+		if SectionByName(name) == nil {
+			t.Errorf("section %q is missing from the registry", name)
+		}
 	}
 }
 
@@ -492,6 +519,9 @@ func (disablingSection) Mapping(s *state.State) error {
 // reads. It did not: only a turned-on answer was written, so `kumoss run`
 // reported a drift and named a fix that could not resolve it.
 func TestConfigMappingOffReachesConfigYAMLAndClearsTheDrift(t *testing.T) {
+	if tui.MappingFormHidden {
+		t.Skip("the mapping section is not offered")
+	}
 	h, s := configured(t)
 	// An install with the service on, in both files.
 	write(t, h.ConfigYAML(), strings.Replace(configuredConfigYAML,
@@ -553,11 +583,18 @@ func TestConfigSeedsMappingFromConfigYAML(t *testing.T) {
 	}
 }
 
-// A first install has no config.yaml to seed from, so the default mirrors the
-// shipped one, which ships the service on.
-func TestFreshStateEnablesMapping(t *testing.T) {
-	if !freshState().Mapping.Enabled {
-		t.Error("a fresh install starts with mapping off")
+// The wizard no longer asks about repository mapping, so a first install
+// leaves the sidecar off: resolving a bare name against a prefix is a choice
+// to make in config.yaml. An install that already enables it keeps it, which
+// seedMapping is responsible for.
+func TestFreshStateLeavesMappingOff(t *testing.T) {
+	if freshState().Mapping.Enabled {
+		t.Error("a fresh install starts with mapping on")
+	}
+	s := freshState()
+	seedMapping(s, map[string]any{"services": map[string]any{"mapping": map[string]any{"enabled": true}}})
+	if !s.Mapping.Enabled {
+		t.Error("an install that enables mapping had it switched off")
 	}
 }
 
@@ -691,6 +728,9 @@ func (langfuseSection) Langfuse(s *state.State) error {
 // langfuse-web's definition, and langfuse-web was the container left running
 // on the old one.
 func TestConfigRecreatesTheSectionsOwnServicesToo(t *testing.T) {
+	if tui.LangfuseFormHidden {
+		t.Skip("the langfuse section is not offered")
+	}
 	h, s := configured(t)
 	if err := state.Save(h.StateFile(), s); err != nil {
 		t.Fatal(err)
@@ -789,5 +829,19 @@ func TestConfigKeepsTheDatabaseURL(t *testing.T) {
 
 	if got := render.ReadEnv(h.CoreEnv())["KUMOSS_SQL_DATABASE_URL"]; got != url {
 		t.Errorf("KUMOSS_SQL_DATABASE_URL = %q, want %q", got, url)
+	}
+}
+
+// union is what keeps a changed definition from narrowing the recreate list.
+// The integration case for it is a Langfuse edit, which is not reachable while
+// that section is hidden, so the rule is pinned here too.
+func TestUnionKeepsBothListsWithoutRepeats(t *testing.T) {
+	got := union([]string{"core", "langfuse-web"}, allServices)
+	want := []string{"core", "langfuse-web", "iac", "notifications"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("union = %v, want %v", got, want)
+	}
+	if got := union(nil, allServices); strings.Join(got, " ") != strings.Join(allServices, " ") {
+		t.Errorf("union(nil, all) = %v, want %v", got, allServices)
 	}
 }

@@ -168,7 +168,7 @@ func (w *Wizard) llmProviderStep(s *state.State) error {
 		newStepGroup(
 			huh.NewMultiSelect[int]().
 				Title("LLM providers").
-				Description("Pick one, or two to use a different vendor for the complex and the cheap model. Space (or x) toggles, enter confirms.").
+				Description("Pick one, or two to use a different vendor for the complex and the light model. Space (or x) toggles, enter confirms.").
 				Options(llmProviderOptions()...).
 				// One line per provider, plus title, description and help bar.
 				Height(len(llmProviders) + 6).
@@ -367,16 +367,16 @@ func (w *Wizard) llmProviderForm(s *state.State, provider llmProvider, complex b
 	fields := []huh.Field{}
 	if complex {
 		fields = append(fields, huh.NewInput().
-			Title(titled("Complex-tasks model", false)).
+			Title(titled("Primary model (complex tasks)", false)).
 			Description(modelHint(provider)+" — code generation, planning.").
 			Value(&model).
 			Validate(required))
 	}
 	// A provider picked alone fills both roles, so it is asked for both models.
 	if !complex || count == 1 {
-		title, hint := "Cheap-filler model", " — filtering, summaries, status."
+		title, hint := "Lightweight model", " — filtering, summaries, status."
 		if complex {
-			title = "Complex and cheap-filler models"
+			title = "Primary model and Lightweight model"
 			hint = " — the same provider serves both."
 		}
 		fields = append(fields, huh.NewInput().
@@ -520,23 +520,30 @@ func (w *Wizard) gitStep(s *state.State) (*stepForm, func()) {
 	if s.Git.Provider == "" {
 		s.Git.Provider = "GITHUB"
 	}
-	if s.Git.AuthorName == "" {
-		s.Git.AuthorName = "Kumoss"
+	// Seeded only to fill the boxes. Unasked they stay empty, and empty is
+	// what leaves config.yaml's own author alone — the shipped file already
+	// names Kumoss, and an install that changed it keeps what it recorded.
+	if !GitAuthorFormHidden {
+		if s.Git.AuthorName == "" {
+			s.Git.AuthorName = "Kumoss"
+		}
+		if s.Git.AuthorEmail == "" {
+			s.Git.AuthorEmail = "kumoss@noreply.invalid"
+		}
 	}
-	if s.Git.AuthorEmail == "" {
-		s.Git.AuthorEmail = "kumoss@noreply.invalid"
+	fields := []huh.Field{
+		huh.NewSelect[string]().
+			Title("Git provider").
+			Description("Host the core pushes branches to and opens pull requests on.").
+			Options(
+				huh.NewOption("GitHub", "GITHUB"),
+				huh.NewOption("Azure DevOps", "AZURE_DEVOPS"),
+				huh.NewOption("GitLab", "GITLAB"),
+			).
+			Value(&s.Git.Provider),
 	}
-	form := newStepForm(
-		newStepGroup(
-			huh.NewSelect[string]().
-				Title("Git provider").
-				Description("Host the core pushes branches to and opens pull requests on.").
-				Options(
-					huh.NewOption("GitHub", "GITHUB"),
-					huh.NewOption("Azure DevOps", "AZURE_DEVOPS"),
-					huh.NewOption("GitLab", "GITLAB"),
-				).
-				Value(&s.Git.Provider),
+	if !GitAuthorFormHidden {
+		fields = append(fields,
 			huh.NewInput().
 				Title("Commit author name").
 				Value(&s.Git.AuthorName).
@@ -544,18 +551,20 @@ func (w *Wizard) gitStep(s *state.State) (*stepForm, func()) {
 			huh.NewInput().
 				Title("Commit author email").
 				Value(&s.Git.AuthorEmail).
-				Validate(email),
-			huh.NewInput().
-				Title(titled("Git username", true)).
-				Description("GIT_USER. Blank skips credential setup.").
-				Value(&s.Git.User),
-			huh.NewInput().
-				Title(titled("Git token", true)).
-				Description("GIT_TOKEN. Personal access token for push and pull requests.").
-				EchoMode(huh.EchoModePassword).
-				Value(&s.Git.Token),
-		).Title("Git"),
-	)
+				Validate(email))
+	}
+	fields = append(fields,
+		huh.NewInput().
+			Title(titled("Git username", true)).
+			Description("GIT_USER. Blank skips credential setup.").
+			Value(&s.Git.User),
+		huh.NewInput().
+			Title(titled("Git token", true)).
+			Description("GIT_TOKEN. Personal access token for push and pull requests.").
+			EchoMode(huh.EchoModePassword).
+			Value(&s.Git.Token))
+
+	form := newStepForm(newStepGroup(fields...).Title("Git"))
 	return form, func() {}
 }
 
@@ -802,8 +811,7 @@ func (w *Wizard) engineStep(s *state.State) (*stepForm, func()) {
 	form := newStepForm(
 		newStepGroup(
 			huh.NewSelect[string]().
-				Title("IaC engine").
-				Description("IAC_BINARY. The bundled image ships both engines.").
+				Title("IaC engine (IAC_BINARY variable)").
 				Options(
 					huh.NewOption("OpenTofu", "tofu"),
 					huh.NewOption("Terraform", "terraform"),
@@ -1208,6 +1216,14 @@ const rustfsDefaultKey = "rustfsadmin"
 // it on loopback only.
 func (w *Wizard) storageConsoleStep(s *state.State) error {
 	if s.Storage.Model != bundledStorageModel {
+		return errSkip
+	}
+	if StorageConsoleFormHidden {
+		// Not asked: on, with the keys the container already defaults to.
+		// Leaving the pair empty is what selects them — the sample carries
+		// the container's own values, and writing anything else here would
+		// make the core and the console disagree.
+		s.Storage.ConsoleEnabled = true
 		return errSkip
 	}
 	// A fresh install has no answer stored, and the default is yes.

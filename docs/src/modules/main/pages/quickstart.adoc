@@ -228,9 +228,12 @@ production] and xref:main:guides/deploy-with-helm.adoc[Deploy with Helm].
 
 It replaces <<_1_clone_the_repository_and_create_the_environment_files,steps 1
 to 5>>: it fetches the Compose file at the CLI's release tag, asks for the LLM,
-Git, storage, cloud, engine, notifications, mapping and Langfuse settings, then
-writes the four `.env` files, `config.yaml` and a `compose.override.yml` into a
-managed home (`~/.kumoss` by default) and starts the stack.
+Git, storage, cloud, engine and notifications settings, then writes the four
+`.env` files, `config.yaml` and a `compose.override.yml` into a managed home
+(`~/.kumoss` by default) and starts the stack. It does not ask about the
+Langfuse keys, the storage console or repository mapping: the first two keep
+the values the bundled stack starts with, and mapping is off until you enable
+it in `config.yaml`.
 
 [source,bash]
 ----
@@ -267,9 +270,9 @@ changed and therefore needs recreating.
 writable. Read-only: it reports every check so one failure never hides the rest.
 
 |`kumoss config <section>`
-|Reopens one section (`llm`, `git`, `cloud`, `engine`, `storage`, `mapping`,
-`langfuse`, `notifications`, `secrets`), shows a masked diff, and recreates only
-the containers that read the files it changed. With no section it lists them.
+|Reopens one section (`llm`, `git`, `cloud`, `engine`, `storage`,
+`notifications`, `secrets`), shows a masked diff, and recreates only the
+containers that read the files it changed. With no section it lists them.
 
 |`kumoss logs [service…] [-f] [--since <duration>]`
 |The stack's logs.

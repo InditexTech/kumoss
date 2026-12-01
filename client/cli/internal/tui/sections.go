@@ -51,11 +51,39 @@ func (w *Wizard) notifySteps() []step {
 	return []step{func(s *state.State) error { return w.formStep(w.notificationsStep, s) }}
 }
 
+// MappingFormHidden keeps the repository-mapping question off the wizard. The
+// sidecar is off unless config.yaml already enables it, which the renderer
+// seeds from; the form, its prefix field and the `mapping` section come back
+// by flipping this.
+const MappingFormHidden = true
+
+// LangfuseFormHidden keeps the Langfuse key pair off the wizard. Blank is the
+// supported answer — the bundled stack provisions a development pair on its
+// first start, and a project's keys can only be changed from its UI after
+// that — so the form asked for something a default install never needs.
+const LangfuseFormHidden = true
+
+// StorageConsoleFormHidden keeps the console question and its credentials off
+// the wizard. The console is on, with the container's own keys.
+const StorageConsoleFormHidden = true
+
+// GitAuthorFormHidden keeps the commit author name and email off the wizard.
+// Both are what the shipped config.yaml already says, and the renderer writes
+// neither when the state has none, so the file's values stand. An install
+// that recorded its own keeps them: they are written whenever they are there.
+const GitAuthorFormHidden = true
+
 func (w *Wizard) mappingSteps() []step {
+	if MappingFormHidden {
+		return nil
+	}
 	return []step{func(s *state.State) error { return w.formStep(w.mappingStep, s) }}
 }
 
 func (w *Wizard) langfuseSteps() []step {
+	if LangfuseFormHidden {
+		return nil
+	}
 	return []step{func(s *state.State) error { return w.formStep(w.langfuseStep, s) }}
 }
 
@@ -73,7 +101,7 @@ func (w *Wizard) stateSteps() []step {
 		},
 		w.storageConsoleStep,
 		func(s *state.State) error {
-			if !bundledConsole(s) {
+			if StorageConsoleFormHidden || !bundledConsole(s) {
 				return errSkip
 			}
 			return w.formStep(w.storageConsoleKeysStep, s)

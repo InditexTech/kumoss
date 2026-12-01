@@ -97,7 +97,7 @@ kumoss init
 
 ### 🧭 What the CLI does for you
 
-- **Asks only what the local stack needs.** One LLM provider, or two to split the complex and the cheap model, with each one's credentials; Git host; cloud credentials; IaC engine; state backend; optional Slack notifications, repository mapping and Langfuse keys.
+- **Asks only what the local stack needs.** One LLM provider, or two to split the complex and the cheap model, with each one's credentials; Git host; cloud credentials; IaC engine; optional Slack notifications. The bundled store, its console, the Langfuse keys, the commit author and the mapping sidecar are set to working defaults rather than asked about.
 - **Generates the shared secrets.** The core ↔ sidecar bearer tokens are random, written identically to both sides — nothing to paste twice or keep in step by hand.
 - **Keeps the repository authoritative.** `config.yaml` is overlaid, not replaced: every key the wizard does not own keeps the value and behaviour the project ships.
 - **Configuration without rebuilds.** The generated `config.yaml` is bind-mounted over the path the core already reads, so a change needs `docker compose up -d --force-recreate core`, never an image build.
@@ -117,12 +117,12 @@ kumoss init
 | Component           | Configured by the wizard | Hand-edited in `config.yaml`                     |
 | ------------------- | ------------------------ | ------------------------------------------------ |
 | **Model**           | One or two providers, their models, credentials, tuning | `llm.model_list` routing             |
-| **Git**             | Provider, author, token  | —                                                |
+| **Git**             | Provider, username, token | The commit author identity                      |
 | **Cloud**           | Credentials for the IaC sidecar | Anything the wizard does not ask for     |
 | **IaC executor**    | OpenTofu or Terraform    | The sidecar-supplied backend                     |
-| **State**           | The bundled RustFS, with its console | Timeouts and presign settings, external stores |
+| **State**           | The bundled RustFS, console included, all defaults | Timeouts and presign settings, external stores |
 | **Notifications**   | Slack webhook, on or off | —                                                |
-| **Mapping**         | On or off, and the repository prefix | The sidecar's endpoint and timeout   |
+| **Mapping**         | —                        | On or off, the repository prefix, endpoint and timeout |
 | **Identity**        | —                        | OIDC and the bootstrap administrator             |
 | **Authorization**   | —                        | The authorization contract, including its token  |
 
@@ -134,7 +134,7 @@ Azure Container Apps, secret stores, TLS termination) is out of scope: see
 
 1. **You install.** One `curl … | bash` puts a checksum-verified binary in `~/.local/bin`.
 2. **The CLI checks the machine.** It detects the OS and architecture, then resolves the release to install.
-3. **You run `kumoss init`.** The wizard asks for the LLM providers, Git, cloud credentials, the IaC engine, the state backend, notifications, repository mapping and Langfuse keys.
+3. **You run `kumoss init`.** The wizard asks for the LLM providers, Git, cloud credentials, the IaC engine, the state backend and notifications.
 4. **It fetches the stack.** `docker-compose.yml`, `config.yaml` and the `env.sample` files come from the release tag the binary was built at.
 5. **It writes every file.** `kumoss.yaml`, `config/config.yaml`, four `.env` files and `compose.override.yml`, atomically, with `.env` files at `0600`.
 6. **It starts the stack.** Pulls the missing images and runs `docker compose up -d`, or attached with `--foreground`.
@@ -226,8 +226,8 @@ Install or reconfigure the stack. See [How it works](#how-it-works).
 | `--foreground`   | off          | Stream logs instead of detaching; Ctrl-C also stops the stack          |
 | `--certs`         | off          | Trust this host's CA roots in `core` and `searxng`, behind a TLS proxy |
 
-Once the stack is up it prints the app and Langfuse addresses, and the RustFS
-console when you enabled it. With
+Once the stack is up it prints the app, Langfuse and RustFS console addresses.
+With
 `--foreground` the logs own the terminal, so the list is not printed.
 
 ### `kumoss run`
@@ -321,8 +321,6 @@ brings the containers up with them.
 | `llm`, `git`    | `core`                 |
 | `cloud`, `engine` | `iac`                |
 | `storage`       | `core`, `iac`, `object-storage` |
-| `mapping`       | `core`, `mapping`      |
-| `langfuse`      | `core`, `langfuse-web` |
 | `notifications` | `core`, `notifications` |
 | `secrets`       | `core`, `iac`, `notifications`, `mapping` — the three token pairs |
 
@@ -420,8 +418,7 @@ Everything lives under one directory, `~/.kumoss` by default.
 ├── src/
 │   ├── docker-compose.yml  # downloaded at the release tag
 │   ├── core/.env           # generated (0600)
-│   ├── langfuse.env        # generated, only with a key pair (0600)
-│   ├── object-storage.env  # generated, only with the console on (0600)
+│   ├── object-storage.env  # generated, the console's own keys (0600)
 │   └── services/
 │       ├── iac/.env        # generated (0600)
 │       ├── mapping/.env    # generated (0600)
@@ -453,9 +450,8 @@ cannot truncate an `.env` — the only copy of the stack's tokens.
 Each `.env` carries only the keys its own container reads: `core/.env` the LLM,
 Git and object-storage credentials, `services/iac/.env` the cloud and state
 backend ones, `services/notifications/.env` the webhook, `services/mapping/.env`
-the repository prefix. `langfuse.env` and `object-storage.env` sit beside them
-and are written only when you gave a Langfuse key pair or turned the storage
-console on. The exception is a bearer token, which appears in `core/.env` and in
+the repository prefix. `object-storage.env` sits beside them with the console's
+own keys. The exception is a bearer token, which appears in `core/.env` and in
 the sidecar that validates it and must match exactly there.
 
 ## Examples
