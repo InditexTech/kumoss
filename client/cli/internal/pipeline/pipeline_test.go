@@ -45,11 +45,22 @@ func (s *stubUI) SetDefaults(map[string]any) {}
 // stubDocker satisfies docker.Runner; no test starts the stack.
 // stubDocker records the calls and never runs compose: the tests that edit a
 // home have a compose file, and the real runner would shell out to it.
-type stubDocker struct{ recreated []string }
+type stubDocker struct {
+	recreated []string
+	// running are the services ps reports as up. Empty is a stopped stack,
+	// which is what most tests have: they never start one.
+	running []string
+}
 
-func (*stubDocker) PS(context.Context) ([]docker.PS, error) { return nil, nil }
-func (*stubDocker) Pull(context.Context) error              { return nil }
-func (*stubDocker) Up(context.Context, bool, bool) error    { return nil }
+func (s *stubDocker) PS(context.Context) ([]docker.PS, error) {
+	rows := make([]docker.PS, 0, len(s.running))
+	for _, name := range s.running {
+		rows = append(rows, docker.PS{Service: name, State: "running"})
+	}
+	return rows, nil
+}
+func (*stubDocker) Pull(context.Context) error           { return nil }
+func (*stubDocker) Up(context.Context, bool, bool) error { return nil }
 func (s *stubDocker) Recreate(_ context.Context, services ...string) error {
 	s.recreated = services
 	return nil

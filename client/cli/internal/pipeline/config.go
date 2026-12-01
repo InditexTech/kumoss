@@ -147,9 +147,13 @@ func RunConfig(ctx context.Context, opts ConfigOptions) error {
 		return err
 	}
 
+	// A changed definition widens the list; it never narrows it. Replacing it
+	// outright dropped the section's own services whenever allServices did not
+	// name them: a first Langfuse key pair changes langfuse-web's definition,
+	// and langfuse-web was the one container left running on the old one.
 	recreate := section.Services
 	if !sameDefinition(opts.Home, s, old) {
-		recreate = allServices
+		recreate = union(section.Services, allServices)
 	}
 
 	diff := diffReport(
@@ -217,12 +221,39 @@ func RunConfig(ctx context.Context, opts ConfigOptions) error {
 	// file has a stack to recreate; an interrupted init may have none, and a
 	// missing file would make compose fail after the edits were already written.
 	if _, err := os.Stat(opts.Home.ComposeFile()); err == nil {
-		if err := c.Recreate(ctx, recreate...); err != nil {
+		// And only a stack that is up has containers to replace. `up -d
+		// --force-recreate` would otherwise start the ones this edit touched,
+		// turning a config change on a stopped install into a partial start
+		// nobody asked for. A failed ps is left to Recreate to report, since
+		// a daemon that cannot answer is a problem either way.
+		switch running, err := runningServices(ctx, c); {
+		case err == nil && len(running) == 0:
+			_, err = fmt.Fprintf(out, "Wrote the files. The stack is not running, so nothing was recreated; `kumoss run` starts it with them.\n")
 			return err
+		default:
+			if err := c.Recreate(ctx, recreate...); err != nil {
+				return err
+			}
 		}
 	}
 	_, err = fmt.Fprintf(out, "Wrote the files and recreated %v.\n", recreate)
 	return err
+}
+
+// runningServices is the stack's containers that are up, so an edit on a
+// stopped install does not start one.
+func runningServices(ctx context.Context, c docker.Runner) ([]string, error) {
+	rows, err := c.PS(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, r := range rows {
+		if r.State == "running" {
+			out = append(out, r.Service)
+		}
+	}
+	return out, nil
 }
 
 // localSamples reads the key set from the env files already on disk, so a
@@ -294,8 +325,20 @@ func first(a, b string) string {
 }
 
 // allServices is every container whose definition the override can change.
-// Searxng and the databases are not configurable, so they are left alone.
+// Searxng and the databases are not configurable, so they are left alone. It
+// is the floor of a recreate, not the whole of it: see union below.
 var allServices = []string{"core", "iac", "notifications"}
+
+// union is the services of both lists, in order and without repeats.
+func union(a, b []string) []string {
+	out := append([]string{}, a...)
+	for _, s := range b {
+		if !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
 
 // sameDefinition reports whether the answers that change a container's
 // definition are unchanged. Anything the override or the service env files

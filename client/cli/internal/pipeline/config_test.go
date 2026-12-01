@@ -674,3 +674,120 @@ func TestFillEnvOnlyLeavesTheReservedKeysToTheirOwnFields(t *testing.T) {
 		}
 	}
 }
+
+// langfuseSection answers the Langfuse question with a key pair, which is what
+// turns the override's langfuse block on.
+type langfuseSection struct{ stubSection }
+
+func (langfuseSection) Langfuse(s *state.State) error {
+	s.Secrets.LangfusePublicKey = "pk-lf-mine"
+	s.Secrets.LangfuseSecretKey = "sk-lf-mine"
+	return nil
+}
+
+// A changed definition widens the recreate list; it must never narrow it.
+// Replacing the section's services with allServices dropped the ones it does
+// not name, and a first Langfuse key pair is exactly that case: it changes
+// langfuse-web's definition, and langfuse-web was the container left running
+// on the old one.
+func TestConfigRecreatesTheSectionsOwnServicesToo(t *testing.T) {
+	h, s := configured(t)
+	if err := state.Save(h.StateFile(), s); err != nil {
+		t.Fatal(err)
+	}
+	d := &stubDocker{running: []string{"core", "iac", "langfuse-web"}}
+
+	if err := RunConfig(context.Background(), ConfigOptions{
+		Home:    h,
+		Section: "langfuse",
+		UI:      langfuseSection{},
+		Docker:  d,
+		Confirm: func(string) (bool, error) { return true, nil },
+		Warn:    io.Discard,
+		Out:     io.Discard,
+	}); err != nil {
+		t.Fatalf("RunConfig: %v", err)
+	}
+
+	for _, want := range SectionByName("langfuse").Services {
+		if !slices.Contains(d.recreated, want) {
+			t.Errorf("recreated %v, want it to include %q", d.recreated, want)
+		}
+	}
+	// And still the broad set, since the definition did change.
+	for _, want := range allServices {
+		if !slices.Contains(d.recreated, want) {
+			t.Errorf("recreated %v, want it to include %q", d.recreated, want)
+		}
+	}
+	if len(d.recreated) != len(slices.Compact(slices.Sorted(slices.Values(d.recreated)))) {
+		t.Errorf("recreated %v lists a service twice", d.recreated)
+	}
+}
+
+// A stopped install has no container to replace, and `up -d --force-recreate`
+// would start the ones this edit touched: a config change is not a request to
+// bring the stack up.
+func TestConfigDoesNotStartAStoppedStack(t *testing.T) {
+	h, s := configured(t)
+	if err := state.Save(h.StateFile(), s); err != nil {
+		t.Fatal(err)
+	}
+	d := &stubDocker{} // nothing running
+
+	var out bytes.Buffer
+	if err := RunConfig(context.Background(), ConfigOptions{
+		Home:    h,
+		Section: "git",
+		UI:      stubSection{},
+		Docker:  d,
+		Confirm: func(string) (bool, error) { return true, nil },
+		Warn:    io.Discard,
+		Out:     &out,
+	}); err != nil {
+		t.Fatalf("RunConfig: %v", err)
+	}
+
+	if d.recreated != nil {
+		t.Errorf("recreated %v on a stopped stack", d.recreated)
+	}
+	if !strings.Contains(out.String(), "not running") {
+		t.Errorf("the output does not say why nothing was recreated: %q", out.String())
+	}
+	// The edit still landed.
+	if _, err := os.Stat(h.StateFile()); err != nil {
+		t.Errorf("the state file is gone: %v", err)
+	}
+}
+
+// Editing one section must not touch KUMOSS_SQL_DATABASE_URL. The value comes
+// from the env sample on a fresh install, and `kumoss config` renders from the
+// files on disk with their values dropped, so a key no state field owns is
+// written blank — which emptied the URL and left the core unable to reach
+// Postgres after an unrelated edit. The URL is kept whole, not rebuilt, so an
+// install pointed at its own Postgres keeps that host.
+func TestConfigKeepsTheDatabaseURL(t *testing.T) {
+	const url = "postgresql://postgres:secretpw@db.internal:5432/kumoss"
+	h, s := configured(t)
+	if err := state.Save(h.StateFile(), s); err != nil {
+		t.Fatal(err)
+	}
+	write(t, h.CoreEnv(), "ANTHROPIC_API_KEY=sk-test\nKUMOSS_IAC_TOKEN=shared-iac\n"+
+		"KUMOSS_MAPPING_TOKEN=shared-mapping\nKUMOSS_SQL_DATABASE_URL="+url+"\n")
+
+	if err := RunConfig(context.Background(), ConfigOptions{
+		Home:    h,
+		Section: "git",
+		UI:      stubSection{},
+		Docker:  &stubDocker{},
+		Confirm: func(string) (bool, error) { return true, nil },
+		Warn:    io.Discard,
+		Out:     io.Discard,
+	}); err != nil {
+		t.Fatalf("RunConfig: %v", err)
+	}
+
+	if got := render.ReadEnv(h.CoreEnv())["KUMOSS_SQL_DATABASE_URL"]; got != url {
+		t.Errorf("KUMOSS_SQL_DATABASE_URL = %q, want %q", got, url)
+	}
+}
