@@ -235,3 +235,20 @@ func TestRunStackStaysQuietInForeground(t *testing.T) {
 		t.Errorf("printed the addresses while attached:\n%s", out.String())
 	}
 }
+
+// The mapping sidecar reads MAPPING_PREFIX_IDENTIFIER and its bearer token
+// from its own file, which it loads when the container is created. A prefix
+// edit or a rotation on a stopped stack therefore has to force a recreate,
+// or `kumoss run` starts the container it already had, on the old values.
+func TestRunStackRecreatesMappingWhenItsEnvIsNewer(t *testing.T) {
+	opts, rec := runnable(t)
+	rec.rows = []docker.PS{container("mapping", time.Now().Add(-time.Hour))}
+	write(t, opts.Home.ServiceEnv("mapping"), "KUMOSS_MAPPING_TOKEN=t\nMAPPING_PREFIX_IDENTIFIER=https://github.com/my-org/\n")
+
+	if err := RunStack(context.Background(), opts); err != nil {
+		t.Fatalf("RunStack: %v", err)
+	}
+	if !rec.recreate {
+		t.Error("an edited services/mapping/.env did not force a recreate")
+	}
+}

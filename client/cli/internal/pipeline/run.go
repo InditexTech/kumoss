@@ -145,6 +145,10 @@ func generatedFiles(h home.Home) map[string][]string {
 		h.CoreEnv():                   {"core"},
 		h.ServiceEnv("iac"):           {"iac"},
 		h.ServiceEnv("notifications"): {"notifications"},
+		// The mapping sidecar reads its prefix and its bearer token from its
+		// own file, so a prefix edit or a rotation needs that container
+		// replaced, not merely started with the one it was created from.
+		h.ServiceEnv("mapping"): {"mapping"},
 		// object-storage too: the override turns the console on and
 		// publishes its port, so a rewrite changes that service as well.
 		h.ComposeOverride():  {"core", "iac", "object-storage"},
