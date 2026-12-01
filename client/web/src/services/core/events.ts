@@ -36,7 +36,7 @@ export function subscribeToSession(
     },
   };
 
-  (async () => {
+  void (async () => {
     for (let attempt = 0; attempt <= SSE_MAX_RETRIES; attempt++) {
       if (controller.signal.aborted) return;
 

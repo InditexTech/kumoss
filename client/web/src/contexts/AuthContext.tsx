@@ -102,10 +102,12 @@ function OidcAuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     renewing.current ??= (async () => {
       const userManager = getUserManager();
       const stored = await userManager.getUser();
-      // Another tab may have refreshed the shared store already.
+      // Another tab may have refreshed the shared store already; reload
+      // it raising UserLoaded so the React OIDC context adopts it too.
       if ((stored?.expires_in ?? 0) > AUTH.renewSkewSeconds) {
-        userRef.current = stored;
-        return stored;
+        const adopted = await userManager.getUser(true);
+        userRef.current = adopted;
+        return adopted;
       }
       if (!stored?.refresh_token) return null;
       try {
@@ -197,6 +199,27 @@ function OidcAuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       cancelled = true;
     };
   }, [oidc.isAuthenticated, removeUser]);
+
+  // The stored user is shared through localStorage, but each tab keeps its
+  // own copy in memory: follow sign-in, refresh and sign-out from others.
+  useEffect(() => {
+    const userManager = getUserManager();
+    const { authority, client_id } = userManager.settings;
+    // "oidc." is the WebStorageStateStore default prefix.
+    const userKey = `oidc.user:${authority}:${client_id}`;
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea !== window.localStorage) return;
+      if (event.key !== null && event.key !== userKey) return;
+      if (event.key === null || event.newValue === null) {
+        userRef.current = null;
+        void removeUser();
+      } else {
+        void userManager.getUser(true);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [removeUser]);
 
   useEffect(() => {
     // Tokens are refreshed before use, so a 401 means the backend rejects
