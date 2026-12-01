@@ -99,12 +99,25 @@ type Engine struct {
 	Binary string `yaml:"-" json:"-"` // → services/iac/.env IAC_BINARY (tofu | terraform)
 }
 
+// Storage model discriminators. They are the CLI's own, not config keys, and
+// each one maps to exactly one storage.provider.
+const (
+	StorageBundled       = "bundled"        // the RustFS container Kumoss ships
+	StorageExternalS3    = "external_s3"    // any S3 API
+	StorageExternalAzure = "external_azure" // an Azure Storage Account
+)
+
 // Storage maps to config.yaml's `storage:` block. Its credentials are env vars
 // in core/.env, or services/iac/.env for a repository-declared backend.
 type Storage struct {
 	// CLI discriminator, not a config key. Drives Provider and whether
 	// TerraformStateBucket is empty.
-	Model string `yaml:"-" json:"-"`
+	//
+	// Persisted, and re-derived from Provider when an older file carries
+	// none: the forms, the renderer and the drift report all branch on it, so
+	// a load that lost it treated an external store as the bundled one and
+	// rewrote the provider with it.
+	Model string `yaml:"model,omitempty" json:"model,omitempty"`
 
 	Provider             string `yaml:"provider,omitempty" json:"provider,omitempty"`                             // → storage.provider: RUSTFS | S3 | STORAGE_ACCOUNT
 	Bucket               string `yaml:"bucket,omitempty" json:"bucket,omitempty"`                                 // → storage.bucket (artifacts)

@@ -35,7 +35,25 @@ func Load(path string) (*State, error) {
 		return nil, err
 	}
 	s.LLM.Providers = providersOf(s.LLM.Model, s.LLM.SmallModel)
+	if s.Storage.Model == "" {
+		s.Storage.Model = storageModelOf(s.Storage.Provider)
+	}
 	return &s, nil
+}
+
+// storageModelOf is the discriminator a file written before it was persisted
+// implies: the provider it records names exactly one model. An unknown or
+// absent provider leaves it empty, which the forms read as "not answered yet".
+func storageModelOf(provider string) string {
+	switch provider {
+	case "RUSTFS":
+		return StorageBundled
+	case "S3":
+		return StorageExternalS3
+	case "STORAGE_ACCOUNT":
+		return StorageExternalAzure
+	}
+	return ""
 }
 
 // providersOf is the distinct prefixes of the two model ids, in model order: a

@@ -82,8 +82,17 @@ func overlay(doc map[string]any, s *state.State) {
 			llm[k] = v
 		}
 	}
-	llm["model"] = s.LLM.Model
-	llm["small_model"] = s.LLM.SmallModel
+	// Skipped when empty, as the storage keys below are: the forms require
+	// both, so a blank one means a kumoss.yaml that never recorded it, and
+	// writing `model: ""` would leave the core a file it cannot boot on. The
+	// drift report cannot catch that either — it skips an empty expected
+	// value, since an absent key and a deliberate blank read alike.
+	if s.LLM.Model != "" {
+		llm["model"] = s.LLM.Model
+	}
+	if s.LLM.SmallModel != "" {
+		llm["small_model"] = s.LLM.SmallModel
+	}
 	// nil means the form never asked (ModeKeep, a stub UI, an older
 	// kumoss.yaml), so the fetched value wins. A set pointer wins, zero included.
 	if v := s.LLM.Temperature; v != nil {
@@ -104,9 +113,16 @@ func overlay(doc map[string]any, s *state.State) {
 			git[k] = v
 		}
 	}
-	git["provider"] = s.Git.Provider
-	git["author_name"] = s.Git.AuthorName
-	git["author_email"] = s.Git.AuthorEmail
+	// Same rule as llm above and storage below.
+	if s.Git.Provider != "" {
+		git["provider"] = s.Git.Provider
+	}
+	if s.Git.AuthorName != "" {
+		git["author_name"] = s.Git.AuthorName
+	}
+	if s.Git.AuthorEmail != "" {
+		git["author_email"] = s.Git.AuthorEmail
+	}
 	doc["git"] = git
 	doc["storage"] = storageBlock(doc, s)
 	doc["services"] = servicesBlock(doc, s)
@@ -139,14 +155,16 @@ func storageBlock(doc map[string]any, s *state.State) map[string]any {
 	if s.Storage.Region != "" {
 		block["region"] = s.Storage.Region
 	}
-	// Azure's endpoint is built from the account name, not typed: an endpoint
-	// the wizard did not derive (a reconfigure, a hand-edited state) must not
-	// reach the file.
-	azure := s.Storage.Model == "external_azure"
-	if s.Storage.EndpointURL != "" && !azure {
+	// Azure's endpoints are derived from the account name rather than typed,
+	// but they are still the addresses the core calls and signs against, so
+	// they belong in the file like any other. Held back, config.yaml kept the
+	// shipped http://object-storage:9000 and the core talked to the bundled
+	// container instead of the Storage Account — and the drift report, which
+	// expects the derived value, named a fix that wrote nothing.
+	if s.Storage.EndpointURL != "" {
 		block["endpoint_url"] = s.Storage.EndpointURL
 	}
-	if s.Storage.PublicEndpointURL != "" && !azure {
+	if s.Storage.PublicEndpointURL != "" {
 		block["public_endpoint_url"] = s.Storage.PublicEndpointURL
 	}
 	return block

@@ -1184,19 +1184,19 @@ func parseKnobInt(s string) *int {
 
 // bundledStorageModel is the discriminator for the RustFS container Kumoss
 // ships. It is the only storage model with a console to offer.
-const bundledStorageModel = "bundled"
+const bundledStorageModel = state.StorageBundled
 
 // azureStorageModel is the Azure Storage Account. Its endpoint is the one
 // answer it needs: the core derives the account name from it and signs its
 // download links against it, so public_endpoint_url is the same value.
-const azureStorageModel = "external_azure"
+const azureStorageModel = state.StorageExternalAzure
 
 // azureStorageEndpoint is the host every Azure storage account answers on.
 const azureStorageEndpoint = "blob.core.windows.net"
 
 // s3StorageModel is the external S3-compatible store. It asks for the keys, the
 // region and the public endpoint; the core reaches the provider's own host.
-const s3StorageModel = "external_s3"
+const s3StorageModel = state.StorageExternalS3
 
 // rustfsDefaultKey is what RustFS uses when the variables are absent. Seeded
 // rather than left blank: the container falls back to it either way, so a

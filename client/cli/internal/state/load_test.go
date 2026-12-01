@@ -197,3 +197,53 @@ func TestLoadDerivesTheProvidersFromBothModels(t *testing.T) {
 		}
 	}
 }
+
+// The storage model drives the forms, the renderer and the drift report, so a
+// load that lost it treated an external store as the bundled one. Files
+// written before it was persisted carry only the provider, which names exactly
+// one model.
+func TestLoadKeepsAndDerivesTheStorageModel(t *testing.T) {
+	dir := t.TempDir()
+	write := func(t *testing.T, body string) *State {
+		t.Helper()
+		path := filepath.Join(dir, "kumoss.yaml")
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		s, err := Load(path)
+		if err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		return s
+	}
+
+	if got := write(t, "storage:\n  model: external_azure\n  provider: STORAGE_ACCOUNT\n").Storage.Model; got != StorageExternalAzure {
+		t.Errorf("recorded model = %q, want it kept", got)
+	}
+	for provider, want := range map[string]string{
+		"RUSTFS":          StorageBundled,
+		"S3":              StorageExternalS3,
+		"STORAGE_ACCOUNT": StorageExternalAzure,
+		"SOMETHING_ELSE":  "",
+	} {
+		if got := write(t, "storage:\n  provider: "+provider+"\n").Storage.Model; got != want {
+			t.Errorf("provider %s derived model %q, want %q", provider, got, want)
+		}
+	}
+}
+
+// Round trip: what Save writes, Load reads back.
+func TestStorageModelSurvivesASave(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kumoss.yaml")
+	s := &State{Storage: Storage{Model: StorageExternalS3, Provider: "S3"}}
+	if err := Save(path, s); err != nil {
+		t.Fatal(err)
+	}
+	back, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if back.Storage.Model != StorageExternalS3 {
+		t.Errorf("model after a round trip = %q", back.Storage.Model)
+	}
+}

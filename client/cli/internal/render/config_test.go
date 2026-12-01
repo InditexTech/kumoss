@@ -340,3 +340,69 @@ func TestMappingEnabledFollowsTheAnswer(t *testing.T) {
 		}
 	}
 }
+
+// A value the state never recorded must not overwrite the file's own, the way
+// the storage keys already behave. `model: ""` is a config the core cannot
+// boot on, and the drift report stays silent about it: it skips an empty
+// expected value, since an absent key and a deliberate blank read alike.
+func TestOverlayKeepsTheFileWhenAnAnswerIsMissing(t *testing.T) {
+	dir := t.TempDir()
+	c := stubConfig(dir, repoDefault)
+	if err := c.Write(context.Background(), &state.State{}); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "config", "config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	llm, _ := doc["llm"].(map[string]any)
+	git, _ := doc["git"].(map[string]any)
+	for name, got := range map[string]any{
+		"llm.model":        llm["model"],
+		"llm.small_model":  llm["small_model"],
+		"git.provider":     git["provider"],
+		"git.author_name":  git["author_name"],
+		"git.author_email": git["author_email"],
+	} {
+		if got == "" || got == nil {
+			t.Errorf("%s = %v, want the fetched value kept", name, got)
+		}
+	}
+}
+
+// Azure's endpoints are derived from the account name rather than typed, but
+// they are still the addresses the core calls and signs against. Held back,
+// config.yaml kept the shipped object-storage one and the core talked to the
+// bundled container instead of the Storage Account.
+func TestAzureEndpointsReachTheConfig(t *testing.T) {
+	dir := t.TempDir()
+	c := stubConfig(dir, repoDefault)
+	account := "https://acct." + "blob.core.windows.net"
+	s := &state.State{Storage: state.Storage{
+		Model:             state.StorageExternalAzure,
+		Provider:          "STORAGE_ACCOUNT",
+		Bucket:            "kumoss-artifacts",
+		EndpointURL:       account,
+		PublicEndpointURL: account,
+	}}
+	if err := c.Write(context.Background(), s); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "config", "config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	storage, _ := doc["storage"].(map[string]any)
+	if storage["endpoint_url"] != account || storage["public_endpoint_url"] != account {
+		t.Errorf("endpoints = %v / %v, want %q:\n%s",
+			storage["endpoint_url"], storage["public_endpoint_url"], account, raw)
+	}
+}
