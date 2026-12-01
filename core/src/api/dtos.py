@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Any, ClassVar, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from src.application.iac_requests import RepoUri
 from src.domains.value_objects import ManifestResolution, ProviderRequirement
@@ -64,21 +64,13 @@ class SessionLockResponse(BaseModel):
     is_blocked: bool
 
 
-class NotificationLink(BaseModel):
-    """A link the notifications service may render as a button."""
-
-    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
-
-    label: str = Field(min_length=1, max_length=128)
-    url: HttpUrl = Field(max_length=2048)
-
-
 class SubmitNotificationRequest(BaseModel):
     """Body of ``POST /v1/notifications``.
 
-    Mirrors the contract's ``NotificationRequest`` except for ``audience``,
-    which the core derives from the authenticated caller and the users
-    store instead of trusting the client.
+    The client describes the event and the message only. The core builds
+    everything else: the subject, the ``audience`` (from the authenticated
+    caller and the users store), and, when ``session_id`` is given, the
+    session's full context and links read from the database.
     """
 
     model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
@@ -88,11 +80,22 @@ class SubmitNotificationRequest(BaseModel):
         max_length=128,
         description="Event category, dotted lowercase (e.g. support.user_question).",
     )
-    severity: Literal["info", "warning", "error", "critical"]
-    subject: str = Field(min_length=1, max_length=256)
     body: str = Field(min_length=1, max_length=16384)
-    links: list[NotificationLink] = Field(default_factory=list, max_length=32)
-    context: dict[str, Any] = Field(default_factory=dict)
+    session_id: UUID | None = Field(
+        default=None,
+        description=(
+            "Session the notification is about. The caller needs read access "
+            "to it; its context is attached server-side. Omit for a raw "
+            "notification carrying only the client's extras."
+        ),
+    )
+    context: dict[str, Any] = Field(
+        default_factory=dict,
+        description=(
+            "Event-specific extras (e.g. what triggered it). Session fields "
+            "read by the core take precedence."
+        ),
+    )
 
 
 class NotificationAcceptedResponse(BaseModel):

@@ -355,3 +355,4 @@ class TestRunnerAuthorizesFirstCallSetup(unittest.IsolatedAsyncioTestCase):
         self.db.mark_failed.assert_awaited_once()
         self.assertIn("Denied", self.db.mark_failed.await_args.args[1])
         self.notify.assert_awaited_once()
+        self.assertIs(self.notify.await_args.args[0], ctx)

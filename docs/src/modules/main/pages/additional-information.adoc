@@ -115,15 +115,16 @@ id, the repository, branch, request, status, and a link to the session
 automatically, so you do not need to copy those in yourself. *Contact
 Team* (on a locked session) and *Request Review* (on the apply
 confirmation) send the same kind of message, pre-filled for that
-session, and flagged as a warning when the plan deletes or recreates
-resources. "Your question has been sent successfully" confirms
+session, including whether it is locked by a plan that deletes or
+recreates resources. "Your question has been sent successfully" confirms
 delivery; "Your question could not be sent. Notifications are
 disabled." means your deployment has not connected a notification
 channel — use your organization's usual support route and quote the
 session id.
 
-The form calls `POST /api/v1/notifications`. The core forwards the
-request to the notifications sidecar with an audience made of the
+The form calls `POST /api/v1/notifications` with the message and the
+session id only. The core reads the session's details itself and
+forwards the request to the notifications sidecar with an audience made of the
 caller's e-mail plus every user holding a panel role of `editor` or
 higher, and the bundled sidecar posts it to Slack. When
 `services.notifications.enabled` is `false` the route answers `503

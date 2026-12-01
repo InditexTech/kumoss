@@ -8,29 +8,11 @@ import { ButtonBase, Tooltip } from "@mui/material";
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import { useSession } from "@/contexts/SessionContext";
 import { useNotification } from "@/contexts/NotificationContext";
-import { checkApplyAllowed } from "@/services/core/sessions";
 import { getSessionItem, setSessionItem } from "@/services";
 import { getApiErrorMessage } from "@/services/api";
 import { sendNotification } from "@/services/notifications/notification";
-import {
-  buildSupportContext,
-  buildSupportLinks,
-  buildSupportSubject,
-} from "@/services/notifications/support";
-import { NotificationSeverity } from "@/types/api_notifications";
-import { extractProjectName } from "@/utils/workspace";
 import { STRINGS } from "@/constants/strings";
 import styles from "./SupportButton.module.css";
-
-interface SupportContext {
-  user: { name: string; email: string } | null;
-  cloud?: string;
-  project?: string;
-  environment?: string;
-  query?: string;
-  timestamp: string;
-  [key: string]: unknown;
-}
 
 /** Whether the request came from the auto-trigger effect or a click. */
 type SupportTrigger = "automatic" | "manual";
@@ -39,7 +21,6 @@ interface Props {
   message?: string;
   buttonText?: string;
   context?: Record<string, unknown>;
-  onSupportRequest?: (context: SupportContext) => void;
   autoTrigger?: boolean;
   variant?: "text" | "icon";
 }
@@ -48,17 +29,18 @@ interface Props {
  * "Contact team" entry point used from the results and PR views.
  *
  * Sends a `support.contact_team` notification through the core to the
- * notifications service, carrying the session metadata (session id,
- * request text, cloud/project/environment, PR link, whether the plan has
- * deletes or recreates) so the person answering in Slack can act
- * without asking the user for details. Recipients are chosen by the
- * core from the signed-in user, not by this component.
+ * notifications service. Only the session id travels: the core reads the
+ * session's context and links itself, so the person answering in Slack
+ * can act without asking the user for details — including whether the
+ * session is blocked by a plan that deletes or recreates resources. The
+ * only extra is what the browser alone knows: what triggered the request.
+ * Recipients are chosen by the core from the signed-in user, not by this
+ * component.
  */
 function SupportButton({
   message,
   buttonText = STRINGS.support.buttonText,
   context = {},
-  onSupportRequest,
   autoTrigger = false,
   variant = "text",
 }: Props) {
@@ -71,68 +53,18 @@ function SupportButton({
   const handleSupportRequest = useCallback(async (trigger: SupportTrigger) => {
     setIsLoading(true);
 
-    const userInfo = user
-      ? { name: user.displayName ?? "", email: user.email ?? "" }
-      : null;
-
-    if (!userInfo?.email) {
+    if (!user?.email) {
       alert(STRINGS.support.noEmailError);
       setIsLoading(false);
       return;
     }
 
-    const supportContext: SupportContext = {
-      user: userInfo,
-      cloud: session.providers?.map((p) => p.name).join(", ") || undefined,
-      project: session.workspace?.uri
-        ? extractProjectName(session.workspace.uri)
-        : undefined,
-      environment: session.workspace?.root_path ?? undefined,
-      query: session.first_query,
-      ...context,
-      timestamp: new Date().toISOString(),
-    };
-
-    if (onSupportRequest) {
-      onSupportRequest(supportContext);
-      setIsLoading(false);
-      return;
-    }
-
     try {
-      let hasDeletesOrRecreates: boolean | null = null;
-      if (session.uuid) {
-        try {
-          hasDeletesOrRecreates = !(await checkApplyAllowed(session.uuid));
-        } catch {
-          // Unknown; the field is dropped by the renderer when null.
-        }
-      }
-
-      const body =
-        message ??
-        (hasDeletesOrRecreates
-          ? "The user asked for help with a plan that deletes or recreates resources."
-          : "The user asked for help with this session.");
-
       await sendNotification({
         kind: "support.contact_team",
-        severity: hasDeletesOrRecreates
-          ? NotificationSeverity.WARNING
-          : NotificationSeverity.INFO,
-        subject: buildSupportSubject("Support request", user, session),
-        body,
-        links: buildSupportLinks(session, prDetails),
-        context: buildSupportContext({
-          user,
-          session,
-          prDetails,
-          extra: {
-            ...context,
-            has_deletes_or_recreates: hasDeletesOrRecreates,
-            trigger,
-          },
-        }),
+        body: message ?? "The user asked for help with this session.",
+        session_id: session.uuid ?? null,
+        context: { ...context, trigger },
       });
 
       showNotification("success", STRINGS.support.groupCreated);
@@ -144,7 +76,7 @@ function SupportButton({
     } finally {
       setIsLoading(false);
     }
-  }, [user, session, prDetails, context, message, onSupportRequest, showNotification]);
+  }, [user, session.uuid, context, message, showNotification]);
 
   useEffect(() => {
     const notificationKey = `kumossai_notification_sent_${session.uuid}_${prDetails.url || "no_pr"}`;
