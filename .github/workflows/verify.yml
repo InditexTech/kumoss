@@ -111,12 +111,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: client/cli/go.mod
-          cache-dependency-path: client/cli/go.sum
+          # setup-go caches by default, and the goreleaser steps below build
+          # release artifacts in this same job: a cache any pull request can
+          # write would be an input to that build, so it stays off.
+          cache: false
 
       - name: gofmt
         run: |
