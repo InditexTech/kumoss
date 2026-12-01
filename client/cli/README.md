@@ -499,7 +499,7 @@ kumoss version                    # kumoss 1.2.3 (stack 1.2.3)
 ```
 
 The variable has to reach `bash`, not `curl`: a prefix on the left of the pipe
-is scoped to `curl` only. The first release with the CLI is 1.1.0, so pin
+is scoped to `curl` only. The first release with the CLI is 1.2.0, so pin
 nothing below that.
 
 ## Uninstalling
