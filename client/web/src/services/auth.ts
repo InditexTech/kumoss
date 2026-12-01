@@ -2,13 +2,14 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { WebStorageStateStore } from "oidc-client-ts";
+import { UserManager, WebStorageStateStore } from "oidc-client-ts";
 import type { AuthProviderProps } from "react-oidc-context";
 import { apiFetch } from "@/services/api";
 import type { UserInfo } from "@/types";
 import type { AuthConfigResponse, UserMeResponse } from "@/types/api";
 
 let authConfig: AuthConfigResponse | null = null;
+let userManager: UserManager | null = null;
 
 /** GET /api/v1/auth/config — fetched once by the bootstrap in main.tsx
  *  before the app renders; everything below reads the stored result. */
@@ -30,20 +31,32 @@ export interface SigninState {
   returnTo?: string;
 }
 
+/** Built once with the OIDC config; the auth layer drives token refresh
+ *  through it directly, since the react-oidc-context wrappers flag the
+ *  whole app as loading while they run. */
+export function getUserManager(): UserManager {
+  if (!userManager) throw new Error("OIDC user manager not built");
+  return userManager;
+}
+
 export function buildOidcConfig(): AuthProviderProps {
   if (!authConfig) throw new Error("Auth config not loaded");
   const audience = authConfig.audience.trim();
-  return {
+  userManager = new UserManager({
     authority: authConfig.issuer_url.trim(),
     client_id: authConfig.client_id.trim(),
     redirect_uri: `${window.location.origin}/auth/callback`,
     post_logout_redirect_uri: window.location.origin,
     scope: authConfig.scope,
     automaticSilentRenew: true,
-    userStore: new WebStorageStateStore({ store: window.sessionStorage }),
+    // Shared by every tab of the origin, so a new tab starts signed in.
+    userStore: new WebStorageStateStore({ store: window.localStorage }),
     // Auth0-style IdPs only issue a JWT access token when an audience is
     // requested explicitly; harmless elsewhere.
     ...(audience ? { extraQueryParams: { audience } } : {}),
+  });
+  return {
+    userManager,
     onSigninCallback: () => {
       window.history.replaceState({}, document.title, window.location.pathname);
     },

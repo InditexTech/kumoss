@@ -11,6 +11,11 @@ TIP: Prefer Kubernetes? Each release also publishes a Helm chart,
 a local kind cluster, see xref:main:guides/deploy-with-helm.adoc[Deploy
 with Helm].
 
+TIP: Prefer not to edit the files by hand? The `kumoss` CLI asks the same
+questions in a short wizard, writes the files for you, and starts the
+stack. See <<with-the-cli>> below, or go straight to
+xref:main:cli/quickstart.adoc[CLI quickstart].
+
 == Prerequisites
 
 Before you begin, make sure you meet the
@@ -209,6 +214,107 @@ curl http://localhost/api/v1/auth/config
 With authentication disabled this returns a JSON document with an empty
 `issuer_url`.
 
+[#with-the-cli]
+== Use the CLI instead
+
+The steps above are the reference, and stay supported: every file the CLI
+writes is plain text you can read, diff and review. The `kumoss` CLI does the
+same work from one wizard, which is the shorter path on a fresh machine.
+
+IMPORTANT: The CLI is for *local development only*. It starts the bundled
+single-machine Compose stack and is not meant for production. For a
+deployment, see xref:main:guides/deploy-to-production.adoc[Deploy to
+production] and xref:main:guides/deploy-with-helm.adoc[Deploy with Helm].
+
+It replaces <<_1_clone_the_repository_and_create_the_environment_files,steps 1
+to 5>>: it fetches the Compose file at the CLI's release tag, asks for the LLM,
+Git, storage, cloud, engine and notifications settings, then writes the four
+`.env` files, `config.yaml` and a `compose.override.yml` into a managed home
+(`~/.kumoss` by default) and starts the stack. It does not ask about the
+Langfuse keys, the storage console or repository mapping: the first two keep
+the values the bundled stack starts with, and mapping is off until you enable
+it in `config.yaml`.
+
+[source,bash]
+----
+curl -fsSL https://raw.githubusercontent.com/InditexTech/kumoss/main/install.sh | bash
+kumoss doctor   # check docker, Compose and the home before writing anything
+kumoss init     # the wizard, then offer to start the stack
+kumoss status   # containers plus live probes on the core and each sidecar
+----
+
+Once the stack is up, continue from <<_see-it-working,See it working>> below.
+
+What the CLI adds on top of the manual path:
+
+[cols="1,3",options="header"]
+|===
+|Command |What it does
+
+|`kumoss init`
+|The wizard. `--dry-run` prints every file it would write without writing any;
+`--foreground` streams the logs; `--certs` trusts the host's CA roots.
+Re-running it on an install offers *reconfigure* (every form prefilled, bearer
+tokens reused) or *keep* (writes nothing).
+
+|`kumoss run`
+|Checks that `kumoss.yaml`, `config.yaml` and the `.env` files still agree, then
+starts the stack. It writes nothing.
+
+|`kumoss status`
+|The Compose table, live probes, and any container whose service definition
+changed and therefore needs recreating.
+
+|`kumoss doctor`
+|Docker on `PATH`, Compose v2 or newer, the daemon answering, and the home
+writable. Read-only: it reports every check so one failure never hides the rest.
+
+|`kumoss config <section>`
+|Reopens one section (`llm`, `git`, `cloud`, `engine`, `storage`,
+`notifications`, `secrets`), shows a masked diff, and recreates only the
+containers that read the files it changed. With no section it lists them.
+
+|`kumoss logs [service…] [-f] [--since <duration>]`
+|The stack's logs.
+
+|`kumoss home`
+|Prints the resolved home, which is taken from `KUMOSS_HOME`, a pointer file an
+earlier release wrote, or use the default value `~/.kumoss` (is checked in that order). 
+No command takes a `--home` flag: one home per user is the supported setup, and
+`KUMOSS_HOME` is how you choose another root. 
+Note: Curently, the default behavilour is the preferred one,
+and is the only one guaranteed to be working as expected.
+
+|`kumoss uninstall [--purge]`
+|Stops the stack and deletes the managed home and its volumes.
+
+|`kumoss version`, `kumoss help [command] (--all)`, `kumoss self-install`
+|Housekeeping.
+|===
+
+The differences from the manual path worth knowing:
+
+* *Recreate, not restart.* Compose compares the service definition, not the
+  bytes of a mounted file, so `kumoss config` recreates the affected
+  containers and `kumoss status` names any that are pending. A stopped stack
+  stays stopped; `kumoss run` picks the new files up.
+* *Credentials are kept in step.* A bearer token appears in `core/.env` and in
+  the sidecar that validates it, and must match exactly. The CLI writes the
+  same value to both; `kumoss config secrets` is the only command that
+  regenerates one, and it says which tokens it is about to replace.
+* *`config.yaml` is overlaid, not replaced.* Keys the wizard does not own keep
+  the value the project ships, so OIDC, the bootstrap administrator, the
+  authorization sidecar and `llm.model_list` stay hand-edited in the generated
+  `~/.kumoss/config/config.yaml`.
+* *Not everything is offered yet.* The wizard covers the bundled RustFS only
+  (an external S3-compatible store and an Azure Storage Account are still
+  hand-edited in `config.yaml`), and AWS named profiles are not offered for the
+  cloud credentials.
+
+The xref:main:cli/quickstart.adoc[CLI quickstart] walks the same path step by
+step; xref:main:cli/how-it-works.adoc[How the CLI works] describes what each
+generated file holds and why.
+
 [#default-state]
 == Where Terraform state lives
 
@@ -284,6 +390,8 @@ RustFS.
 
 == Next steps
 
+* Skip the hand-written files on the next machine:
+  xref:main:cli/quickstart.adoc[CLI quickstart].
 * Hand the xref:main:guides/make-a-request.adoc[Make a request] and
   xref:main:faq.adoc[FAQ] to the people who will make requests.
 * Review and adapt the seeded prompts; they encode a generic policy, not
@@ -320,7 +428,8 @@ RustFS.
 * *Every session fails at validation with a `401` from the IaC sidecar.*
   `KUMOSS_IAC_TOKEN` differs between `core/.env` and `services/iac/.env`.
 * *A `config.yaml` change has no effect.* Restart the core with
-  `docker compose restart core`; the file is read only at startup.
+  `docker compose restart core`; the file is read only at startup. With the
+  CLI, `kumoss config` recreates the affected containers for you.
 * *`plan` or `apply` fails with a provider authentication error.* The cloud
   credentials in `services/iac/.env` are absent, invalid, or insufficient.
 * *`plan` fails with `permission denied` on a file in the workspace.* The

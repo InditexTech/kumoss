@@ -139,11 +139,11 @@ class TerraformCRUDHandler:
                     )
                 if not check.passed:
                     await NotificationServiceClient.notify_compliance_failure(
-                        ctx.id, ctx.user_id, check.summary
+                        ctx, check.summary
                     )
                 if high_impact:
                     await NotificationServiceClient.notify_high_impact(
-                        ctx.id, ctx.user_id, report.potential_impact.banner.description
+                        ctx, report.potential_impact.banner.description
                     )
                 self.__workspace_svc.pin_workspace(ctx.id, ctx.call_dir)
             finally:
