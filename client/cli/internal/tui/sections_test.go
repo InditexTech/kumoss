@@ -128,12 +128,19 @@ func TestSingleFormSectionsHaveOneStep(t *testing.T) {
 
 func TestAllStepsConcatenatesSectionsInOrder(t *testing.T) {
 	w, _ := stubWizard()
-	// LLM 7, Git 1, State 4, Cloud 1, Engine 1, Notifications 1, Mapping 1,
-	// Langfuse 1: the order Configure has always asked them in, now as one flat
-	// list so that going back at the top of a section reaches the last form of
-	// the one before.
-	if got := len(w.allSteps()); got != 17 {
-		t.Errorf("allSteps = %d steps, want 17", got)
+	// LLM 7, Git 1, State 4, Cloud 1, Engine 1, Notifications 1: the order
+	// Configure has always asked them in, now as one flat list so that going
+	// back at the top of a section reaches the last form of the one before.
+	// Mapping and Langfuse contribute none while their forms are hidden.
+	want := 15
+	if !MappingFormHidden {
+		want++
+	}
+	if !LangfuseFormHidden {
+		want++
+	}
+	if got := len(w.allSteps()); got != want {
+		t.Errorf("allSteps = %d steps, want %d", got, want)
 	}
 }
 
@@ -148,6 +155,9 @@ func TestConfigureModeKeepRunsNothing(t *testing.T) {
 }
 
 func TestStateStepsAskTheConsoleOnlyForTheBundledStore(t *testing.T) {
+	if StorageConsoleFormHidden {
+		t.Skip("the console question is not asked")
+	}
 	cases := []struct {
 		model string
 		want  bool
@@ -261,19 +271,33 @@ func TestOneCloudRejectsAnEmptySelection(t *testing.T) {
 	}
 }
 
+// The console is on either way: asked, it defaults to yes; hidden, the step
+// turns it on without asking and leaves the keys to the container's own.
 func TestConsoleDefaultsToEnabled(t *testing.T) {
 	w, _ := stubWizard()
 	s := &state.State{Storage: state.Storage{Model: "bundled", Credentials: map[string]string{}}}
 
-	if err := w.stateSteps()[2](s); err != nil {
+	err := w.stateSteps()[2](s)
+	if err != nil && !errors.Is(err, errSkip) {
 		t.Fatalf("console step returned %v", err)
 	}
 	if !s.Storage.ConsoleEnabled {
 		t.Error("the console question did not default to enabled")
 	}
+	if StorageConsoleFormHidden {
+		if !errors.Is(err, errSkip) {
+			t.Error("the console question was asked while its form is hidden")
+		}
+		if s.Secrets.RustFSAccessKey != "" || s.Secrets.RustFSSecretKey != "" {
+			t.Error("a key was chosen for the console; the container's own must stand")
+		}
+	}
 }
 
 func TestConsoleKeysAskedOnlyWhenEnabled(t *testing.T) {
+	if StorageConsoleFormHidden {
+		t.Skip("the console credentials are not asked for")
+	}
 	w, _ := stubWizard()
 	s := &state.State{Storage: state.Storage{Model: "bundled", ConsoleEnabled: false}}
 	if err := w.stateSteps()[3](s); !errors.Is(err, errSkip) {
@@ -287,6 +311,9 @@ func TestConsoleKeysAskedOnlyWhenEnabled(t *testing.T) {
 }
 
 func TestConsoleKeysSeedTheContainerDefaults(t *testing.T) {
+	if StorageConsoleFormHidden {
+		t.Skip("the console credentials are not asked for")
+	}
 	w, _ := stubWizard()
 	s := &state.State{Storage: state.Storage{Model: "bundled", ConsoleEnabled: true}}
 
@@ -298,5 +325,62 @@ func TestConsoleKeysSeedTheContainerDefaults(t *testing.T) {
 	if s.Secrets.RustFSAccessKey == "" || s.Secrets.RustFSSecretKey == "" {
 		t.Errorf("keys = %q/%q, want the container's defaults seeded",
 			s.Secrets.RustFSAccessKey, s.Secrets.RustFSSecretKey)
+	}
+}
+
+// A hidden form contributes no step, so the wizard never stops on it and the
+// state keeps the default the pipeline set.
+func TestHiddenSectionsContributeNoSteps(t *testing.T) {
+	w, _ := stubWizard()
+	if MappingFormHidden && len(w.mappingSteps()) != 0 {
+		t.Errorf("mappingSteps = %d, want none while the form is hidden", len(w.mappingSteps()))
+	}
+	if LangfuseFormHidden && len(w.langfuseSteps()) != 0 {
+		t.Errorf("langfuseSteps = %d, want none while the form is hidden", len(w.langfuseSteps()))
+	}
+	// The storage sequence keeps its four slots: the console step still runs,
+	// it just answers itself.
+	if got := len(w.stateSteps()); got != 4 {
+		t.Errorf("stateSteps = %d, want 4", got)
+	}
+}
+
+// The commit author is what the shipped config.yaml already names, so the
+// wizard does not ask. Leaving the two fields empty is what keeps the file's
+// values: the renderer writes an author only when the state holds one.
+func TestGitFormLeavesTheAuthorToTheFile(t *testing.T) {
+	if !GitAuthorFormHidden {
+		t.Skip("the commit author is still asked for")
+	}
+	w, _ := stubWizard()
+	s := &state.State{}
+
+	form, commit := w.gitStep(s)
+	commit()
+
+	if s.Git.AuthorName != "" || s.Git.AuthorEmail != "" {
+		t.Errorf("author = %q <%q>, want both left to config.yaml",
+			s.Git.AuthorName, s.Git.AuthorEmail)
+	}
+	if s.Git.Provider != "GITHUB" {
+		t.Errorf("provider = %q, want the default", s.Git.Provider)
+	}
+	// Provider, username and token: the three the form still asks.
+	if got := len(form.groups[0].fields); got != 3 {
+		t.Errorf("git form has %d fields, want 3", got)
+	}
+}
+
+// An install that recorded an author of its own keeps it: the fields are not
+// asked, but nothing clears them either.
+func TestGitFormKeepsARecordedAuthor(t *testing.T) {
+	w, _ := stubWizard()
+	s := &state.State{Git: state.Git{AuthorName: "Platform Bot", AuthorEmail: "bot@example.invalid"}}
+
+	_, commit := w.gitStep(s)
+	commit()
+
+	if s.Git.AuthorName != "Platform Bot" || s.Git.AuthorEmail != "bot@example.invalid" {
+		t.Errorf("author = %q <%q>, want it kept", s.Git.AuthorName, s.Git.AuthorEmail)
 	}
 }

@@ -38,8 +38,28 @@ type SectionUI interface {
 // Secret is one rotatable value, mirroring tui.Secret.
 type Secret = tui.Secret
 
-// Sections is the registry, in the order `kumoss config` lists them.
-var Sections = []Section{
+// Sections is the registry, in the order `kumoss config` lists them. Built
+// rather than declared: a section whose forms the wizard hides has nothing to
+// reopen, so it is not offered either.
+var Sections = visibleSections(allSections)
+
+// visibleSections drops the sections whose forms are off. They stay in the
+// list below, so turning a form back on turns its section back on with it.
+func visibleSections(all []Section) []Section {
+	hidden := map[string]bool{
+		"mapping":  tui.MappingFormHidden,
+		"langfuse": tui.LangfuseFormHidden,
+	}
+	out := make([]Section, 0, len(all))
+	for _, s := range all {
+		if !hidden[s.Name] {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+var allSections = []Section{
 	{Name: "llm", Services: []string{"core"}, Ask: func(ui SectionUI, s *state.State) error { return ui.LLM(s) }},
 	{Name: "git", Services: []string{"core"}, Ask: func(ui SectionUI, s *state.State) error { return ui.Git(s) }},
 	{Name: "cloud", Services: []string{"iac"}, Ask: func(ui SectionUI, s *state.State) error { return ui.Cloud(s) }},

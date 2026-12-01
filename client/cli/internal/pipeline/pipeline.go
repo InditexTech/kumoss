@@ -300,15 +300,13 @@ func seedMapping(s *state.State, doc map[string]any) {
 	}
 }
 
-// freshState is the state a first install starts from. Mapping follows the
-// shipped config.yaml, which enables it: the home has no config.yaml yet to
-// seed from, and defaulting to false would switch off a service the repo
-// ships on.
+// freshState is the state a first install starts from. Mapping is off: the
+// wizard no longer asks, and a bare repository name resolving to a prefix is
+// a choice to make deliberately, in config.yaml. An install that already
+// enables it keeps it — seedMapping reads the file before anything is
+// written.
 func freshState() *state.State {
-	return &state.State{
-		SchemaVersion: 1,
-		Mapping:       state.Mapping{Enabled: true},
-	}
+	return &state.State{SchemaVersion: 1}
 }
 
 // configDoc parses the installed config.yaml for the wizard's defaults, or nil
