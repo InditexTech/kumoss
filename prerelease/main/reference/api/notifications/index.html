@@ -338,6 +338,31 @@
   <li class="side-menu__item side-menu__item--label">
     <div class="side-menu__row">
       <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-0">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../../cli/quickstart/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI quickstart</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../../cli/how-it-works/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">How the CLI works</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-0">
         <span class="dt-list-item__text"><span class="dt-list-item__label">Guides</span></span>
       </span>
     </div>
@@ -1143,15 +1168,21 @@ example.</p></td>
 <div class="sectionbody">
 <div class="paragraph">
 <p>The core never exposes this contract directly. Its own
-<code>POST /api/v1/notifications</code> route takes the same event description
-<strong>minus</strong> <code>audience</code>, and derives the recipient list server-side from
-the caller&#8217;s identity before forwarding. A client therefore cannot
-address a notification to somebody else. See
+<code>POST /api/v1/notifications</code> route takes only the event (<code>kind</code>), the
+message (<code>body</code>) and an optional session id, and builds the subject,
+the severity (<code>info</code>), the recipient list, the context and the links
+server-side before forwarding. A client therefore cannot address a
+notification to somebody else nor misreport the session. See
 <a href="../core/" class="xref page">Core API</a>.</p>
 </div>
 <div class="paragraph">
 <p>The core also fires notifications of its own accord — an apply
-failure, for instance, is reported this way rather than raised. When
+failure, for instance, is reported this way rather than raised. Both
+kinds attach the session&#8217;s full context in <code>context</code> — its facts
+(owner, operation, providers, repository, branch, root module path,
+project identifier, first request), its current status and lock, and
+its pull request urls — and links to the session and its pull
+requests. The session&#8217;s inference and chat histories are never sent. When
 the service is disabled the core&#8217;s route answers <code>503</code>; when a
 forward fails it answers <code>502</code>.</p>
 </div>

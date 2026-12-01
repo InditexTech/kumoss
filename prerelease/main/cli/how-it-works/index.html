@@ -1,0 +1,1832 @@
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+
+
+<meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <script>
+      /*
+       * Theme bootstrap. Runs before first paint so the page never flashes the
+       * wrong theme. Keep it inline, keep it tiny, and keep it in sync with
+       * src/js/08-theme.ts, which owns the same storage key and class names.
+       *
+       * IDS switches theme with a class on <html>, not a data attribute, so an
+       * attribute here would style nothing.
+       */
+      (function () {
+        var stored
+        try { stored = localStorage.getItem('dt-theme') } catch (e) {}
+        var theme = stored === 'light' || stored === 'dark'
+          ? stored
+          : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        var root = document.documentElement
+        root.classList.add('dt-theme-' + theme, 'dt-scale-medium')
+        root.style.colorScheme = theme
+      })()
+    </script>
+    <script>
+      /*
+       * Side-menu collapse bootstrap (GH-8). Runs before first paint so the
+       * 320px column never flashes in and reflows the article on navigation.
+       * Keep it inline, keep it tiny, and keep it in sync with
+       * src/js/01-nav.ts, which owns the same storage key and class name.
+       *
+       * A stored choice always wins; absent one, the menu starts collapsed
+       * on the home/landing page (matching Figma's "State=Home" toolbar
+       * variant, which is the only one that shows the toggle) and open
+       * everywhere else. With JavaScript disabled this script never runs, so
+       * the class is never added and the menu stays open unconditionally —
+       * the toggle that would reopen it is also never unhidden.
+       */
+      (function () {
+        var stored
+        try { stored = localStorage.getItem('docouture-side-menu') } catch (e) {}
+        var collapsed = stored === 'collapsed' || stored === 'open'
+          ? stored === 'collapsed'
+          : document.documentElement.hasAttribute('data-page-home')
+        if (collapsed) document.documentElement.classList.add('is-side-menu-collapsed')
+      })()
+    </script>
+    <script>
+      /*
+       * ToC collapse bootstrap (GH-10). Runs before first paint so a closed
+       * choice never flashes open for an instant. Keep it in sync with
+       * src/js/02-on-this-page.ts, which owns the same storage key and class
+       * name.
+       *
+       * Deliberately does NOT add `has-toc` — only 02-on-this-page.ts knows
+       * whether this page actually has a usable ToC (headings found, page
+       * not `-toc`), and every effect of the class added here is itself
+       * gated behind `has-toc` in toc.css, so there is nothing to flash
+       * either way before that script runs. This one exists only so a
+       * *closed* choice is already in place the moment it does.
+       */
+      (function () {
+        var stored
+        try { stored = localStorage.getItem('docouture-toc') } catch (e) {}
+        if (stored === 'closed') document.documentElement.classList.add('is-toc-closed')
+      })()
+    </script>
+
+<title>How the CLI works | Kumoss</title>
+
+    <link rel="prev" href="../quickstart/">
+    <link rel="next" href="../../guides-overview/">
+    <meta name="description" content="What kumoss init, run, config and the other commands do to your machine, which files they write, and why each generated file looks the way it does.">
+    <meta name="generator" content="Antora 3.2.3">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Noto+Sans+Mono:wght@100..900&display=swap">
+    <link rel="stylesheet" href="../../../../_/css/site.css">
+
+
+
+    <link rel="icon" href="../../../../_/favicon.ico">
+  </head>
+  <body class="article">
+
+
+
+<header class="header-toolbar">
+  <div class="dt-grid-layout dt-grid-layout--with-margin header-toolbar__grid">
+    <div class="dt-grid-layout__item dt-grid-layout__item--span-6 dt-grid-layout__item--span-xs-3 header-toolbar__left">
+      <button class="dt-button dt-button--ghost dt-button--icon-only side-menu-toggle" type="button" aria-controls="side-menu" hidden>
+        <span class="dt-button__content">
+          <span class="dt-button__icon dt-button__icon-icon"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-menu"></use></svg></span>
+        </span>
+      </button>
+      <a class="header-toolbar__brand" href="../../../../stable/">
+        <img class="header-toolbar__logo header-toolbar__logo--light" src="../../../../_/product-logo.png" width="24" height="24" alt="">
+        <img class="header-toolbar__logo header-toolbar__logo--dark" src="../../../../_/product-logo-dark.png" width="24" height="24" alt="">
+        <span class="header-toolbar__product-name dt-text dt-text--label-l-high">Kumoss</span>
+      </a>
+    </div>
+    <div class="dt-grid-layout__item dt-grid-layout__item--span-6 dt-grid-layout__item--span-xs-3 header-toolbar__actions">
+      <button type="button" class="dt-button dt-button--ghost header-toolbar__search-trigger">
+        <span class="dt-button__content">
+          <span class="dt-button__icon dt-button__icon-icon"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-search"></use></svg></span>
+          <span class="dt-text dt-text--label-l header-toolbar__search-label">Search</span>
+          <kbd class="header-toolbar__search-shortcut" aria-hidden="true">⌘K</kbd>
+        </span>
+      </button>
+
+<div class="page-versions">
+  <button type="button" class="dt-tag dt-tag--solid dt-tag--selected header-toolbar__version header-toolbar__version--prerelease version-menu-toggle" title="Show other versions of page" aria-expanded="false">
+    <span class="dt-tag__label">prerelease</span>
+    <span class="dt-tag__icon"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-chevron-down"></use></svg></span>
+  </button>
+  <div class="version-menu">
+    <span class="version is-current" aria-current="page">
+      <span class="version__label">prerelease</span>
+      <span class="dt-label dt-label--orange"><span class="dt-label__content">Prerelease</span></span>
+    </span>
+    <a class="version is-missing" href="../../../../stable/">
+      <span class="version__label">stable</span>
+      <span class="dt-label dt-label--green"><span class="dt-label__content">Latest</span></span>
+          </a>
+  </div>
+</div>
+
+<a class="dt-button dt-button--ghost dt-button--icon-only header-toolbar__repo" href="https://github.com/InditexTech/kumoss" target="_blank" rel="noopener" aria-label="Repository">
+  <span class="dt-button__content">
+    <span class="dt-button__icon dt-button__icon-icon header-toolbar__repo-icon" aria-hidden="true"></span>
+  </span>
+</a>
+
+<button class="dt-button dt-button--ghost dt-button--icon-only theme-toggle" type="button" hidden>
+  <span class="dt-button__content">
+    <span class="dt-button__icon dt-button__icon-icon theme-toggle-icon theme-toggle-icon--light" aria-hidden="true"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-sun"></use></svg></span>
+    <span class="dt-button__icon dt-button__icon-icon theme-toggle-icon theme-toggle-icon--dark" aria-hidden="true"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-moon"></use></svg></span>
+  </span>
+</button>
+    </div>
+  </div>
+</header>
+
+<dialog id="search-dialog" class="search-dialog" aria-label="Search" data-search-index="ROOT-prerelease.json">
+  <div class="dt-overlay dt-overlay--visible search-dialog__overlay">
+    <div class="dt-overlay__content"></div>
+    <div class="dt-modal dt-modal--small search-dialog__panel">
+      <div class="dt-modal__container search-dialog__container">
+        <div class="dt-search-field-minimal dt-search-field-minimal--full-width search-dialog__field">
+          <span class="dt-search-field-minimal__icon-start" aria-hidden="true"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-search"></use></svg></span>
+          <div class="dt-search-field-minimal__input-wrapper">
+            <div class="dt-search-field-minimal__input-container">
+              <input type="search" class="dt-search-field-minimal__input" placeholder="Search the docs" aria-label="Search the docs"
+                role="combobox" aria-expanded="false" aria-haspopup="listbox" aria-autocomplete="list"
+                aria-controls="search-dialog-listbox" disabled>
+            </div>
+          </div>
+          <button type="button" class="dt-button dt-button--ghost dt-button--icon-only search-dialog__close" aria-label="Close search" disabled>
+            <span class="dt-button__content">
+              <span class="dt-button__icon dt-button__icon-icon"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-x"></use></svg></span>
+            </span>
+          </button>
+        </div>
+        <div id="search-dialog-listbox" class="dt-modal__content dt-modal__content--scrollable search-dialog__results" role="listbox" aria-label="Search results"></div>
+        <div class="search-dialog__status" aria-live="polite"></div>
+        <div class="dt-modal__footer dt-modal__footer--horizontal search-dialog__footer">
+          <span class="dt-modal__footer-left dt-text dt-text--detail-m search-dialog__hints">
+            <kbd>&uarr;&darr;</kbd> navigate &middot; <kbd>&crarr;</kbd> select &middot; <kbd>esc</kbd> close
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+<div class="dt-floating-button-wrapper dt-floating-button-wrapper--viewport dt-floating-button-wrapper--end search-fab">
+  <button type="button" class="dt-button dt-button--ghost dt-button--icon-only dt-floating-button search-fab__trigger" aria-label="Search" aria-haspopup="dialog" aria-controls="search-dialog">
+    <span class="dt-button__content">
+      <span class="dt-button__icon dt-button__icon-icon"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-search"></use></svg></span>
+    </span>
+  </button>
+</div>
+
+<dialog id="image-zoom-dialog" class="image-zoom-dialog" aria-label="Zoomed image">
+  <div class="dt-overlay dt-overlay--visible image-zoom-dialog__overlay">
+    <div class="dt-overlay__content"></div>
+    <div class="dt-modal dt-modal--fullscreen image-zoom-dialog__panel">
+      <div class="dt-modal__container image-zoom-dialog__container">
+        <button type="button" class="dt-button dt-button--ghost dt-button--icon-only image-zoom-dialog__close" aria-label="Close zoomed image">
+          <span class="dt-button__content">
+            <span class="dt-button__icon dt-button__icon-icon"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-x"></use></svg></span>
+          </span>
+        </button>
+        <div class="image-zoom-dialog__content"></div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<div class="body">
+
+<div id="side-menu" class="side-menu" data-component="ROOT" data-version="prerelease" data-module="main">
+  <div class="side-menu__header">
+    <div class="side-menu__header-start">
+      <img class="side-menu__header-logo side-menu__header-logo--light" src="../../../../_/product-logo.png" width="24" height="24" alt="">
+      <img class="side-menu__header-logo side-menu__header-logo--dark" src="../../../../_/product-logo-dark.png" width="24" height="24" alt="">
+      <span class="side-menu__header-title dt-text dt-text--title-s">Kumoss</span>
+    </div>
+    <button class="side-menu__close" type="button" aria-label="Close navigation"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-x"></use></svg></button>
+  </div>
+
+<div class="side-menu__brand">
+  <a class="side-menu__brand-link" href="../../../../stable/">
+    <img class="side-menu__brand-logo side-menu__brand-logo--light" src="../../../../_/product-logo.png" width="40" height="40" alt="">
+    <img class="side-menu__brand-logo side-menu__brand-logo--dark" src="../../../../_/product-logo-dark.png" width="40" height="40" alt="">
+    <span class="side-menu__brand-title dt-text dt-text--title-m">Kumoss</span>
+  </a>
+</div>
+
+  <nav class="side-menu__nav" aria-label="Site navigation">
+
+
+<ul class="dt-list side-menu__list" data-depth="0">
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-0">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Overview</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../about/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">About</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../see-it-in-action/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">See it in action</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--branch">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../architecture/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Architecture</span></span>
+      </a>
+      <button class="side-menu__toggle" type="button" aria-expanded="true" aria-label="Toggle Architecture">
+        <svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-chevron-down"></use></svg>
+      </button>
+    </div>
+
+<ul class="dt-list side-menu__list" data-depth="1">
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../architecture/end-to-end-flow/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">End-to-end flow</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../architecture/compliance/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">How compliance works</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../architecture/data-and-state/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Data and state</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../architecture/deployment-view/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Deployment view</span></span>
+      </a>
+    </div>
+
+  </li>
+</ul>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../glossary/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Glossary</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-0">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Getting started</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../prerequisites/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Prerequisites</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../quickstart/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Quickstart</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-0">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../quickstart/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI quickstart</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="./" aria-current="page">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">How the CLI works</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-0">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Guides</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../guides-overview/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Overview</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--group">
+
+<ul class="dt-list side-menu__list" data-depth="1">
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Use Kumoss</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/make-a-request/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Make a request</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/follow-a-session/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Follow a session</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/merge-and-apply/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Merge and apply</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/resolve-a-locked-session/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Resolve a locked session</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Operating modes</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/generate-infrastructure/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Generate infrastructure</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/remediate-drift/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Remediate drift</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/import-infrastructure/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Import infrastructure</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Review and administer</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/administer-users-and-locks/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Administer users and locks</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Customize</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/customize-prompts/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Customize prompts</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/write-a-policy-rule/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Write a policy rule</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Deploy and operate</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item side-menu__item--branch">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/deploy-to-production/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Deploy to production</span></span>
+      </a>
+      <button class="side-menu__toggle" type="button" aria-expanded="true" aria-label="Toggle Deploy to production">
+        <svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-chevron-down"></use></svg>
+      </button>
+    </div>
+
+<ul class="dt-list side-menu__list" data-depth="2">
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-2"
+        href="../../guides/production/secrets-and-credentials/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Secrets and credentials</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-2"
+        href="../../guides/production/networking-and-tls/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Networking and TLS</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-2"
+        href="../../guides/production/hardening/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Hardening</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-2"
+        href="../../guides/production/operations/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Operations</span></span>
+      </a>
+    </div>
+
+  </li>
+</ul>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/deploy-with-helm/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Deploy with Helm</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/enable-authentication/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Enable authentication</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--branch">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/configure-state-backends/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Configure state backends</span></span>
+      </a>
+      <button class="side-menu__toggle" type="button" aria-expanded="true" aria-label="Toggle Configure state backends">
+        <svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-chevron-down"></use></svg>
+      </button>
+    </div>
+
+<ul class="dt-list side-menu__list" data-depth="2">
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-2"
+        href="../../guides/state-backends/repository-declared/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Repository-declared backend</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-2"
+        href="../../guides/state-backends/kumoss-managed/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Kumoss-managed state</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-2"
+        href="../../guides/state-backends/sidecar-supplied/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Sidecar-supplied backend</span></span>
+      </a>
+    </div>
+
+  </li>
+</ul>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/monitor-with-langfuse/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Monitor with Langfuse</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Develop</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../guides/development/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Development</span></span>
+      </a>
+    </div>
+
+  </li>
+</ul>
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-0">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Reference</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../reference-overview/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Overview</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--group">
+
+<ul class="dt-list side-menu__list" data-depth="1">
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Configure</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../reference/configuration/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Configuration</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../reference/environment-variables/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Environment variables</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../reference/llm-providers/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">LLM providers and models</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../reference/terraform-providers/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Terraform providers</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Behavior</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../reference/operating-modes/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Operating modes</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../reference/compliance-policy/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Compliance policy</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../reference/prompt-registry/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Prompt registry</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../reference/root-module-manifest/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Root module manifest</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../reference/repository-layout/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Repository layout</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../reference/roles-and-permissions/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Roles and permissions</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Data and APIs</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../reference/database-schema/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Database schema</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--branch">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../reference/api/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">HTTP APIs</span></span>
+      </a>
+      <button class="side-menu__toggle" type="button" aria-expanded="true" aria-label="Toggle HTTP APIs">
+        <svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-chevron-down"></use></svg>
+      </button>
+    </div>
+
+<ul class="dt-list side-menu__list" data-depth="2">
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-2"
+        href="../../reference/api/core/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Core API</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-2"
+        href="../../reference/api/iac/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">IaC sidecar API</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-2"
+        href="../../reference/api/notifications/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Notifications sidecar API</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-2"
+        href="../../reference/api/mapping/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Mapping sidecar API</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-2"
+        href="../../reference/api/authz/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Authorization sidecar API</span></span>
+      </a>
+    </div>
+
+  </li>
+</ul>
+  </li>
+</ul>
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-0">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Additional information</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../additional-information/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Overview</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../faq/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">FAQ</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../guides/upgrade-notes/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Upgrade notes</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../roadmap/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Roadmap</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../events/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Events</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-0">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Contributing</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../../contributing/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">Contributing</span></span>
+      </a>
+    </div>
+
+  </li>
+</ul>
+  </nav>
+  <div class="side-menu__version">
+
+<div class="page-versions">
+  <button type="button" class="dt-tag dt-tag--solid dt-tag--selected header-toolbar__version header-toolbar__version--prerelease version-menu-toggle" title="Show other versions of page" aria-expanded="false">
+    <span class="dt-tag__label">prerelease</span>
+    <span class="dt-tag__icon"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-chevron-down"></use></svg></span>
+  </button>
+  <div class="version-menu">
+    <span class="version is-current" aria-current="page">
+      <span class="version__label">prerelease</span>
+      <span class="dt-label dt-label--orange"><span class="dt-label__content">Prerelease</span></span>
+    </span>
+    <a class="version is-missing" href="../../../../stable/">
+      <span class="version__label">stable</span>
+      <span class="dt-label dt-label--green"><span class="dt-label__content">Latest</span></span>
+          </a>
+  </div>
+</div>
+  </div>
+</div>
+<div class="side-menu-scrim"></div>
+
+<main class="article">
+
+<div class="hero">
+  <div class="dt-grid-layout dt-grid-layout--with-margin hero__grid">
+    <div class="dt-grid-layout__item dt-grid-layout__item--span-full hero__row">
+      <div class="hero__main">
+
+<nav class="dt-breadcrumbs" aria-label="Breadcrumb">
+  <a class="dt-breadcrumb-item dt-breadcrumb-item--link" href="../../../"><span class="dt-breadcrumb-item__content">Kumoss</span></a>
+  <div class="dt-breadcrumb-item dt-breadcrumb-item--active" aria-current="page"><span class="dt-breadcrumb-item__content">How the CLI works</span></div>
+</nav>
+        <h1 class="hero__title dt-text dt-text--title-xl">How the CLI works</h1>
+        <p class="hero__excerpt dt-text dt-text--body-l">What kumoss init, run, config and the other commands do to your machine, which files they write, and why each generated file looks the way it does.</p>
+      </div>
+      <div class="hero__aside">
+        <button class="dt-button dt-button--ghost dt-button--icon-only toc-toggle" type="button" aria-controls="on-this-page" aria-expanded="true" hidden>
+          <span class="dt-button__content">
+            <span class="dt-button__icon dt-button__icon-icon"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-panel-left"></use></svg></span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+  <div class="content dt-grid-layout dt-grid-layout--with-margin">
+
+<aside id="on-this-page" class="toc" data-title="On this page" data-levels="4">
+  <div class="toc-menu"></div>
+</aside>
+
+<article class="doc">
+<div id="preamble">
+<div class="sectionbody">
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+The <code>kumoss</code> CLI is for <strong>local development only</strong>. It starts the
+bundled single-machine Compose stack and is not intended for production use.
+Nothing it generates is hardened for one: the default <code>config.yaml</code> runs with
+authentication off, the stack exposes plain HTTP on port 80, the Postgres and
+object-storage credentials are the ones the bundled Compose file hardcodes, and
+everything lives under one home directory on one host. For a deployment, see
+<a href="../../guides/deploy-to-production/" class="xref page">Deploy to production</a> and
+<a href="../../guides/deploy-with-helm/" class="xref page">Deploy with Helm</a>.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>The <code>kumoss</code> CLI is a file generator with a wizard in front of it. It does not
+run a server, keep state in a database, or hold a daemon open. Every command
+reads and writes files under one managed home and, where it makes sense, hands
+the result to <code>docker compose</code>.</p>
+</div>
+<div class="paragraph">
+<p>This page explains what each command does, what the managed home contains, how
+the generated files are produced, and the decisions behind them. For the
+hands-on path, see <a href="../quickstart/" class="xref page">CLI quickstart</a>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="the-model"><a class="anchor" href="#the-model"></a>The model</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Three ideas explain almost everything the CLI does.</p>
+</div>
+<div class="paragraph">
+<p><strong>The home is the unit of installation.</strong> Everything belongs to one directory,
+<code>~/.kumoss</code> by default. Two homes are two independent stacks: their own
+answers, their own <code>.env</code> files, their own volumes. Each home runs under its own
+Compose project — <code>kumoss</code> for the default directory, <code>kumoss-&lt;hash&gt;</code> anywhere
+else — which is what keeps their containers and volumes apart. Point at another
+with <code>KUMOSS_HOME=&lt;dir&gt;</code>.</p>
+</div>
+<div class="paragraph">
+<p><strong>The answers are stored in a file as the source of truth.</strong> <code>kumoss.yaml</code> records what you told
+the wizard. Every generated file is derived from it, and every command that
+checks the stack compares the files back against it. Edit a generated file by
+hand and <code>kumoss run</code> will notice the drift.</p>
+</div>
+<div class="paragraph">
+<p><strong>Compose does the running.</strong> The CLI never talks to the Docker API directly. It
+shells out to <code>docker compose</code>, always with an explicit <code>-f</code> list, so a stray
+<code>docker-compose.override.yml</code> in the directory cannot change the stack under
+you.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="the-managed-home"><a class="anchor" href="#the-managed-home"></a>The managed home</h2>
+<div class="sectionbody">
+<div class="tableblock-wrap"><div class="tablecontainer"><table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 66.6667%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Path</th>
+<th class="tableblock halign-left valign-top">What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>kumoss.yaml</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Your answers, <code>0600</code>. Never holds a secret: credentials live in the <code>.env</code>
+files, and the file records only that a credential exists, not its value.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/docker-compose.yml</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The stack definition, downloaded from the CLI&#8217;s own release tag. Not written
+by the wizard: it is fetched once and left alone, so a hand edit survives.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/core/.env</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The core&#8217;s environment: the LLM provider credentials, Git credentials, the
+object-storage credentials, the Postgres URL, and both sidecar bearer tokens.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/services/iac/.env</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The IaC sidecar&#8217;s environment: its bearer token, the engine choice, and the
+cloud credentials the engine&#8217;s providers read.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/services/notifications/.env</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The notifications sidecar&#8217;s environment: its bearer token, the Slack webhook
+and the log level.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/services/mapping/.env</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The mapping sidecar&#8217;s environment: its bearer token, the repository prefix
+(<code>MAPPING_PREFIX_IDENTIFIER</code>, optional) and the log level.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/langfuse.env</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The Langfuse project key pair, <code>0600</code>. The wizard does not ask for one, so
+this file appears only on an install whose <code>kumoss.yaml</code> carries a pair from
+an earlier release; the same values are mirrored into <code>core/.env</code>. Langfuse
+provisions a project&#8217;s keys on its first start only, so a different pair is
+copied from its UI.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/object-storage.env</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The bundled RustFS container&#8217;s own access and secret keys, <code>0600</code>. The
+console is on, so this is always written; the same pair is mirrored into
+<code>src/core/.env</code>, because the core signs download links with them and RustFS
+has to accept the signature. Its own file so the storage container is handed
+those two keys and nothing else the core holds.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>config/config.yaml</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The core&#8217;s configuration, built from the repository&#8217;s own <code>config.yaml</code>
+overlaid with your answers. Mounted read-only over the path the core already
+reads.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>config/config.yaml.example</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The repository&#8217;s <code>config.yaml</code> verbatim, comments included, kept for reference
+and for diffing.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>compose.override.yml</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The override that mounts the generated <code>config.yaml</code> and any cloud credential
+files into the containers, turns the storage console on and binds it to
+<code>127.0.0.1:9001</code>. Holds no secret: the console keys
+reach the container through <code>src/object-storage.env</code>, since this file is
+world-readable and the <code>.env</code> files are not.</p></td>
+</tr>
+</tbody>
+</table></div></div>
+<div class="sect2">
+<h3 id="where-the-home-comes-from"><a class="anchor" href="#where-the-home-comes-from"></a>Where the home comes from</h3>
+<div class="paragraph">
+<p>The root resolves in this order, first match wins:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p><code>KUMOSS_HOME</code> in the environment.</p>
+</li>
+<li>
+<p>The persisted pointer, written by a previous <code>init</code> that was pointed elsewhere.</p>
+</li>
+<li>
+<p><code>~/.kumoss</code>.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>No command takes a <code>--home</code> flag: one home per user is the supported setup.
+<code>KUMOSS_HOME</code> is how you pick another, and <code>kumoss uninstall</code> clears the pointer.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="the-commands"><a class="anchor" href="#the-commands"></a>The commands</h2>
+<div class="sectionbody">
+<div class="sect2">
+<h3 id="kumoss-init"><a class="anchor" href="#kumoss-init"></a>kumoss init</h3>
+<div class="paragraph">
+<p>The only command that creates a home. It ensures the directory tree exists,
+fetches <code>docker-compose.yml</code> at the release tag, runs the wizard, writes every
+generated file, and offers to start the stack.</p>
+</div>
+<div class="paragraph">
+<p>Every step is idempotent. Run it again on an existing install and it offers
+<strong>reconfigure</strong> or <strong>keep</strong>. Keep writes nothing, and ask if you want to pull/run the stack with docker.</p>
+</div>
+<div class="paragraph">
+<p>A reconfigure opens every form on what is installed. The answers <code>kumoss.yaml</code>
+cannot hold — the Git credentials, the model and storage keys, the engine, the
+webhook, the cloud secrets — are read back from the <code>.env</code> files first, so a
+question already answered is answered again by pressing enter, and a field you
+may leave blank cannot blank a credential that is in use.</p>
+</div>
+<div class="sect3">
+<h4 id="moving-around-the-wizard"><a class="anchor" href="#moving-around-the-wizard"></a>Moving around the wizard</h4>
+<div class="paragraph">
+<p>The wizard&#8217;s questions behave as one long form, so a typo spotted three
+questions later does not mean starting over.</p>
+</div>
+<div class="tableblock-wrap"><div class="tablecontainer"><table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Key</th>
+<th class="tableblock halign-left valign-top">What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>shift+tab</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Back one field. On the first field of a form it opens the previous form.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>esc</code>, <code>ctrl+b</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Back a whole form, from any field.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>enter</code>, <code>tab</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Forward, as before.</p></td>
+</tr>
+</tbody>
+</table></div></div>
+<div class="paragraph">
+<p>Going back keeps your answers, including the ones in the form you are leaving,
+and walking forward again reopens the same forms with them filled in. Change an
+answer that decides what comes next&#8201;&#8212;&#8201;the LLM providers, the clouds the engine
+targets&#8201;&#8212;&#8201;and the questions after it are rebuilt from the new answer.</p>
+</div>
+<div class="paragraph">
+<p>Going back also clears the screen, so the reopened form does not stack under
+the copy you already answered. Going forward does not: the forms you have
+answered stay visible as a record of what you chose.</p>
+</div>
+<div class="paragraph">
+<p>Two caveats. Because <code>ctrl+b</code> means <strong>back</strong> here, it no longer moves the cursor
+one character left inside a text box; <code>left</code> still does. And where a list
+supports <code>/</code> filtering, <code>esc</code> clears the open filter instead of leaving the
+form&#8201;&#8212;&#8201;press it again to go back.</p>
+</div>
+<div class="paragraph">
+<p><code>--dry-run</code> asks the same questions and prints every file a real run would
+write, without touching the disk - no directory, no file, no container. The
+output contains real generated tokens, so treat it as a secret.</p>
+</div>
+<div class="paragraph">
+<p><code>--foreground</code> keeps the stack attached instead of detaching: logs stream until
+Ctrl-C, which also stops the stack.</p>
+</div>
+<div class="paragraph">
+<p><code>--certs</code> trusts this host&#8217;s CA roots inside the core and SearXNG
+containers, for a machine behind a TLS-inspecting proxy (example a company VPN).</p>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="kumoss-run"><a class="anchor" href="#kumoss-run"></a>kumoss run</h3>
+<div class="paragraph">
+<p>Starts a stack that is already configured, and <strong>writes nothing</strong>. Before handing
+anything to compose it runs the same preflight <code>doctor</code> shows, and refuses to
+start if a check fails, naming the <code>kumoss config &lt;section&gt;</code> that fixes it.</p>
+</div>
+<div class="paragraph">
+<p>If there are no containers yet, it pulls the images first - the only path that
+pays for a network pull. If there are, it compares the mtime of each generated
+file against the container that mounts it and recreates the affected services.
+Compose compares the <strong>service definition</strong>, not the bytes of a mounted file, so
+a plain <code>up -d</code> would keep the old values.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="kumoss-config-section"><a class="anchor" href="#kumoss-config-section"></a>kumoss config &lt;section&gt;</h3>
+<div class="paragraph">
+<p>Reopens one wizard section, prefilled from the current files, and applies it.
+It reads the files already under the home — <code>kumoss.yaml</code>, <code>config.yaml</code> and
+the four <code>.env</code> files — so it needs no network and works on a stack you have
+since moved offline. The sections and the containers each one recreates:</p>
+</div>
+<div class="tableblock-wrap"><div class="tablecontainer"><table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 40%;">
+<col style="width: 60%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Section</th>
+<th class="tableblock halign-left valign-top">Recreates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>llm</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>core</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>git</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>core</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>cloud</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>iac</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>engine</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>iac</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>storage</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>core</code>, <code>iac</code>, <code>object-storage</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>notifications</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>core</code>, <code>notifications</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>secrets</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>core</code>, <code>iac</code>, <code>notifications</code>, <code>mapping</code></p></td>
+</tr>
+</tbody>
+</table></div></div>
+<div class="paragraph">
+<p>Before writing, it shows a diff of the generated files with the secrets masked,
+and asks for confirmation. <code>docker compose restart</code> would keep the old
+environment, so the affected containers are recreated rather than restarted.
+A stopped stack is left stopped: the files are written, nothing is started, and
+<code>kumoss run</code> brings the containers up with them — it replaces any whose
+generated file is newer than the container itself.</p>
+</div>
+<div class="paragraph">
+<p><code>kumoss config secrets</code> is the only path that rotates the bearer tokens, all
+three of them: the iac, notifications and mapping pairs. It writes the same
+value to the core and to the sidecar that validates it, since a mismatch makes
+the sidecar reject every call, and names the tokens it is about to regenerate
+— the diff masks their values, and the new ones do not exist yet.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="kumoss-status"><a class="anchor" href="#kumoss-status"></a>kumoss status</h3>
+<div class="paragraph">
+<p>One screen for the running stack:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>a table from <code>docker compose ps</code>: state, health, uptime and restart count.
+An empty table means this home holds no stack; a home with no compose file
+is named as an incomplete install rather than shown as empty;</p>
+</li>
+<li>
+<p>live probes: the core&#8217;s <code>/api/v1/auth/config</code>, which proves the API answers
+rather than merely that the container runs, then each running sidecar&#8217;s own
+health endpoint — <code>/healthz</code> for iac, mapping and notifications, and for
+langfuse-web the path its own compose healthcheck uses;</p>
+</li>
+<li>
+<p>the Kumoss tag the stack was built from, and the optional pieces <code>init</code> left
+unset;</p>
+</li>
+<li>
+<p><strong>pending recreates</strong>: any generated file whose mtime is newer than the
+container that mounts it, so a change made by hand is visibly not live yet.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="kumoss-doctor"><a class="anchor" href="#kumoss-doctor"></a>kumoss doctor</h3>
+<div class="paragraph">
+<p>Checks what the stack needs from the machine, then the generated files:</p>
+</div>
+<div class="tableblock-wrap"><div class="tablecontainer"><table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 66.6667%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Check</th>
+<th class="tableblock halign-left valign-top">What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>docker</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The binary is on <code>PATH</code>. Its version is shown when it answers.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>docker compose</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Compose v2 or newer. v1 lacks the flags <code>run</code> and <code>status</code> pass. Newer majors
+are accepted, not just 2.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>docker daemon</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The engine answers. A missing binary and a stopped daemon are different
+failures, so they get different lines.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>home</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The root is writable, since <code>init</code> writes every generated file there. A root
+that does not exist yet is reported, not created.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>generated files</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The same preflight <code>run</code> makes: the answers in <code>kumoss.yaml</code> must be present
+and identical in <code>config.yaml</code> and the <code>.env</code> files, and the credentials the
+configured provider and clouds need must be filled in. Skipped when there is no
+install yet.</p></td>
+</tr>
+</tbody>
+</table></div></div>
+<div class="paragraph">
+<p><code>doctor</code> only reads. It creates nothing, so a home that does not exist yet
+leaves no empty
+directory behind. Writability is read from permission bits rather than tested
+with a probe write, which means a read-only mount or an ACL that denies the
+write is only discovered by <code>init</code>.</p>
+</div>
+<div class="paragraph">
+<p>Every check is printed, so one failure never hides the rest, and the command
+exits non-zero if any failed.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="kumoss-logs"><a class="anchor" href="#kumoss-logs"></a>kumoss logs</h3>
+<div class="paragraph">
+<p><code>docker compose logs</code> against the managed home. With no service it shows every
+container; <code>-f</code> follows and <code>--since</code> limits how far back to read. Run <code>kumoss logs &lt;service_name&gt;</code>
+to show only the logs for this container.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="kumoss-home"><a class="anchor" href="#kumoss-home"></a>kumoss home</h3>
+<div class="paragraph">
+<p>Shows the resolved root and why it resolved that way. It takes no flags:
+<code>kumoss uninstall</code> clears the persisted pointer and falls back to the default.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="kumoss-uninstall"><a class="anchor" href="#kumoss-uninstall"></a>kumoss uninstall</h3>
+<div class="paragraph">
+<p>Stops the stack with <code>docker compose down -v</code>, which deletes the data volumes,
+then removes the home and the pointer. The binary and the pulled images are left
+alone. <code>--purge</code> skips the confirmation.</p>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p><code>uninstall</code> deletes the workspaces volume. Any Terraform state the stack holds
+locally goes with it.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="how-the-generated-files-are-produced"><a class="anchor" href="#how-the-generated-files-are-produced"></a>How the generated files are produced</h2>
+<div class="sectionbody">
+<div class="sect2">
+<h3 id="the-key-set-comes-from-the-repository"><a class="anchor" href="#the-key-set-comes-from-the-repository"></a>The key set comes from the repository</h3>
+<div class="paragraph">
+<p><code>kumoss init</code> does not hardcode the variables. It fetches the four <code>env.sample</code>
+files at the release tag and uses their uncommented keys as the key set for the
+generated files. A variable added to the repository therefore reaches the
+generated files without a new CLI release.</p>
+</div>
+<div class="paragraph">
+<p>Provider credentials are the exception: <code>core/env.sample</code> lists them only as
+commented examples, so a key the wizard collected is appended even when the
+sample does not mention it. Otherwise every <code>VERTEXAI_*</code> or <code>ANTHROPIC_*</code>
+variable would be dropped.</p>
+</div>
+<div class="paragraph">
+<p>If the fetch fails, <code>init</code> falls back to a built-in key list and warns. That
+list mirrors the samples at the time of writing and can lag them, so a warning
+here is worth acting on.</p>
+</div>
+<div class="paragraph">
+<p><code>kumoss config &lt;section&gt;</code> does not fetch anything: the install is already on
+disk, so it takes the key set from the <code>.env</code> files it finds there. It needs no
+network, and a key you added by hand survives the edit.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="each-file-holds-only-its-own-keys"><a class="anchor" href="#each-file-holds-only-its-own-keys"></a>Each file holds only its own keys</h3>
+<div class="paragraph">
+<p>A variable belongs to the container that reads it. A cloud credential in the
+notifications file would hand that container a secret it never uses.</p>
+</div>
+<div class="tableblock-wrap"><div class="tablecontainer"><table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 50%;">
+<col style="width: 50%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">File</th>
+<th class="tableblock halign-left valign-top">Carries</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>core/.env</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">LLM provider credentials, <code>GIT_USER</code> and <code>GIT_TOKEN</code>, the object-storage
+credentials, <code>KUMOSS_SQL_DATABASE_URL</code>, the mapping and authz tokens, and both
+sidecar bearer tokens.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>services/iac/.env</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>KUMOSS_IAC_TOKEN</code>, <code>IAC_BINARY</code>, the cloud variables for the picked clouds,
+and any backend credentials.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>services/notifications/.env</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>KUMOSS_NOTIFICATIONS_TOKEN</code>, <code>SLACK_WEBHOOK_URL</code> and <code>LOG_LEVEL</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>services/mapping/.env</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>KUMOSS_MAPPING_TOKEN</code>, <code>MAPPING_PREFIX_IDENTIFIER</code> and <code>LOG_LEVEL</code>.</p></td>
+</tr>
+</tbody>
+</table></div></div>
+<div class="paragraph">
+<p>The bearer tokens are the one deliberate overlap: each appears in <code>core/.env</code>
+and in the sidecar that validates it, and the two values must match exactly.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="a-credential-file-is-mounted-never-copied"><a class="anchor" href="#a-credential-file-is-mounted-never-copied"></a>A credential file is mounted, never copied</h3>
+<div class="paragraph">
+<p>A cloud credential that lives in a file — the Google Cloud service-account key,
+the OCI config, a kubeconfig — stays on the host. <code>compose.override.yml</code>
+bind-mounts it read-only into the <code>iac</code> container under <code>/etc/kumoss/creds/</code>,
+and <code>services/iac/.env</code> carries only the path it landed on. The contents are
+never copied into a generated file.</p>
+</div>
+<div class="paragraph">
+<p>The path you type is resolved before it is mounted: <code>~</code> and <code>$HOME</code> are the
+shell&#8217;s, and a compose volume source gets no shell, so the wizard expands them,
+makes the path absolute, and records the result in <code>kumoss.yaml</code>. A path with
+no file behind it would make Docker create an empty directory and mount that,
+so the wizard refuses one — and refuses a file the container could not read,
+since <code>iac</code> runs as uid <code>10001</code> and a key readable only by its owner needs a
+<code>chmod o+r</code> on the host.</p>
+</div>
+<div class="paragraph">
+<p>The exceptions are the credentials that are not files. A Google Cloud key
+pasted inline is written to <code>services/iac/.env</code> as <code>GOOGLE_CREDENTIALS</code>,
+compacted onto one line, and nothing is mounted. AWS static access keys are
+written the same way. The AWS named-profile method, which mounts the host&#8217;s
+<code>~/.aws</code>, is not offered by the wizard yet: an IAM Identity Center profile
+resolves its access token from a cache under the container&#8217;s own home, a path
+no <code>AWS_*</code> variable can move, so the profile would be read and then fail to
+authenticate.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="secrets-are-generated-once"><a class="anchor" href="#secrets-are-generated-once"></a>Secrets are generated once</h3>
+<div class="paragraph">
+<p>The core-to-sidecar bearer tokens are 32 random bytes, hex-encoded, generated
+on the first write. A reconfigure never rotates one: the pair only has to match
+between the core and the sidecar that validates it, which reusing the installed
+value guarantees, and rotating breaks any other client holding the old one.
+Regenerating is asked for deliberately, in <code>kumoss config secrets</code>.</p>
+</div>
+<div class="paragraph">
+<p>The Postgres password and the RustFS keys are <strong>not</strong> generated: the bundled
+Compose file hardcodes them, so a random value could never match the containers.</p>
+</div>
+<div class="paragraph">
+<p>Sample placeholders never reach a fresh install. <code>env.sample</code> ships
+<code>dev-iac-token</code> and <code>dev-notifications-token</code> as convenience values; the wizard
+writes generated tokens instead, and writes an empty value rather than the
+placeholder for a secret you left blank.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="an-empty-value-is-not-a-missing-one"><a class="anchor" href="#an-empty-value-is-not-a-missing-one"></a>An empty value is not a missing one</h3>
+<div class="paragraph">
+<p>Compose reads <code>KEY=</code> and an absent <code>KEY</code> differently, and several variables use
+that distinction: a blank <code>STORAGE_ACCOUNT_KEY</code> means "use the default
+credential chain", while a present one is sent to the cloud as a static key.
+The renderer therefore writes every key it decided on, blank included, and
+never drops a line because its value is empty.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="config-yaml-is-overlaid-not-replaced"><a class="anchor" href="#config-yaml-is-overlaid-not-replaced"></a>config.yaml is overlaid, not replaced</h3>
+<div class="paragraph">
+<p><code>config.yaml</code> is read, the wizard&#8217;s answers are written into the keys it owns,
+and the result is written back. Every key it does not own keeps the value it
+already has: OIDC, the bootstrap administrator, the authorization sidecar,
+<code>llm.model_list</code> and the rest stay hand-edited. <code>services.mapping.enabled</code> is
+the one key of a sidecar the CLI writes: the wizard no longer asks, so a first
+install writes <code>false</code> and every later run writes back what the file already
+says — turn the sidecar on there and it stays on.</p>
+</div>
+<div class="paragraph">
+<p>On an existing install both <code>init</code> (reconfigure) and <code>config &lt;section&gt;</code> read
+the <code>config.yaml</code> you actually run, never the shipped default, so a key you
+edited by hand survives a section edit. A fresh install has no file yet and
+starts from the repository&#8217;s copy, kept verbatim at <code>config.yaml.example</code> for
+its comments. Because the overlay is seeded from the live file, an edit to the
+wizard&#8217;s own keys is the only thing a section change rewrites — including
+<code>oidc.issuer_url</code>, whose blank value turns authentication off.</p>
+</div>
+<div class="paragraph">
+<p>That is also why the generated file is bind-mounted over the path the core
+already reads, rather than baked into the image: a change needs a container
+recreate, never a rebuild.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="writes-are-atomic"><a class="anchor" href="#writes-are-atomic"></a>Writes are atomic</h3>
+<div class="paragraph">
+<p>Every generated file is written to a temporary file in the same directory and
+renamed over the target. A crash mid-write therefore cannot truncate the <code>.env</code>
+that holds the only copy of the stack&#8217;s tokens. Files that hold secrets are
+written <code>0600</code>.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="what-the-checks-compare"><a class="anchor" href="#what-the-checks-compare"></a>What the checks compare</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><code>kumoss run</code> and <code>kumoss doctor</code> share one preflight. It fails when:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>a required file is missing - the compose file, the override, <code>config.yaml</code>,
+<code>core/.env</code> or <code>services/iac/.env</code>, plus the notifications env when that
+service is enabled;</p>
+</li>
+<li>
+<p>a value recorded in <code>kumoss.yaml</code> is absent from, or different in,
+<code>config.yaml</code> or the <code>.env</code> files;</p>
+</li>
+<li>
+<p>a credential a configured LLM provider needs is blank in <code>core/.env</code>;</p>
+</li>
+<li>
+<p>a cloud variable differs from what <code>kumoss.yaml</code> records;</p>
+</li>
+<li>
+<p>a bearer token is blank on either side, or differs between the core and its
+sidecar.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Secrets are compared for presence, never printed. Each problem names the
+command that fixes it.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="reconfiguring-and-the-container-lifecycle"><a class="anchor" href="#reconfiguring-and-the-container-lifecycle"></a>Reconfiguring and the container lifecycle</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The CLI distinguishes three things that look similar. Of the three, it uses only
+the middle one (Recreate).</p>
+</div>
+<div class="paragraph">
+<p><strong>Restart</strong> keeps the container and its environment. The CLI never issues one: it
+is never enough after a generated file changes, because compose does not reload
+a mounted file or an <code>env_file</code> on restart.</p>
+</div>
+<div class="paragraph">
+<p><strong>Recreate</strong> replaces the container so it picks up the new environment or mount.
+Both commands that apply a change end in <code>docker compose up -d</code>, and the
+difference between them is how much gets replaced:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>kumoss config &lt;section&gt;</code> replaces the services that read the section, and
+widens to <code>core</code>, <code>iac</code> and <code>notifications</code> when the answers it edited also
+change a container definition — the override&#8217;s mounts, or the engine binary.
+Anything narrower would be a no-op: compose keeps a container whose
+definition it considers unchanged.</p>
+</li>
+<li>
+<p><code>kumoss run</code> replaces the whole stack once any generated file is newer than
+the container that mounts it. It compares modification times against the
+containers' creation time, then forces the recreate. It is all-or-nothing,
+not per-service.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p><strong>Rebuild</strong> is never done by the CLI. There is no <code>docker compose build</code> in it at
+all. The generated <code>config.yaml</code> is mounted over the path the core already
+reads, so a configuration change needs a container replace rather than an image
+build; and the images themselves are pulled prebuilt with
+<code>docker compose pull --policy missing</code>, which fetches only what is absent.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="what-the-cli-does-not-do"><a class="anchor" href="#what-the-cli-does-not-do"></a>What the CLI does not do</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Being explicit about the boundary is part of the design:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>It does not produce a production deployment.</strong> The CLI is for local
+development: one host, the bundled Compose stack, the defaults that make it
+convenient. It writes no TLS, no ingress, no secret manager integration, no
+backup or retention policy and no scaling configuration, and the generated
+files are not reviewed for any of them. Turning the stack it starts into a
+deployment is the work of
+<a href="../../guides/deploy-to-production/" class="xref page">Deploy to production</a>, not of this
+tool.</p>
+</li>
+<li>
+<p>It does not edit the parts of <code>config.yaml</code> it does not own. Authentication,
+roles, <code>llm.model_list</code> routing and the authorization sidecar
+stay hand-edited.</p>
+</li>
+<li>
+<p>It does not manage Kubernetes. For that, see
+<a href="../../guides/deploy-with-helm/" class="xref page">Deploy with Helm</a>.</p>
+</li>
+<li>
+<p>It does not keep a daemon, a cache or a database of its own. Deleting the home
+removes everything it created.</p>
+</li>
+<li>
+<p>It does not validate credentials against the providers. A wrong key is found
+when the stack first calls the provider, not by the wizard.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="troubleshooting"><a class="anchor" href="#troubleshooting"></a>Troubleshooting</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><code>kumoss doctor</code> first: it turns most "it will not start" into a named line.</p>
+</div>
+<div class="paragraph">
+<p>Then, in order:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p><strong>Which binary ran?</strong> <code>which kumoss &amp;&amp; kumoss version</code> - a source build reports
+<code>dev</code>.</p>
+</li>
+<li>
+<p><strong>Which home?</strong> <code>kumoss home</code> - <code>KUMOSS_HOME</code> outranks a persisted pointer.</p>
+</li>
+<li>
+<p><strong>Do the files agree?</strong> <code>kumoss run</code> names the drift without writing or
+starting anything.</p>
+</li>
+<li>
+<p><strong>What would it write?</strong> <code>kumoss init --dry-run</code> - no side effects.</p>
+</li>
+<li>
+<p><strong>What does compose think?</strong> <code>docker compose -f src/docker-compose.yml -f
+compose.override.yml config</code> from the home root is the only reliable answer to
+"is my mount there?".</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>For the rest of the day-2 picture, see
+<a href="../../guides/deploy-to-production/" class="xref page">Deploy to production</a>.</p>
+</div>
+</div>
+</div>
+</article>
+  </div>
+</main>
+</div>
+
+
+<footer class="page-footer">
+  <div class="page-footer__nav">
+
+<div class="dt-grid-layout dt-grid-layout--with-margin pagination">
+  <div class="dt-grid-layout__item dt-grid-layout__item--span-full pagination__row">
+    <div class="pagination__buttons">
+    <a class="dt-button dt-button--ghost dt-button--icon-and-label dt-button--icon-icon pagination__prev" href="../quickstart/">
+      <span class="dt-button__content">
+        <span class="dt-button__icon dt-button__icon-icon"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-arrow-left"></use></svg></span>
+        <span class="pagination__label-full">CLI quickstart</span>
+        <span class="pagination__label-short">Prev</span>
+      </span>
+    </a>
+    <a class="dt-button dt-button--ghost dt-button--icon-and-label dt-button--icon-action pagination__next" href="../../guides-overview/">
+      <span class="dt-button__content">
+        <span class="pagination__label-full">Overview</span>
+        <span class="pagination__label-short">Next</span>
+        <span class="dt-button__icon dt-button__icon-action"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-arrow-right"></use></svg></span>
+      </span>
+    </a>
+    </div>
+  </div>
+</div>
+  </div>
+  <div class="dt-grid-layout dt-grid-layout--with-margin page-footer__feedback">
+    <div class="dt-grid-layout__item dt-grid-layout__item--span-full page-footer__contribute">
+      <div class="page-footer__contribute-copy">
+        <p class="dt-text dt-text--title-s">Help us make these docs great!</p>
+        <p class="dt-text dt-text--body-m">See something that is wrong or unclear? Collaborate with us! Submit a pull request</p>
+      </div>
+      <div class="page-footer__contribute-buttons">
+
+<a class="dt-button dt-button--ghost dt-button--icon-and-label dt-button--icon-action page-footer__propose-change" href="https://github.com/InditexTech/kumoss/edit/main/docs/src/modules/main/pages/cli/how-it-works.adoc">
+  <span class="dt-button__content">
+    Propose a change
+    <span class="dt-button__icon dt-button__icon-action"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-external-link"></use></svg></span>
+  </span>
+</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+
+<script id="site-script" src="../../../../_/js/site.js" data-ui-root-path="../../../../_"></script>
+
+<footer class="site-footer">
+  <div class="dt-grid-layout dt-grid-layout--with-margin site-footer__grid">
+    <div class="dt-grid-layout__item site-footer__col site-footer__brand">
+      <a class="site-footer__brand-link" href="../../../../stable/">
+        <img class="site-footer__logo site-footer__logo--light" src="../../../../_/product-logo.png" width="24" height="24" alt="">
+        <img class="site-footer__logo site-footer__logo--dark" src="../../../../_/product-logo-dark.png" width="24" height="24" alt="">
+        <span class="dt-text dt-text--label-l-high">Kumoss</span>
+      </a>
+      <span class="dt-text dt-text--detail-m site-footer__legal">&#169; 2026 InditexTech</span>
+    </div>
+    <div class="dt-grid-layout__item site-footer__col site-footer__links">
+      <span class="dt-text dt-text--label-l site-footer__heading">Resources</span>
+      <a class="dt-text dt-text--body-l site-footer__link" href="../../../">Home</a>
+      <a class="dt-text dt-text--body-l site-footer__link" href="../../quickstart/">Quickstart</a>
+      <a class="dt-text dt-text--body-l site-footer__link" href="../../faq/">FAQ</a>
+    </div>
+    <div class="dt-grid-layout__item site-footer__col site-footer__links">
+      <span class="dt-text dt-text--label-l site-footer__heading">Documentation</span>
+      <a class="dt-text dt-text--body-l site-footer__link" href="../../guides-overview/">Guides</a>
+      <a class="dt-text dt-text--body-l site-footer__link" href="../../reference-overview/">Reference</a>
+      <a class="dt-text dt-text--body-l site-footer__link" href="../../architecture/">Architecture</a>
+    </div>
+    <div class="dt-grid-layout__item site-footer__col site-footer__links">
+      <span class="dt-text dt-text--label-l site-footer__heading">Project</span>
+      <a class="dt-text dt-text--body-l site-footer__link" href="../../contributing/">Contributing</a>
+      <a class="dt-text dt-text--body-l site-footer__link" href="../../glossary/">Glossary</a>
+      <a class="dt-text dt-text--body-l site-footer__link" href="../../additional-information/">Additional information</a>
+    </div>
+  </div>
+</footer>
+  </body>
+</html>

@@ -74,7 +74,7 @@
 
     <link rel="canonical" href="https://inditextech.github.io/kumoss/stable/main/quickstart/">
     <link rel="prev" href="../prerequisites/">
-    <link rel="next" href="../guides-overview/">
+    <link rel="next" href="../cli/quickstart/">
     <meta name="description" content="Install Kumoss on one machine with Docker Compose, from cloning the repository to opening the running web application.">
     <meta name="generator" content="Antora 3.2.3">
 
@@ -331,6 +331,31 @@
       <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
         href="./" aria-current="page">
         <span class="dt-list-item__text"><span class="dt-list-item__label">Quickstart</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-0">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../cli/quickstart/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI quickstart</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+        href="../cli/how-it-works/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">How the CLI works</span></span>
       </a>
     </div>
 
@@ -961,6 +986,21 @@ with Helm</a>.
 </tr>
 </table>
 </div>
+<div class="admonitionblock tip">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-tip" title="Tip"></i>
+</td>
+<td class="content">
+Prefer not to edit the files by hand? The <code>kumoss</code> CLI asks the same
+questions in a short wizard, writes the files for you, and starts the
+stack. See <a href="#with-the-cli">Use the CLI instead</a> below, or go straight to
+<a href="../cli/quickstart/" class="xref page">CLI quickstart</a>.
+</td>
+</tr>
+</table>
+</div>
 </div>
 </div>
 <div class="sect1">
@@ -1329,6 +1369,154 @@ optional sidecar is unconfigured.</p>
 </div>
 </div>
 <div class="sect1">
+<h2 id="with-the-cli"><a class="anchor" href="#with-the-cli"></a>Use the CLI instead</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The steps above are the reference, and stay supported: every file the CLI
+writes is plain text you can read, diff and review. The <code>kumoss</code> CLI does the
+same work from one wizard, which is the shorter path on a fresh machine.</p>
+</div>
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+The CLI is for <strong>local development only</strong>. It starts the bundled
+single-machine Compose stack and is not meant for production. For a
+deployment, see <a href="../guides/deploy-to-production/" class="xref page">Deploy to
+production</a> and <a href="../guides/deploy-with-helm/" class="xref page">Deploy with Helm</a>.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>It replaces <a href="#_1_clone_the_repository_and_create_the_environment_files">steps 1
+to 5</a>: it fetches the Compose file at the CLI&#8217;s release tag, asks for the LLM,
+Git, storage, cloud, engine and notifications settings, then writes the four
+<code>.env</code> files, <code>config.yaml</code> and a <code>compose.override.yml</code> into a managed home
+(<code>~/.kumoss</code> by default) and starts the stack. It does not ask about the
+Langfuse keys, the storage console or repository mapping: the first two keep
+the values the bundled stack starts with, and mapping is off until you enable
+it in <code>config.yaml</code>.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="shiki highlight"><code data-lang="bash"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">curl</span><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6"> -fsSL</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> https://raw.githubusercontent.com/InditexTech/kumoss/main/install.sh</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4"> | </span><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">bash</span></span>
+<span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">kumoss</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> doctor</span><span style="--shiki-light:#6A9955;--shiki-dark:#6A9955">   # check docker, Compose and the home before writing anything</span></span>
+<span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">kumoss</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> init</span><span style="--shiki-light:#6A9955;--shiki-dark:#6A9955">     # the wizard, then offer to start the stack</span></span>
+<span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">kumoss</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> status</span><span style="--shiki-light:#6A9955;--shiki-dark:#6A9955">   # containers plus live probes on the core and each sidecar</span></span></span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Once the stack is up, continue from <a href="#_see-it-working">See it working</a> below.</p>
+</div>
+<div class="paragraph">
+<p>What the CLI adds on top of the manual path:</p>
+</div>
+<div class="tableblock-wrap"><div class="tablecontainer"><table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Command</th>
+<th class="tableblock halign-left valign-top">What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>kumoss init</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The wizard. <code>--dry-run</code> prints every file it would write without writing any;
+<code>--foreground</code> streams the logs; <code>--certs</code> trusts the host&#8217;s CA roots.
+Re-running it on an install offers <strong>reconfigure</strong> (every form prefilled, bearer
+tokens reused) or <strong>keep</strong> (writes nothing).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>kumoss run</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Checks that <code>kumoss.yaml</code>, <code>config.yaml</code> and the <code>.env</code> files still agree, then
+starts the stack. It writes nothing.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>kumoss status</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The Compose table, live probes, and any container whose service definition
+changed and therefore needs recreating.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>kumoss doctor</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Docker on <code>PATH</code>, Compose v2 or newer, the daemon answering, and the home
+writable. Read-only: it reports every check so one failure never hides the rest.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>kumoss config &lt;section&gt;</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Reopens one section (<code>llm</code>, <code>git</code>, <code>cloud</code>, <code>engine</code>, <code>storage</code>,
+<code>notifications</code>, <code>secrets</code>), shows a masked diff, and recreates only the
+containers that read the files it changed. With no section it lists them.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>kumoss logs [service…] [-f] [--since &lt;duration&gt;]</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The stack&#8217;s logs.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>kumoss home</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Prints the resolved home, which is taken from <code>KUMOSS_HOME</code>, a pointer file an
+earlier release wrote, or use the default value <code>~/.kumoss</code> (is checked in that order).
+No command takes a <code>--home</code> flag: one home per user is the supported setup, and
+<code>KUMOSS_HOME</code> is how you choose another root.
+Note: Curently, the default behavilour is the preferred one,
+and is the only one guaranteed to be working as expected.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>kumoss uninstall [--purge]</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Stops the stack and deletes the managed home and its volumes.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>kumoss version</code>, <code>kumoss help [command] (--all)</code>, <code>kumoss self-install</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Housekeeping.</p></td>
+</tr>
+</tbody>
+</table></div></div>
+<div class="paragraph">
+<p>The differences from the manual path worth knowing:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Recreate, not restart.</strong> Compose compares the service definition, not the
+bytes of a mounted file, so <code>kumoss config</code> recreates the affected
+containers and <code>kumoss status</code> names any that are pending. A stopped stack
+stays stopped; <code>kumoss run</code> picks the new files up.</p>
+</li>
+<li>
+<p><strong>Credentials are kept in step.</strong> A bearer token appears in <code>core/.env</code> and in
+the sidecar that validates it, and must match exactly. The CLI writes the
+same value to both; <code>kumoss config secrets</code> is the only command that
+regenerates one, and it says which tokens it is about to replace.</p>
+</li>
+<li>
+<p><strong><code>config.yaml</code> is overlaid, not replaced.</strong> Keys the wizard does not own keep
+the value the project ships, so OIDC, the bootstrap administrator, the
+authorization sidecar and <code>llm.model_list</code> stay hand-edited in the generated
+<code>~/.kumoss/config/config.yaml</code>.</p>
+</li>
+<li>
+<p><strong>Not everything is offered yet.</strong> The wizard covers the bundled RustFS only
+(an external S3-compatible store and an Azure Storage Account are still
+hand-edited in <code>config.yaml</code>), and AWS named profiles are not offered for the
+cloud credentials.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The <a href="../cli/quickstart/" class="xref page">CLI quickstart</a> walks the same path step by
+step; <a href="../cli/how-it-works/" class="xref page">How the CLI works</a> describes what each
+generated file holds and why.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
 <h2 id="default-state"><a class="anchor" href="#default-state"></a>Where Terraform state lives</h2>
 <div class="sectionbody">
 <div class="paragraph">
@@ -1441,6 +1629,10 @@ RustFS.</p>
 <div class="ulist">
 <ul>
 <li>
+<p>Skip the hand-written files on the next machine:
+<a href="../cli/quickstart/" class="xref page">CLI quickstart</a>.</p>
+</li>
+<li>
 <p>Hand the <a href="../guides/make-a-request/" class="xref page">Make a request</a> and
 <a href="../faq/" class="xref page">FAQ</a> to the people who will make requests.</p>
 </li>
@@ -1501,7 +1693,8 @@ start leaves the core stopped rather than retrying: run
 </li>
 <li>
 <p><strong>A <code>config.yaml</code> change has no effect.</strong> Restart the core with
-<code>docker compose restart core</code>; the file is read only at startup.</p>
+<code>docker compose restart core</code>; the file is read only at startup. With the
+CLI, <code>kumoss config</code> recreates the affected containers for you.</p>
 </li>
 <li>
 <p><strong><code>plan</code> or <code>apply</code> fails with a provider authentication error.</strong> The cloud
@@ -1563,9 +1756,9 @@ troubleshooting</a>.</p>
         <span class="pagination__label-short">Prev</span>
       </span>
     </a>
-    <a class="dt-button dt-button--ghost dt-button--icon-and-label dt-button--icon-action pagination__next" href="../guides-overview/">
+    <a class="dt-button dt-button--ghost dt-button--icon-and-label dt-button--icon-action pagination__next" href="../cli/quickstart/">
       <span class="dt-button__content">
-        <span class="pagination__label-full">Overview</span>
+        <span class="pagination__label-full">CLI quickstart</span>
         <span class="pagination__label-short">Next</span>
         <span class="dt-button__icon dt-button__icon-action"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../_/img/icons.svg#icon-arrow-right"></use></svg></span>
       </span>
