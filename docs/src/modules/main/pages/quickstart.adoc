@@ -278,12 +278,11 @@ containers that read the files it changed. With no section it lists them.
 |The stack's logs.
 
 |`kumoss home`
-|Prints the resolved home, which is taken from `KUMOSS_HOME`, a pointer file an
-earlier release wrote, or use the default value `~/.kumoss` (is checked in that order). 
-No command takes a `--home` flag: one home per user is the supported setup, and
-`KUMOSS_HOME` is how you choose another root. 
-Note: Curently, the default behavilour is the preferred one,
-and is the only one guaranteed to be working as expected.
+|Prints the resolved home, taken from `KUMOSS_HOME`, then a pointer file an
+earlier release wrote, then `~/.kumoss`, in that order. No command takes a
+`--home` flag: one home per user is the supported setup, and `KUMOSS_HOME` is
+how you choose another root. The default is the path to prefer, and the only
+one the stack is exercised against.
 
 |`kumoss uninstall [--purge]`
 |Stops the stack and deletes the managed home and its volumes.
