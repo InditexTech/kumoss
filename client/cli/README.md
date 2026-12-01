@@ -116,7 +116,7 @@ kumoss init
 
 | Component           | Configured by the wizard | Hand-edited in `config.yaml`                     |
 | ------------------- | ------------------------ | ------------------------------------------------ |
-| **Model**           | One or two providers, their models, credentials, tuning | `llm.model_list` routing             |
+| **Model**           | One or two providers, their models, credentials, temperature | `llm.model_list` routing, the completion cap and the call timeout |
 | **Git**             | Provider, username, token | The commit author identity                      |
 | **Cloud**           | Credentials for the IaC sidecar | Anything the wizard does not ask for     |
 | **IaC executor**    | OpenTofu or Terraform    | The sidecar-supplied backend                     |

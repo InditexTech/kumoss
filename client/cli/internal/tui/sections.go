@@ -67,6 +67,13 @@ const LangfuseFormHidden = true
 // the wizard. The console is on, with the container's own keys.
 const StorageConsoleFormHidden = true
 
+// LLMLimitsFormHidden keeps the completion cap and the per-call timeout off
+// the LLM settings form. Both are pointers, and nil means the repo's value
+// stands, so not asking is what hands config.yaml its own max_output_tokens
+// and timeout — on a fresh install the shipped ones, on a reconfigure
+// whatever the installed file holds.
+const LLMLimitsFormHidden = true
+
 // GitAuthorFormHidden keeps the commit author name and email off the wizard.
 // Both are what the shipped config.yaml already says, and the renderer writes
 // neither when the state has none, so the file's values stand. An install
