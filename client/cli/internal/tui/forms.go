@@ -222,7 +222,7 @@ func (w *Wizard) llmRoleStep(s *state.State) error {
 	form := newStepForm(
 		newStepGroup(
 			huh.NewSelect[int]().
-				Title("Complex-tasks provider").
+				Title("Provider for the Primary Model").
 				Description("Serves llm.model; the other serves llm.small_model.").
 				Options(
 					huh.NewOption(providers[0].Name, 0),
@@ -313,7 +313,13 @@ func (w *Wizard) llmSteps() []step {
 	}
 }
 
-// llmKnobsStep asks the three settings both models share.
+// llmKnobsStep asks the settings both models share.
+//
+// Only the temperature, while LLMLimitsFormHidden stands: the cap and the
+// timeout are left as pointers nobody set, which is what keeps config.yaml's
+// own values. A knob the state does not hold is not written, so the shipped
+// max_output_tokens and timeout stand on a fresh install and a hand-tuned
+// pair survives a reconfigure.
 func (w *Wizard) llmKnobsStep(s *state.State) error {
 	seed := llmDefaults(w.Doc)
 	// huh binds *string, so each knob gets a local that commit parses back once
@@ -322,28 +328,33 @@ func (w *Wizard) llmKnobsStep(s *state.State) error {
 	temp := firstNonEmpty(knobFloat(s.LLM.Temperature), seed.temperature)
 	maxTokens := firstNonEmpty(knobInt(s.LLM.MaxOutputTokens), seed.maxTokens)
 	timeout := firstNonEmpty(knobFloat(s.LLM.Timeout), seed.timeout)
-	form := newStepForm(newStepGroup(
+	fields := []huh.Field{
 		huh.NewInput().
 			Title(titled("Temperature", false)).
 			Description("0–1, sent with every chat completion (default 0.1).").
 			Value(&temp).
 			Validate(floatRange(0, 1)),
-		huh.NewInput().
-			Title(titled("Max output tokens", false)).
-			Description("Completion cap per call (default 64000).").
-			Value(&maxTokens).
-			Validate(intMin(1)),
-		huh.NewInput().
-			Title(titled("Timeout (seconds)", false)).
-			Description("Per inference call, before retries (default 600).").
-			Value(&timeout).
-			Validate(floatMin(0)),
-	).Title("LLM settings"))
-	err := w.execStep(form)
+	}
+	if !LLMLimitsFormHidden {
+		fields = append(fields,
+			huh.NewInput().
+				Title(titled("Max output tokens", false)).
+				Description("Completion cap per call (default 64000).").
+				Value(&maxTokens).
+				Validate(intMin(1)),
+			huh.NewInput().
+				Title(titled("Timeout (seconds)", false)).
+				Description("Per inference call, before retries (default 600).").
+				Value(&timeout).
+				Validate(floatMin(0)))
+	}
+	err := w.execStep(newStepForm(newStepGroup(fields...).Title("LLM settings")))
 	if err == nil || errors.Is(err, errBack) {
 		s.LLM.Temperature = parseKnobFloat(temp)
-		s.LLM.MaxOutputTokens = parseKnobInt(maxTokens)
-		s.LLM.Timeout = parseKnobFloat(timeout)
+		if !LLMLimitsFormHidden {
+			s.LLM.MaxOutputTokens = parseKnobInt(maxTokens)
+			s.LLM.Timeout = parseKnobFloat(timeout)
+		}
 	}
 	return err
 }

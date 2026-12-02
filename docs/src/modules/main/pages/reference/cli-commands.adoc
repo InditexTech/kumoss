@@ -296,8 +296,9 @@ kumoss logs -f --since 10m core iac
 [#home]
 == kumoss home
 
-Prints the managed home directory: `KUMOSS_HOME` when it is set, otherwise
-`~/.kumoss`.
+Prints the managed home directory, taken from the first of: `KUMOSS_HOME`,
+the pointer file an earlier release that accepted a `--home` wrote, then
+`~/.kumoss`. `kumoss uninstall` clears the pointer.
 
 *Usage:* `kumoss home`
 
@@ -420,18 +421,13 @@ Change an owned key with the `kumoss config` section in the table.
 |`llm`
 |Always asked.
 
-|`llm.temperature`, `llm.max_output_tokens`, `llm.timeout`
+|`llm.temperature`
 |`llm`
 |Owned only once the LLM settings form has been answered.
 
 |`git.provider`
 |`git`
 |Always asked.
-
-|`git.author_name`, `git.author_email`
-|`git`
-|Not asked by the wizard; owned only by an install whose `kumoss.yaml`
-records them.
 
 |`storage.provider`, `storage.bucket`, `storage.terraform_state_bucket`,
 `storage.region`, `storage.endpoint_url`, `storage.public_endpoint_url`

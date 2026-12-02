@@ -102,9 +102,14 @@ world-readable and the `.env` files are not.
 
 === Where the home comes from
 
-The home is `~/.kumoss`, unless `KUMOSS_HOME` in the environment names
-another directory. No command takes a `--home` flag: one home per user is the
-supported setup.
+The root resolves in this order, first match wins:
+
+. `KUMOSS_HOME` in the environment.
+. The persisted pointer, written by an earlier release that accepted a `--home`.
+. `~/.kumoss`.
+
+No command takes a `--home` flag: one home per user is the supported setup.
+`KUMOSS_HOME` is how you pick another, and `kumoss uninstall` clears the pointer.
 
 == The commands
 

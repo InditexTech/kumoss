@@ -126,8 +126,10 @@ kumoss init
 The wizard asks, in order:
 
 . *LLM* - one provider, or two to use a different vendor for the complex and
-  the cheap model, with each provider's credentials and its model strings.
-  The form starts from what `config.yaml` already holds.
+  the lightweight model, with each provider's credentials, its model strings and the
+  sampling temperature. The form starts from what `config.yaml` already holds.
+  The completion cap and the per-call timeout are not asked for:
+  `llm.max_output_tokens` and `llm.timeout` keep the file's values.
 . *Git* - the host, the username and the token used for pull requests. The
   commit author is not asked for: `config.yaml` already names it, and the
   wizard leaves that value alone.
@@ -153,8 +155,11 @@ the `iac` container could not read, since it runs as uid `10001`.
 
 Then it offers to pull the images and start the stack.
 
-Two things the wizard does not ask about, and what it sets instead:
+What the wizard does not ask about, and what stands instead:
 
+* the *completion cap and the call timeout* keep what `config.yaml` says —
+  `llm.max_output_tokens` and `llm.timeout`, tuned there rather than asked
+  about;
 * the *RustFS console* is on, reachable at http://localhost:9001/rustfs/console/
   and bound to loopback, with the keys the container itself defaults to;
 * the *Langfuse keys* stay the development pair the bundled stack provisions.

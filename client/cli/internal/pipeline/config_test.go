@@ -7,6 +7,8 @@ package pipeline
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"gopkg.in/yaml.v3"
 	"io"
 	"os"
 	"path/filepath"
@@ -843,5 +845,89 @@ func TestUnionKeepsBothListsWithoutRepeats(t *testing.T) {
 	}
 	if got := union(nil, allServices); strings.Join(got, " ") != strings.Join(allServices, " ") {
 		t.Errorf("union(nil, all) = %v, want %v", got, allServices)
+	}
+}
+
+// legacyStateYAML is a kumoss.yaml from before the limits left the state
+// file: it still records max_output_tokens and timeout.
+const legacyStateYAML = `schema_version: 1
+llm:
+  model: anthropic/claude-sonnet-5
+  small_model: anthropic/claude-haiku-4-5
+  max_output_tokens: 32000
+  timeout: 600
+git:
+  provider: GITHUB
+storage:
+  provider: RUSTFS
+  bucket: kumoss-artifacts
+  terraform_state_bucket: kumoss-terraform-state
+notifications:
+  enabled: false
+mapping:
+  enabled: false
+`
+
+// tunedConfigYAML is the same install's config.yaml, with the two limits
+// lowered by hand.
+const tunedConfigYAML = `llm:
+  model: anthropic/claude-sonnet-5
+  small_model: anthropic/claude-haiku-4-5
+  max_output_tokens: 16000
+  timeout: 300
+git:
+  provider: GITHUB
+  author_name: Kumoss
+  author_email: kumoss@noreply.invalid
+storage:
+  provider: RUSTFS
+  bucket: kumoss-artifacts
+  terraform_state_bucket: kumoss-terraform-state
+services:
+  notifications:
+    enabled: false
+  mapping:
+    enabled: false
+  iac:
+    endpoint: http://iac:8082
+`
+
+// The wizard stopped asking for the completion cap and the call timeout, so
+// an install that was asked must not keep answering. Loaded from a legacy
+// kumoss.yaml they were written back over a config.yaml tuned by hand, and
+// `kumoss run` reported the difference as drift whose named fix, `kumoss
+// config llm`, reopens a form without those fields.
+func TestLegacyLimitsDoNotOverwriteATunedConfig(t *testing.T) {
+	h, _ := configured(t)
+	write(t, h.StateFile(), legacyStateYAML)
+	write(t, h.ConfigYAML(), tunedConfigYAML)
+
+	s, err := state.Load(h.StateFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.LLM.MaxOutputTokens != nil || s.LLM.Timeout != nil {
+		t.Fatalf("the limits were loaded: %v / %v", s.LLM.MaxOutputTokens, s.LLM.Timeout)
+	}
+
+	raw, err := os.ReadFile(h.ConfigYAML())
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := render.RenderConfig(raw, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	llm, _ := doc["llm"].(map[string]any)
+	if fmt.Sprint(llm["max_output_tokens"]) != "16000" || fmt.Sprint(llm["timeout"]) != "300" {
+		t.Errorf("rendered limits = %v / %v, want the file's 16000 / 300", llm["max_output_tokens"], llm["timeout"])
+	}
+
+	if problems := Preflight(h, s); len(problems) != 0 {
+		t.Errorf("the tuned file was reported as drift:\n%s", messages(problems))
 	}
 }
