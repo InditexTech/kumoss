@@ -10,9 +10,8 @@
 * Getting started
 * xref:main:prerequisites.adoc[Prerequisites]
 * xref:main:quickstart.adoc[Quickstart]
-* CLI
-* xref:main:cli/quickstart.adoc[CLI quickstart]
-* xref:main:cli/how-it-works.adoc[How the CLI works]
+** xref:main:cli/quickstart.adoc[CLI quickstart]
+** xref:main:cli/how-it-works.adoc[How the CLI works]
 * Guides
 * xref:main:guides-overview.adoc[Overview]
 // The second "Guides" (and "Reference" below) is a grouping node: the
@@ -57,6 +56,8 @@
 ** xref:main:reference/environment-variables.adoc[Environment variables]
 ** xref:main:reference/llm-providers.adoc[LLM providers and models]
 ** xref:main:reference/terraform-providers.adoc[Terraform providers]
+** CLI
+** xref:main:reference/cli-commands.adoc[CLI commands]
 ** Behavior
 ** xref:main:reference/operating-modes.adoc[Operating modes]
 ** xref:main:reference/compliance-policy.adoc[Compliance policy]
