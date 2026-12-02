@@ -5,7 +5,11 @@
 /** Fired on window whenever an API call is rejected with 401. */
 export const UNAUTHORIZED_EVENT = "kumoss:unauthorized";
 
-type AccessTokenProvider = () => string | null | undefined;
+type AccessTokenProvider = () =>
+  | string
+  | null
+  | undefined
+  | Promise<string | null | undefined>;
 
 let provider: AccessTokenProvider | null = null;
 
@@ -14,7 +18,9 @@ export function setAccessTokenProvider(fn: AccessTokenProvider | null): void {
   provider = fn;
 }
 
-/** Current bearer token, or null when auth is disabled / signed out. */
-export function getAccessToken(): string | null {
-  return provider?.() ?? null;
+/** Current bearer token, or null when auth is disabled / signed out.
+ *  Async because the auth layer refreshes a stale token before handing
+ *  it out. */
+export async function getAccessToken(): Promise<string | null> {
+  return (await provider?.()) ?? null;
 }
