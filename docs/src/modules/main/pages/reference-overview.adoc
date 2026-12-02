@@ -1,5 +1,5 @@
 = Reference
-:description: Lookup material for Kumoss: configuration and environment variables, LLM and Terraform providers, operating modes, the compliance policy, the prompt registry, roles, the database schema, and the HTTP APIs.
+:description: Lookup material for Kumoss: configuration and environment variables, LLM and Terraform providers, the kumoss CLI commands, operating modes, the compliance policy, the prompt registry, roles, the database schema, and the HTTP APIs.
 
 This section is the lookup material for Kumoss, described exhaustively
 and grouped by what you are looking up. For step-by-step tasks, see
@@ -29,6 +29,16 @@ How Kumoss selects LiteLLM models, provider credential tables, and the
 .xref:main:reference/terraform-providers.adoc[Terraform providers]
 Minimum environment variables per cloud and state backend, plus the
 exhaustive variable reference.
+====
+
+== CLI
+
+[cards,columns="1 s:2 m:3"]
+====
+[card]
+.xref:main:reference/cli-commands.adoc[CLI commands]
+Every `kumoss` command with its usage, options, and an example, the
+installer's variables, and the `config.yaml` keys the CLI owns.
 ====
 
 == Behavior

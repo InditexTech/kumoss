@@ -1,27 +1,106 @@
 = Quickstart
-:description: Install Kumoss on one machine with Docker Compose, from cloning the repository to opening the running web application.
+:description: Install Kumoss on one machine with Docker Compose, either with the kumoss CLI wizard or by writing the configuration files by hand, and open the running web application.
 
 In this quickstart, you install Kumoss on one machine with Docker Compose,
 using the bundled stack as shipped, and open the running web application.
 To see what a session looks like before you install anything, watch
 xref:main:see-it-in-action.adoc[Kumoss in action].
 
+There are two ways to install, and both start the same stack:
+
+* *With the CLI.* The `kumoss` CLI asks for your settings in a short wizard,
+  writes the configuration files for you, and starts the stack.
+* *Manually.* You clone the repository, write the configuration files
+  yourself, and start the stack with `docker compose`.
+
+IMPORTANT: Both paths set up a *local, single-machine stack* for development
+and evaluation, with authentication off. For a shared or production
+instance, see xref:main:guides/deploy-to-production.adoc[Deploy to
+production].
+
 TIP: Prefer Kubernetes? Each release also publishes a Helm chart,
 `oci://ghcr.io/inditextech/charts/kumoss`. To install it, or to try it on
 a local kind cluster, see xref:main:guides/deploy-with-helm.adoc[Deploy
 with Helm].
 
-TIP: Prefer not to edit the files by hand? The `kumoss` CLI asks the same
-questions in a short wizard, writes the files for you, and starts the
-stack. See <<with-the-cli>> below, or go straight to
-xref:main:cli/quickstart.adoc[CLI quickstart].
-
 == Prerequisites
 
 Before you begin, make sure you meet the
-xref:main:prerequisites.adoc[prerequisites].
+xref:main:prerequisites.adoc[prerequisites]. Both paths need Docker,
+Docker Compose v2 or newer, your LLM provider credentials, a Git token, and
+credentials for at least one cloud.
 
-== Steps
+[#choose]
+== Choose how to install
+
+[cols="1,2,2",options="header"]
+|===
+| |With the CLI |Manually
+
+|What you do
+|Run one install line, then answer the `kumoss init` wizard.
+|Clone the repository, copy and edit three `.env` files and `config.yaml`,
+then run `docker compose up`.
+
+|Where the files live
+|A managed home, `~/.kumoss` by default.
+|Your clone of the repository.
+
+|Applying a change later
+|`kumoss config <section>` writes the change and recreates the affected
+containers.
+|You edit the file, then restart or recreate the container yourself.
+
+|What it covers
+|The common local setup: the bundled RustFS storage, and one credential
+method per cloud. Anything else is edited by hand in the generated
+`config.yaml`.
+|Every option in `config.yaml` and the `.env` files.
+
+|RustFS web console
+|On, bound to `127.0.0.1:9001`.
+|Off.
+
+|Platforms
+|Linux, macOS, and Windows through WSL2, on amd64 or arm64.
+|Any machine that runs Docker Compose.
+
+|Best for
+|The fastest first run on a fresh machine.
+|Running your own code changes, options the wizard does not offer, or
+learning what every file does.
+|===
+
+Every file the CLI writes is plain text you can read, diff and review, so
+the manual steps below stay the reference for what each setting means.
+
+[#with-the-cli]
+== Install with the CLI
+
+The xref:main:cli/quickstart.adoc[CLI quickstart] walks this path step by
+step, with a two-minute video of the whole run. In short:
+
+[source,bash]
+----
+curl -fsSL https://raw.githubusercontent.com/InditexTech/kumoss/main/install.sh | bash
+kumoss doctor   # check Docker, Compose and the home before writing anything
+kumoss init     # answer the wizard, then let it start the stack
+kumoss status   # containers, plus live probes on the core and each sidecar
+----
+
+The wizard asks for the LLM, Git, storage, cloud, engine and notifications
+settings, writes the four `.env` files, `config.yaml` and a
+`compose.override.yml` into the managed home, and starts the stack. It
+does not ask about the Langfuse keys: Langfuse keeps the development key
+pair the bundled stack provisions.
+
+Once `kumoss status` shows every service running and every probe `ok`,
+continue with <<see-it-working>>. For what each generated file holds, see
+xref:main:cli/how-it-works.adoc[How the CLI works]; for every command and
+its options, see xref:main:reference/cli-commands.adoc[CLI commands].
+
+[#install-manually]
+== Install manually
 
 === 1. Clone the repository and create the environment files
 
@@ -37,6 +116,16 @@ cp services/mapping/env.sample services/mapping/.env
 
 Each `env.sample` documents its own variables and is the source of truth
 for their names. Every `.env` file is gitignored; never commit one.
+`services/notifications/.env` is optional: create it only when you turn
+on Slack notifications.
+
+*Optional: repository mapping.* By default, a request names its repository
+by its full `https://` URL. To let users type a bare name instead, set
+`MAPPING_PREFIX_IDENTIFIER` in `services/mapping/.env` to the base URL the
+name is appended to: with `\https://github.com/my-org/`, `foo` resolves to
+`\https://github.com/my-org/foo.git`. The mapping sidecar is already on in
+the shipped `config.yaml` (`services.mapping.enabled`), and full
+`https://` URLs keep working with a prefix set.
 
 === 2. Write `config.yaml`
 
@@ -46,14 +135,14 @@ startup, so every edit needs `docker compose restart core`.
 
 ==== What to edit and what to keep
 
-* *Must Modify / Verify:*
-** `llm.model`: set your primary LLM provider model string.
-** `llm.small_model`: set your lightweight model string.
-
-The `llm` values below are only an example: replace both model strings with
-the models you prefer. Model strings per provider:
+* *Set:*
+** `llm.model`: the model string of your main LLM.
+** `llm.small_model`: the model string of your lightweight LLM.
++
+The values below are only an example; replace both with the models you
+prefer. Model strings per provider:
 xref:main:reference/llm-providers.adoc[LLM providers and models].
-
++
 [source,yaml]
 ----
 llm:
@@ -61,46 +150,62 @@ llm:
   small_model: "vertex_ai/gemini-3.8-flash"
 ----
 
-* *Optional / Conditional:*
-** `git.provider`: only modify if you are using GitLab (`"GITLAB"`) or Azure DevOps (`"AZURE_DEVOPS"`). Defaults to `"GITHUB"`. Accepted values and the supported hosts:
-xref:main:reference/configuration.adoc#config-git[`git` configuration].
-
+* *Change only if needed:*
+** `git.provider`: change it only for GitLab (`"GITLAB"`) or Azure DevOps
+   (`"AZURE_DEVOPS"`). Default: `"GITHUB"`. Accepted values and supported
+   hosts: xref:main:reference/configuration.adoc#config-git[`git`
+   configuration].
++
 [source,yaml]
 ----
 git:
   provider: "GITHUB"  # or "AZURE_DEVOPS", "GITLAB"
 ----
 
-* *Keep as Default:*
-** All unmentioned configuration fields automatically fall back to core code defaults.
+* *Keep as shipped:*
+** Every other field. A field you leave out falls back to the core's
+   built-in default.
 
 === 3. Fill in `core/.env`
 
-The `core/.env` passes mandatory runtime secrets such as LLM API keys and Git access tokens. The core will not run without them.
+`core/.env` holds the core's runtime secrets, such as the LLM API keys and
+the Git token. The core does not start without them.
 
-WARNING: every `.env` file is gitignored by default. Never commit a `.env` file containing real credentials to version control.
+WARNING: Every `.env` file is gitignored. Never commit one that contains
+real credentials.
 
 ==== What to edit and what to keep
 
-* *Variables you MUST set:*
-** *LLM provider credentials:* set the specific API key or authentication variables required by LiteLLM for the provider prefixes configured in `llm.model` and `llm.small_model`. See examples below. For more info see xref:main:reference/llm-providers.adoc#provider-credentials[provider credential variables].
-** `GIT_USER`, `GIT_TOKEN`: the account username and personal access token for the provider named by `git.provider` defined in `config.yaml`. See examples below.
-* *Variables to Keep as Default:*
-** *All other sample values in `core/env.sample`:* leave all pre-populated values intact (such as internal tokens, container URLs, and service connection details). These are pre-configured to match the bundled Docker Compose setup. For a complete reference of every variable, see xref:main:reference/environment-variables.adoc[environment variables and secrets].
+* *Set:*
+** *LLM provider credentials:* the API key or authentication variables
+   LiteLLM needs for the provider prefixes in `llm.model` and
+   `llm.small_model`. See the examples below, and
+   xref:main:reference/llm-providers.adoc#provider-credentials[provider
+   credential variables] for every provider.
+** `GIT_USER`, `GIT_TOKEN`: the username and personal access token of an
+   account on the provider named by `git.provider`.
+* *Keep as shipped:*
+** Every other value in `core/env.sample`: the internal tokens, container
+   URLs, and service connection details already match the bundled Compose
+   stack. For every variable, see
+   xref:main:reference/environment-variables.adoc[Environment variables and
+   secrets].
 
-TIP: if you modify `core/.env` after the stack is already running, recreate the container using `docker compose up -d core` to apply changes. Running `docker compose restart` will *not* reload `.env` variables.
+TIP: After the stack is running, apply a change to `core/.env` by
+recreating the container with `docker compose up -d core`.
+`docker compose restart` does not reload `.env` files.
 
 ==== Examples
 
 [.example]
 --
-*Anthropic example:*
+.Anthropic
 [source,env]
 ----
 ANTHROPIC_API_KEY="sk-ant-xxxxxxxxxxxxxxxxxxxxxxxx"
 ----
 
-*Google Vertex AI example::*
+.Google Vertex AI
 [source,env]
 ----
 VERTEXAI_PROJECT="your-gcp-project-id"
@@ -108,7 +213,7 @@ VERTEXAI_LOCATION="us-central1"
 VERTEXAI_CREDENTIALS='{"type": "service_account", "project_id": "my-project", ...}'
 ----
 
-*Azure OpenAI example:*
+.Azure OpenAI
 [source,env]
 ----
 AZURE_API_KEY="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -116,7 +221,7 @@ AZURE_API_BASE="https://your-resource.openai.azure.com"
 AZURE_API_VERSION="2025-01-01-preview"
 ----
 
-*Git Credentials example:*
+.Git credentials
 [source,env]
 ----
 GIT_USER="your-git-username"
@@ -126,26 +231,37 @@ GIT_TOKEN="ghp_xxxxxxxxxxxxxxxxxxxxxxxx"
 
 === 4. Fill in `services/iac/.env`
 
-The `services/iac/.env` file passes your cloud provider access keys and execution engine settings directly to the IaC sidecar.
+`services/iac/.env` passes your cloud credentials and the IaC engine choice
+to the IaC sidecar.
 
-NOTE: missing or invalid cloud credentials in `services/iac/.env` do not stop the container. The engine runs anyway, but authentication errors will appear inside the session as a failed `init`, `plan`, or `apply` operation.
+NOTE: Missing or invalid cloud credentials do not stop the container. The
+engine runs anyway, and the authentication error appears in the session as a
+failed `init`, `plan`, or `apply`.
 
 ==== What to edit and what to keep
 
-* *Variables you MUST set:*
-** *Cloud provider credentials:* set the specific authentication variables required by your OpenTofu or Terraform providers. See xref:main:reference/terraform-providers.adoc[terraform providers] for the minimum set per cloud and authentication method.
-* *Optional / Conditional Settings:*
-** `IAC_BINARY`: the sidecar runs OpenTofu {opentofu-version} by default. Set `IAC_BINARY=terraform` only if you explicitly want to use the bundled HashiCorp Terraform {terraform-version} instead (selecting Terraform makes your use subject to its BUSL-1.1 license).
-* *Variables to Keep as Default:*
-** *Internal service settings (e.g., `KUMOSS_IAC_TOKEN`):* leave these pre-populated values intact so they remain synchronized with `core/.env` and the container stack.
+* *Set:*
+** *Cloud provider credentials:* the authentication variables your
+   OpenTofu or Terraform providers read. See
+   xref:main:reference/terraform-providers.adoc[Terraform providers] for
+   the minimum set per cloud and authentication method.
+* *Change only if needed:*
+** `IAC_BINARY`: the sidecar runs OpenTofu {opentofu-version} by default.
+   Set `IAC_BINARY=terraform` only to use the bundled HashiCorp Terraform
+   {terraform-version} instead; selecting Terraform makes your use subject
+   to its BUSL-1.1 license.
+* *Keep as shipped:*
+** The internal service settings, such as `KUMOSS_IAC_TOKEN`: they must
+   match `core/.env`.
 
-TIP: recreate the sidecar using `docker compose up -d iac` whenever you update `services/iac/.env`.
+TIP: After changing `services/iac/.env`, recreate the sidecar with
+`docker compose up -d iac`.
 
 ==== Examples
 
 [.example]
 --
-*AWS Credentials Example:*
+.AWS
 [source,env]
 ----
 AWS_ACCESS_KEY_ID="AKIAXXXXXXXXXXXXXXXX"
@@ -153,13 +269,13 @@ AWS_SECRET_ACCESS_KEY="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 AWS_REGION="us-east-1"
 ----
 
-*GCP Credentials Example:*
+.Google Cloud
 [source,env]
 ----
 GOOGLE_CREDENTIALS='{"type": "service_account", "project_id": "my-project", ...}'
 ----
 
-*Azure Credentials Example:*
+.Azure
 [source,env]
 ----
 ARM_CLIENT_ID="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
@@ -214,106 +330,6 @@ curl http://localhost/api/v1/auth/config
 With authentication disabled this returns a JSON document with an empty
 `issuer_url`.
 
-[#with-the-cli]
-== Use the CLI instead
-
-The steps above are the reference, and stay supported: every file the CLI
-writes is plain text you can read, diff and review. The `kumoss` CLI does the
-same work from one wizard, which is the shorter path on a fresh machine.
-
-IMPORTANT: The CLI is for *local development only*. It starts the bundled
-single-machine Compose stack and is not meant for production. For a
-deployment, see xref:main:guides/deploy-to-production.adoc[Deploy to
-production] and xref:main:guides/deploy-with-helm.adoc[Deploy with Helm].
-
-It replaces <<_1_clone_the_repository_and_create_the_environment_files,steps 1
-to 5>>: it fetches the Compose file at the CLI's release tag, asks for the LLM,
-Git, storage, cloud, engine and notifications settings, then writes the four
-`.env` files, `config.yaml` and a `compose.override.yml` into a managed home
-(`~/.kumoss` by default) and starts the stack. It does not ask about the
-Langfuse keys, the storage console or repository mapping: the first two keep
-the values the bundled stack starts with, and mapping is off until you enable
-it in `config.yaml`.
-
-[source,bash]
-----
-curl -fsSL https://raw.githubusercontent.com/InditexTech/kumoss/main/install.sh | bash
-kumoss doctor   # check docker, Compose and the home before writing anything
-kumoss init     # the wizard, then offer to start the stack
-kumoss status   # containers plus live probes on the core and each sidecar
-----
-
-Once the stack is up, continue from <<_see-it-working,See it working>> below.
-
-What the CLI adds on top of the manual path:
-
-[cols="1,3",options="header"]
-|===
-|Command |What it does
-
-|`kumoss init`
-|The wizard. `--dry-run` prints every file it would write without writing any;
-`--foreground` streams the logs; `--certs` trusts the host's CA roots.
-Re-running it on an install offers *reconfigure* (every form prefilled, bearer
-tokens reused) or *keep* (writes nothing).
-
-|`kumoss run`
-|Checks that `kumoss.yaml`, `config.yaml` and the `.env` files still agree, then
-starts the stack. It writes nothing.
-
-|`kumoss status`
-|The Compose table, live probes, and any container whose service definition
-changed and therefore needs recreating.
-
-|`kumoss doctor`
-|Docker on `PATH`, Compose v2 or newer, the daemon answering, and the home
-writable. Read-only: it reports every check so one failure never hides the rest.
-
-|`kumoss config <section>`
-|Reopens one section (`llm`, `git`, `cloud`, `engine`, `storage`,
-`notifications`, `secrets`), shows a masked diff, and recreates only the
-containers that read the files it changed. With no section it lists them.
-
-|`kumoss logs [service…] [-f] [--since <duration>]`
-|The stack's logs.
-
-|`kumoss home`
-|Prints the resolved home, taken from `KUMOSS_HOME`, then a pointer file an
-earlier release wrote, then `~/.kumoss`, in that order. No command takes a
-`--home` flag: one home per user is the supported setup, and `KUMOSS_HOME` is
-how you choose another root. The default is the path to prefer, and the only
-one the stack is exercised against.
-
-|`kumoss uninstall [--purge]`
-|Stops the stack and deletes the managed home and its volumes.
-
-|`kumoss version`, `kumoss help [command] (--all)`, `kumoss self-install`
-|Housekeeping.
-|===
-
-The differences from the manual path worth knowing:
-
-* *Recreate, not restart.* Compose compares the service definition, not the
-  bytes of a mounted file, so `kumoss config` recreates the affected
-  containers and `kumoss status` names any that are pending. A stopped stack
-  stays stopped; `kumoss run` picks the new files up.
-* *Credentials are kept in step.* A bearer token appears in `core/.env` and in
-  the sidecar that validates it, and must match exactly. The CLI writes the
-  same value to both; `kumoss config secrets` is the only command that
-  regenerates one, and it says which tokens it is about to replace.
-* *`config.yaml` is overlaid, not replaced.* Keys the wizard does not own keep
-  the value the project ships, so OIDC, the bootstrap administrator, the
-  authorization sidecar and `llm.model_list` stay hand-edited in the generated
-  `~/.kumoss/config/config.yaml`.
-* *Not everything is offered yet.* The wizard covers the bundled RustFS only
-  (an external S3-compatible store and an Azure Storage Account are still
-  hand-edited in `config.yaml`), and AWS named profiles are not offered for the
-  cloud credentials.
-
-The xref:main:cli/quickstart.adoc[CLI quickstart] walks the same path step by
-step; xref:main:cli/how-it-works.adoc[How the CLI works] describes what each
-generated file holds and why.
-
 [#default-state]
 == Where Terraform state lives
 
@@ -344,10 +360,12 @@ xref:main:guides/configure-state-backends.adoc[Configure state backends].
 
 Port 80 serves the unauthenticated Kumoss application by default, port
 9000 exposes presigned artifact downloads, and port 3000 serves Langfuse,
-on every interface of the host. Keep the stack on a machine only you can reach. The RustFS web
-console is disabled; to enable it, see
+on every interface of the host. Keep the stack on a machine only you can
+reach. The RustFS web console depends on the path you took: the CLI turns
+it on at `\http://localhost:9001/rustfs/console/`, bound to loopback; a
+manual install leaves it off, and
 xref:main:guides/production/operations.adoc#rustfs-console[RustFS
-console].
+console] explains how to enable it.
 
 WARNING: Use a *test repository and a sandbox cloud scope* for this first
 run. Because every project starts with
@@ -374,22 +392,45 @@ with Langfuse].
 
 == Stop or reset the stack
 
+[tabs]
+--
+[tab,label="Installed with the CLI"]
+****
+[source,bash]
+----
+kumoss run         # start the stack again later
+kumoss uninstall   # stop, delete all volumes and the managed home
+----
+
+The CLI has no stop-only command. To stop the containers and keep your
+data, stop the CLI's Compose project:
+
+[source,bash]
+----
+docker compose -p kumoss down
+----
+****
+
+[tab,label="Installed manually"]
+****
 [source,bash]
 ----
 docker compose down            # stop; named volumes are kept
 docker compose down -v         # stop and delete all volumes
 ----
+****
+--
 
-`down` keeps the databases, artifacts, and workspaces, so sessions and
+Stopping keeps the databases, artifacts, and workspaces, so sessions and
 prompts survive a restart.
 
-*`down -v` deletes the session database, the artifacts, the Langfuse traces
-and prompts, any in-progress workspaces, and the Terraform state* kept in
-RustFS.
+*`kumoss uninstall` and `docker compose down -v` delete the session
+database, the artifacts, the Langfuse traces and prompts, any in-progress
+workspaces, and the Terraform state* kept in RustFS.
 
 == Next steps
 
-* Skip the hand-written files on the next machine:
+* Installed manually? Skip the hand-written files on the next machine:
   xref:main:cli/quickstart.adoc[CLI quickstart].
 * Hand the xref:main:guides/make-a-request.adoc[Make a request] and
   xref:main:faq.adoc[FAQ] to the people who will make requests.
@@ -402,10 +443,8 @@ RustFS.
 * Decide where Terraform state should live before you point Kumoss at
   anything real:
   xref:main:guides/configure-state-backends.adoc[Configure state backends].
-* Set `MAPPING_PREFIX_IDENTIFIER` in `services/mapping/.env` so users
-  can type a repository name instead of its URL, and turn on the
-  optional sidecars — Slack notifications, external authorization (it
-  needs an implementation you provide) — from
+* Turn on the optional sidecars — Slack notifications, external
+  authorization (it needs an implementation you provide) — from
   xref:main:reference/configuration.adoc#config-services[`services`] and
   xref:main:reference/environment-variables.adoc[Environment variables and
   secrets].
@@ -415,6 +454,13 @@ RustFS.
   xref:main:guides/deploy-with-helm.adoc[Deploy with Helm].
 
 == Troubleshooting
+
+Installed with the CLI? Run `kumoss doctor` first, then see
+xref:main:cli/how-it-works.adoc#troubleshooting[the CLI troubleshooting
+steps]. The items below apply to both paths; where they name a file, a
+CLI install keeps the `.env` files under `~/.kumoss/src/` and
+`config.yaml` under `~/.kumoss/config/`, and `kumoss config` recreates
+the affected containers for you.
 
 * *The core exits during boot.* Boot is strict and the reason is in
   `docker compose logs core` — most often missing LLM credentials, an
