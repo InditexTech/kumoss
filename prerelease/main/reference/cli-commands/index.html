@@ -1428,8 +1428,9 @@ shows every container.</p>
 <h2 id="home"><a class="anchor" href="#home"></a>kumoss home</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>Prints the managed home directory: <code>KUMOSS_HOME</code> when it is set, otherwise
-<code>~/.kumoss</code>.</p>
+<p>Prints the managed home directory, taken from the first of: <code>KUMOSS_HOME</code>,
+the pointer file an earlier release that accepted a <code>--home</code> wrote, then
+<code>~/.kumoss</code>. <code>kumoss uninstall</code> clears the pointer.</p>
 </div>
 <div class="paragraph">
 <p><strong>Usage:</strong> <code>kumoss home</code></p>
@@ -1628,7 +1629,7 @@ Change an owned key with the <code>kumoss config</code> section in the table.</p
 <td class="tableblock halign-left valign-top"><p class="tableblock">Always asked.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>llm.temperature</code>, <code>llm.max_output_tokens</code>, <code>llm.timeout</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>llm.temperature</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>llm</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Owned only once the LLM settings form has been answered.</p></td>
 </tr>
@@ -1636,12 +1637,6 @@ Change an owned key with the <code>kumoss config</code> section in the table.</p
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>git.provider</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>git</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Always asked.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>git.author_name</code>, <code>git.author_email</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>git</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Not asked by the wizard; owned only by an install whose <code>kumoss.yaml</code>
-records them.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>storage.provider</code>, <code>storage.bucket</code>, <code>storage.terraform_state_bucket</code>,
