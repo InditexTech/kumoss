@@ -1,0 +1,23 @@
+docs/src/modules/main/nav.adoc
+  s_abdea4cf8f47d1::t_e130ae5c6eb7b1 13-14,59-60
+docs/src/modules/main/pages/quickstart.adoc
+  s_abdea4cf8f47d1::t_9ba148c96cdb63 2,9-20,29-89,91-103,119-128,138-143,145,153-158,165-167,171-172,174-175,179-196,202,208,216,224,234-235,237-239,243-258,264,272,278,363-366,368,395-418,424-425,427,430-432,436,449-450,461-467
+docs/src/modules/main/pages/reference-overview.adoc
+  s_abdea4cf8f47d1::t_dcdaaf6bc2a57f 2,34-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "9dcc821ece9b9cebcfad9b92d656b74313dea398",
+  "prompts": {},
+  "sessions": {
+    "s_abdea4cf8f47d1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a5349b7c-98bf-406e-b044-6b901fe70b4f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Valerio Gonzalez <luisivg@inditex.com>"
+    }
+  }
+}
