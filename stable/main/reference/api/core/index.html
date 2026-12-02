@@ -326,14 +326,37 @@
     </div>
 
   </li>
-  <li class="side-menu__item">
+  <li class="side-menu__item side-menu__item--branch">
     <div class="side-menu__row">
       <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
         href="../../../quickstart/">
         <span class="dt-list-item__text"><span class="dt-list-item__label">Quickstart</span></span>
       </a>
+      <button class="side-menu__toggle" type="button" aria-expanded="true" aria-label="Toggle Quickstart">
+        <svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../../_/img/icons.svg#icon-chevron-down"></use></svg>
+      </button>
     </div>
 
+<ul class="dt-list side-menu__list" data-depth="1">
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../../cli/quickstart/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI quickstart</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../../cli/how-it-works/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">How the CLI works</span></span>
+      </a>
+    </div>
+
+  </li>
+</ul>
   </li>
   <li class="side-menu__item side-menu__item--label">
     <div class="side-menu__row">
@@ -673,6 +696,22 @@
       <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
         href="../../terraform-providers/">
         <span class="dt-list-item__text"><span class="dt-list-item__label">Terraform providers</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../cli-commands/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI commands</span></span>
       </a>
     </div>
 
@@ -1789,11 +1828,40 @@ open to any signed-in user.</p>
 <div class="paragraph">
 <p><code>POST /api/v1/notifications</code> submits a user-originated notification —
 today, the support request typed into the web application&#8217;s header —
-and the core relays it to the notifications sidecar. The body mirrors
-the sidecar contract&#8217;s <code>NotificationRequest</code> with one deliberate
-difference: it has <strong>no</strong> <code>audience</code> field. The core derives the
-audience server-side from the caller and the users store, so the
-browser cannot choose recipients. Unknown fields are rejected.</p>
+and the core relays it to the notifications sidecar. The client only
+describes the event and the message; the core builds the rest of the
+sidecar contract&#8217;s <code>NotificationRequest</code> server-side, so the browser
+neither holds nor can forge it:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>the <code>audience</code>, from the caller and the users store;</p>
+</li>
+<li>
+<p>the <code>subject</code>, from the <code>kind</code>, the caller&#8217;s e-mail and the session id;</p>
+</li>
+<li>
+<p>the <code>severity</code>: always <code>info</code> for user-originated notifications;</p>
+</li>
+<li>
+<p>the <code>context</code>: the client&#8217;s extras plus, with a <code>session_id</code>, the
+session read from the database — its facts (owner, operation,
+providers and their scopes, repository, branch, root module path,
+project identifier, first request), its current status, whether it is
+locked, and the url of every pull request opened in it;</p>
+</li>
+<li>
+<p>the <code>links</code>: with a <code>session_id</code>, an <strong>Open session</strong> link (when
+<code>http.public_url</code> is set) and one per pull request.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Without a <code>session_id</code> the notification is raw: only the client&#8217;s
+extras are attached. With one, the caller needs read access to the
+session (<code>403</code> otherwise, <code>404</code> for an unknown session). Unknown fields
+are rejected.</p>
 </div>
 <div class="tableblock-wrap"><div class="tablecontainer"><table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -1816,30 +1884,20 @@ browser cannot choose recipients. Unknown fields are rejected.</p>
 <code>support.user_question</code>. 1 to 128 characters.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>severity</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">yes</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">One of <code>info</code>, <code>warning</code>, <code>error</code>, <code>critical</code>.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>subject</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">yes</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">1 to 256 characters.</p></td>
-</tr>
-<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>body</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">yes</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">1 to 16384 characters.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>links</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>session_id</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">no</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Up to 32 objects, each <code>{"label": &#8230;&#8203;, "url": &#8230;&#8203;}</code> with a label of 1
-to 128 characters and an absolute HTTP URL of up to 2048 characters.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">UUID of the session the notification is about.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>context</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">no</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Free-form object.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Free-form object of event-specific extras, for example what triggered
+the request. Session fields read by the core take precedence.</p></td>
 </tr>
 </tbody>
 </table></div></div>

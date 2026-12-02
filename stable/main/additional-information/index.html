@@ -326,14 +326,37 @@
     </div>
 
   </li>
-  <li class="side-menu__item">
+  <li class="side-menu__item side-menu__item--branch">
     <div class="side-menu__row">
       <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
         href="../quickstart/">
         <span class="dt-list-item__text"><span class="dt-list-item__label">Quickstart</span></span>
       </a>
+      <button class="side-menu__toggle" type="button" aria-expanded="true" aria-label="Toggle Quickstart">
+        <svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../_/img/icons.svg#icon-chevron-down"></use></svg>
+      </button>
     </div>
 
+<ul class="dt-list side-menu__list" data-depth="1">
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../cli/quickstart/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI quickstart</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../cli/how-it-works/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">How the CLI works</span></span>
+      </a>
+    </div>
+
+  </li>
+</ul>
   </li>
   <li class="side-menu__item side-menu__item--label">
     <div class="side-menu__row">
@@ -673,6 +696,22 @@
       <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
         href="../reference/terraform-providers/">
         <span class="dt-list-item__text"><span class="dt-list-item__label">Terraform providers</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../reference/cli-commands/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI commands</span></span>
       </a>
     </div>
 
@@ -1097,16 +1136,17 @@ id, the repository, branch, request, status, and a link to the session
 automatically, so you do not need to copy those in yourself. <strong>Contact
 Team</strong> (on a locked session) and <strong>Request Review</strong> (on the apply
 confirmation) send the same kind of message, pre-filled for that
-session, and flagged as a warning when the plan deletes or recreates
-resources. "Your question has been sent successfully" confirms
+session, including whether it is locked by a plan that deletes or
+recreates resources. "Your question has been sent successfully" confirms
 delivery; "Your question could not be sent. Notifications are
 disabled." means your deployment has not connected a notification
 channel — use your organization&#8217;s usual support route and quote the
 session id.</p>
 </div>
 <div class="paragraph">
-<p>The form calls <code>POST /api/v1/notifications</code>. The core forwards the
-request to the notifications sidecar with an audience made of the
+<p>The form calls <code>POST /api/v1/notifications</code> with the message and the
+session id only. The core reads the session&#8217;s details itself and
+forwards the request to the notifications sidecar with an audience made of the
 caller&#8217;s e-mail plus every user holding a panel role of <code>editor</code> or
 higher, and the bundled sidecar posts it to Slack. When
 <code>services.notifications.enabled</code> is <code>false</code> the route answers <code>503

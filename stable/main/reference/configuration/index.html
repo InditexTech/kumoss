@@ -326,14 +326,37 @@
     </div>
 
   </li>
-  <li class="side-menu__item">
+  <li class="side-menu__item side-menu__item--branch">
     <div class="side-menu__row">
       <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
         href="../../quickstart/">
         <span class="dt-list-item__text"><span class="dt-list-item__label">Quickstart</span></span>
       </a>
+      <button class="side-menu__toggle" type="button" aria-expanded="true" aria-label="Toggle Quickstart">
+        <svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-chevron-down"></use></svg>
+      </button>
     </div>
 
+<ul class="dt-list side-menu__list" data-depth="1">
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../cli/quickstart/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI quickstart</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../cli/how-it-works/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">How the CLI works</span></span>
+      </a>
+    </div>
+
+  </li>
+</ul>
   </li>
   <li class="side-menu__item side-menu__item--label">
     <div class="side-menu__row">
@@ -673,6 +696,22 @@
       <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
         href="../terraform-providers/">
         <span class="dt-list-item__text"><span class="dt-list-item__label">Terraform providers</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../cli-commands/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI commands</span></span>
       </a>
     </div>
 
@@ -2173,6 +2212,15 @@ nginx on port 80, so <code>http://localhost</code> is enough. Add
 <code>http://localhost:5173</code> when running the Vite dev server against the
 API container. Set your real origin for a deployed instance.</p></td>
 </tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>http.public_url</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>null</code> (shipped <code>config.yaml</code>: <code>http://localhost</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Optional</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Browser-facing base URL of the web app. Notifications about a session
+carry an "Open session" link to <code>&lt;public_url&gt;/home/results/&lt;session id&gt;</code>.
+Unset drops that link. The Helm chart sets it from <code>publicUrl</code>.</p></td>
+</tr>
 </tbody>
 </table></div></div>
 <div class="paragraph">
@@ -2576,6 +2624,7 @@ control below must be set explicitly.</p>
 <span class="line"><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6">http</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">:</span></span>
 <span class="line"><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6">  cors_origins</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">:</span></span>
 <span class="line"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">    - </span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">"https://kumoss.example.invalid"</span></span>
+<span class="line"><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6">  public_url</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">: </span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">"https://kumoss.example.invalid"</span></span>
 <span class="line"></span>
 <span class="line"><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6">storage</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">:</span></span>
 <span class="line"><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6">  provider</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">: </span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">"STORAGE_ACCOUNT"</span></span>

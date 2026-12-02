@@ -74,8 +74,8 @@
 
     <link rel="canonical" href="https://inditextech.github.io/kumoss/stable/main/quickstart/">
     <link rel="prev" href="../prerequisites/">
-    <link rel="next" href="../guides-overview/">
-    <meta name="description" content="Install Kumoss on one machine with Docker Compose, from cloning the repository to opening the running web application.">
+    <link rel="next" href="../cli/quickstart/">
+    <meta name="description" content="Install Kumoss on one machine with Docker Compose, either with the kumoss CLI wizard or by writing the configuration files by hand, and open the running web application.">
     <meta name="generator" content="Antora 3.2.3">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -326,14 +326,37 @@
     </div>
 
   </li>
-  <li class="side-menu__item">
+  <li class="side-menu__item side-menu__item--branch">
     <div class="side-menu__row">
       <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
         href="./" aria-current="page">
         <span class="dt-list-item__text"><span class="dt-list-item__label">Quickstart</span></span>
       </a>
+      <button class="side-menu__toggle" type="button" aria-expanded="true" aria-label="Toggle Quickstart">
+        <svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../_/img/icons.svg#icon-chevron-down"></use></svg>
+      </button>
     </div>
 
+<ul class="dt-list side-menu__list" data-depth="1">
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../cli/quickstart/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI quickstart</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../cli/how-it-works/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">How the CLI works</span></span>
+      </a>
+    </div>
+
+  </li>
+</ul>
   </li>
   <li class="side-menu__item side-menu__item--label">
     <div class="side-menu__row">
@@ -680,6 +703,22 @@
   <li class="side-menu__item side-menu__item--label">
     <div class="side-menu__row">
       <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../reference/cli-commands/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI commands</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
         <span class="dt-list-item__text"><span class="dt-list-item__label">Behavior</span></span>
       </span>
     </div>
@@ -919,7 +958,7 @@
   <div class="dt-breadcrumb-item dt-breadcrumb-item--active" aria-current="page"><span class="dt-breadcrumb-item__content">Quickstart</span></div>
 </nav>
         <h1 class="hero__title dt-text dt-text--title-xl">Quickstart</h1>
-        <p class="hero__excerpt dt-text dt-text--body-l">Install Kumoss on one machine with Docker Compose, from cloning the repository to opening the running web application.</p>
+        <p class="hero__excerpt dt-text dt-text--body-l">Install Kumoss on one machine with Docker Compose, either with the kumoss CLI wizard or by writing the configuration files by hand, and open the running web application.</p>
       </div>
       <div class="hero__aside">
         <button class="dt-button dt-button--ghost dt-button--icon-only toc-toggle" type="button" aria-controls="on-this-page" aria-expanded="true" hidden>
@@ -946,6 +985,36 @@ using the bundled stack as shipped, and open the running web application.
 To see what a session looks like before you install anything, watch
 <a href="../see-it-in-action/" class="xref page">Kumoss in action</a>.</p>
 </div>
+<div class="paragraph">
+<p>There are two ways to install, and both start the same stack:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>With the CLI.</strong> The <code>kumoss</code> CLI asks for your settings in a short wizard,
+writes the configuration files for you, and starts the stack.</p>
+</li>
+<li>
+<p><strong>Manually.</strong> You clone the repository, write the configuration files
+yourself, and start the stack with <code>docker compose</code>.</p>
+</li>
+</ul>
+</div>
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+Both paths set up a <strong>local, single-machine stack</strong> for development
+and evaluation, with authentication off. For a shared or production
+instance, see <a href="../guides/deploy-to-production/" class="xref page">Deploy to
+production</a>.
+</td>
+</tr>
+</table>
+</div>
 <div class="admonitionblock tip">
 <table>
 <tr>
@@ -968,12 +1037,109 @@ with Helm</a>.
 <div class="sectionbody">
 <div class="paragraph">
 <p>Before you begin, make sure you meet the
-<a href="../prerequisites/" class="xref page">prerequisites</a>.</p>
+<a href="../prerequisites/" class="xref page">prerequisites</a>. Both paths need Docker,
+Docker Compose v2 or newer, your LLM provider credentials, a Git token, and
+credentials for at least one cloud.</p>
 </div>
 </div>
 </div>
 <div class="sect1">
-<h2 id="steps"><a class="anchor" href="#steps"></a>Steps</h2>
+<h2 id="choose"><a class="anchor" href="#choose"></a>Choose how to install</h2>
+<div class="sectionbody">
+<div class="tableblock-wrap"><div class="tablecontainer"><table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 40%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top"></th>
+<th class="tableblock halign-left valign-top">With the CLI</th>
+<th class="tableblock halign-left valign-top">Manually</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">What you do</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Run one install line, then answer the <code>kumoss init</code> wizard.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Clone the repository, copy and edit three <code>.env</code> files and <code>config.yaml</code>,
+then run <code>docker compose up</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Where the files live</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A managed home, <code>~/.kumoss</code> by default.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Your clone of the repository.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Applying a change later</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>kumoss config &lt;section&gt;</code> writes the change and recreates the affected
+containers.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">You edit the file, then restart or recreate the container yourself.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">What it covers</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The common local setup: the bundled RustFS storage, and one credential
+method per cloud. Anything else is edited by hand in the generated
+<code>config.yaml</code>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Every option in <code>config.yaml</code> and the <code>.env</code> files.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">RustFS web console</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">On, bound to <code>127.0.0.1:9001</code>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Off.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Platforms</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Linux, macOS, and Windows through WSL2, on amd64 or arm64.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Any machine that runs Docker Compose.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Best for</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The fastest first run on a fresh machine.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Running your own code changes, options the wizard does not offer, or
+learning what every file does.</p></td>
+</tr>
+</tbody>
+</table></div></div>
+<div class="paragraph">
+<p>Every file the CLI writes is plain text you can read, diff and review, so
+the manual steps below stay the reference for what each setting means.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="with-the-cli"><a class="anchor" href="#with-the-cli"></a>Install with the CLI</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The <a href="../cli/quickstart/" class="xref page">CLI quickstart</a> walks this path step by
+step, with a two-minute video of the whole run. In short:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="shiki highlight"><code data-lang="bash"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">curl</span><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6"> -fsSL</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> https://raw.githubusercontent.com/InditexTech/kumoss/main/install.sh</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4"> | </span><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">bash</span></span>
+<span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">kumoss</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> doctor</span><span style="--shiki-light:#6A9955;--shiki-dark:#6A9955">   # check Docker, Compose and the home before writing anything</span></span>
+<span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">kumoss</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> init</span><span style="--shiki-light:#6A9955;--shiki-dark:#6A9955">     # answer the wizard, then let it start the stack</span></span>
+<span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">kumoss</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> status</span><span style="--shiki-light:#6A9955;--shiki-dark:#6A9955">   # containers, plus live probes on the core and each sidecar</span></span></span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The wizard asks for the LLM, Git, storage, cloud, engine and notifications
+settings, writes the four <code>.env</code> files, <code>config.yaml</code> and a
+<code>compose.override.yml</code> into the managed home, and starts the stack. It
+does not ask about the Langfuse keys: Langfuse keeps the development key
+pair the bundled stack provisions.</p>
+</div>
+<div class="paragraph">
+<p>Once <code>kumoss status</code> shows every service running and every probe <code>ok</code>,
+continue with <a href="#see-it-working">See it working</a>. For what each generated file holds, see
+<a href="../cli/how-it-works/" class="xref page">How the CLI works</a>; for every command and
+its options, see <a href="../reference/cli-commands/" class="xref page">CLI commands</a>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="install-manually"><a class="anchor" href="#install-manually"></a>Install manually</h2>
 <div class="sectionbody">
 <div class="sect2">
 <h3 id="1-clone-the-repository-and-create-the-environment-files"><a class="anchor" href="#1-clone-the-repository-and-create-the-environment-files"></a>1. Clone the repository and create the environment files</h3>
@@ -989,7 +1155,18 @@ with Helm</a>.
 </div>
 <div class="paragraph">
 <p>Each <code>env.sample</code> documents its own variables and is the source of truth
-for their names. Every <code>.env</code> file is gitignored; never commit one.</p>
+for their names. Every <code>.env</code> file is gitignored; never commit one.
+<code>services/notifications/.env</code> is optional: create it only when you turn
+on Slack notifications.</p>
+</div>
+<div class="paragraph">
+<p><strong>Optional: repository mapping.</strong> By default, a request names its repository
+by its full <code>https://</code> URL. To let users type a bare name instead, set
+<code>MAPPING_PREFIX_IDENTIFIER</code> in <code>services/mapping/.env</code> to the base URL the
+name is appended to: with <code>https://github.com/my-org/</code>, <code>foo</code> resolves to
+<code>https://github.com/my-org/foo.git</code>. The mapping sidecar is already on in
+the shipped <code>config.yaml</code> (<code>services.mapping.enabled</code>), and full
+<code>https://</code> URLs keep working with a prefix set.</p>
 </div>
 </div>
 <div class="sect2">
@@ -1004,23 +1181,17 @@ startup, so every edit needs <code>docker compose restart core</code>.</p>
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Must Modify / Verify:</strong></p>
+<p><strong>Set:</strong></p>
 <div class="ulist">
 <ul>
 <li>
-<p><code>llm.model</code>: set your primary LLM provider model string.</p>
+<p><code>llm.model</code>: the model string of your main LLM.</p>
 </li>
 <li>
-<p><code>llm.small_model</code>: set your lightweight model string.</p>
-</li>
-</ul>
-</div>
-</li>
-</ul>
-</div>
+<p><code>llm.small_model</code>: the model string of your lightweight LLM.</p>
 <div class="paragraph">
-<p>The <code>llm</code> values below are only an example: replace both model strings with
-the models you prefer. Model strings per provider:
+<p>The values below are only an example; replace both with the models you
+prefer. Model strings per provider:
 <a href="../reference/llm-providers/" class="xref page">LLM providers and models</a>.</p>
 </div>
 <div class="listingblock">
@@ -1030,35 +1201,36 @@ the models you prefer. Model strings per provider:
 <span class="line"><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6">  small_model</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">: </span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">"vertex_ai/gemini-3.8-flash"</span></span></span></code></pre>
 </div>
 </div>
-<div class="ulist">
-<ul>
-<li>
-<p><strong>Optional / Conditional:</strong></p>
-<div class="ulist">
-<ul>
-<li>
-<p><code>git.provider</code>: only modify if you are using GitLab (<code>"GITLAB"</code>) or Azure DevOps (<code>"AZURE_DEVOPS"</code>). Defaults to <code>"GITHUB"</code>. Accepted values and the supported hosts:
-<a href="../reference/configuration/#config-git" class="xref page"><code>git</code> configuration</a>.</p>
 </li>
 </ul>
 </div>
 </li>
-</ul>
-</div>
+<li>
+<p><strong>Change only if needed:</strong></p>
+<div class="ulist">
+<ul>
+<li>
+<p><code>git.provider</code>: change it only for GitLab (<code>"GITLAB"</code>) or Azure DevOps
+(<code>"AZURE_DEVOPS"</code>). Default: <code>"GITHUB"</code>. Accepted values and supported
+hosts: <a href="../reference/configuration/#config-git" class="xref page"><code>git</code>
+configuration</a>.</p>
 <div class="listingblock">
 <div class="content">
 <pre class="shiki highlight"><code data-lang="yaml"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6">git</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">:</span></span>
 <span class="line"><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6">  provider</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">: </span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">"GITHUB"</span><span style="--shiki-light:#6A9955;--shiki-dark:#6A9955">  # or "AZURE_DEVOPS", "GITLAB"</span></span></span></code></pre>
 </div>
 </div>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p><strong>Keep as shipped:</strong></p>
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Keep as Default:</strong></p>
-<div class="ulist">
-<ul>
-<li>
-<p>All unmentioned configuration fields automatically fall back to core code defaults.</p>
+<p>Every other field. A field you leave out falls back to the core&#8217;s
+built-in default.</p>
 </li>
 </ul>
 </div>
@@ -1070,7 +1242,8 @@ the models you prefer. Model strings per provider:
 <div class="sect2">
 <h3 id="3-fill-in-core-env"><a class="anchor" href="#3-fill-in-core-env"></a>3. Fill in <code>core/.env</code></h3>
 <div class="paragraph">
-<p>The <code>core/.env</code> passes mandatory runtime secrets such as LLM API keys and Git access tokens. The core will not run without them.</p>
+<p><code>core/.env</code> holds the core&#8217;s runtime secrets, such as the LLM API keys and
+the Git token. The core does not start without them.</p>
 </div>
 <div class="admonitionblock warning">
 <table>
@@ -1079,7 +1252,8 @@ the models you prefer. Model strings per provider:
 <i class="fa icon-warning" title="Warning"></i>
 </td>
 <td class="content">
-every <code>.env</code> file is gitignored by default. Never commit a <code>.env</code> file containing real credentials to version control.
+Every <code>.env</code> file is gitignored. Never commit one that contains
+real credentials.
 </td>
 </tr>
 </table>
@@ -1089,24 +1263,33 @@ every <code>.env</code> file is gitignored by default. Never commit a <code>.env
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Variables you MUST set:</strong></p>
+<p><strong>Set:</strong></p>
 <div class="ulist">
 <ul>
 <li>
-<p><strong>LLM provider credentials:</strong> set the specific API key or authentication variables required by LiteLLM for the provider prefixes configured in <code>llm.model</code> and <code>llm.small_model</code>. See examples below. For more info see <a href="../reference/llm-providers/#provider-credentials" class="xref page">provider credential variables</a>.</p>
+<p><strong>LLM provider credentials:</strong> the API key or authentication variables
+LiteLLM needs for the provider prefixes in <code>llm.model</code> and
+<code>llm.small_model</code>. See the examples below, and
+<a href="../reference/llm-providers/#provider-credentials" class="xref page">provider
+credential variables</a> for every provider.</p>
 </li>
 <li>
-<p><code>GIT_USER</code>, <code>GIT_TOKEN</code>: the account username and personal access token for the provider named by <code>git.provider</code> defined in <code>config.yaml</code>. See examples below.</p>
+<p><code>GIT_USER</code>, <code>GIT_TOKEN</code>: the username and personal access token of an
+account on the provider named by <code>git.provider</code>.</p>
 </li>
 </ul>
 </div>
 </li>
 <li>
-<p><strong>Variables to Keep as Default:</strong></p>
+<p><strong>Keep as shipped:</strong></p>
 <div class="ulist">
 <ul>
 <li>
-<p><strong>All other sample values in <code>core/env.sample</code>:</strong> leave all pre-populated values intact (such as internal tokens, container URLs, and service connection details). These are pre-configured to match the bundled Docker Compose setup. For a complete reference of every variable, see <a href="../reference/environment-variables/" class="xref page">environment variables and secrets</a>.</p>
+<p>Every other value in <code>core/env.sample</code>: the internal tokens, container
+URLs, and service connection details already match the bundled Compose
+stack. For every variable, see
+<a href="../reference/environment-variables/" class="xref page">Environment variables and
+secrets</a>.</p>
 </li>
 </ul>
 </div>
@@ -1120,7 +1303,9 @@ every <code>.env</code> file is gitignored by default. Never commit a <code>.env
 <i class="fa icon-tip" title="Tip"></i>
 </td>
 <td class="content">
-if you modify <code>core/.env</code> after the stack is already running, recreate the container using <code>docker compose up -d core</code> to apply changes. Running <code>docker compose restart</code> will <strong>not</strong> reload <code>.env</code> variables.
+After the stack is running, apply a change to <code>core/.env</code> by
+recreating the container with <code>docker compose up -d core</code>.
+<code>docker compose restart</code> does not reload <code>.env</code> files.
 </td>
 </tr>
 </table>
@@ -1130,38 +1315,30 @@ if you modify <code>core/.env</code> after the stack is already running, recreat
 <h4 id="examples"><a class="anchor" href="#examples"></a>Examples</h4>
 <div class="openblock example">
 <div class="content">
-<div class="paragraph">
-<p><strong>Anthropic example:</strong></p>
-</div>
 <div class="listingblock">
+<div class="title">Anthropic</div>
 <div class="content">
 <pre class="shiki highlight"><code data-lang="env"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span>ANTHROPIC_API_KEY="sk-ant-xxxxxxxxxxxxxxxxxxxxxxxx"</span></span></span></code></pre>
 </div>
 </div>
-<div class="paragraph">
-<p><strong>Google Vertex AI example::</strong></p>
-</div>
 <div class="listingblock">
+<div class="title">Google Vertex AI</div>
 <div class="content">
 <pre class="shiki highlight"><code data-lang="env"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span>VERTEXAI_PROJECT="your-gcp-project-id"</span></span>
 <span class="line"><span>VERTEXAI_LOCATION="us-central1"</span></span>
 <span class="line"><span>VERTEXAI_CREDENTIALS='{"type": "service_account", "project_id": "my-project", ...}'</span></span></span></code></pre>
 </div>
 </div>
-<div class="paragraph">
-<p><strong>Azure OpenAI example:</strong></p>
-</div>
 <div class="listingblock">
+<div class="title">Azure OpenAI</div>
 <div class="content">
 <pre class="shiki highlight"><code data-lang="env"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span>AZURE_API_KEY="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"</span></span>
 <span class="line"><span>AZURE_API_BASE="https://your-resource.openai.azure.com"</span></span>
 <span class="line"><span>AZURE_API_VERSION="2025-01-01-preview"</span></span></span></code></pre>
 </div>
 </div>
-<div class="paragraph">
-<p><strong>Git Credentials example:</strong></p>
-</div>
 <div class="listingblock">
+<div class="title">Git credentials</div>
 <div class="content">
 <pre class="shiki highlight"><code data-lang="env"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span>GIT_USER="your-git-username"</span></span>
 <span class="line"><span>GIT_TOKEN="ghp_xxxxxxxxxxxxxxxxxxxxxxxx"</span></span></span></code></pre>
@@ -1174,7 +1351,8 @@ if you modify <code>core/.env</code> after the stack is already running, recreat
 <div class="sect2">
 <h3 id="4-fill-in-servicesiac-env"><a class="anchor" href="#4-fill-in-servicesiac-env"></a>4. Fill in <code>services/iac/.env</code></h3>
 <div class="paragraph">
-<p>The <code>services/iac/.env</code> file passes your cloud provider access keys and execution engine settings directly to the IaC sidecar.</p>
+<p><code>services/iac/.env</code> passes your cloud credentials and the IaC engine choice
+to the IaC sidecar.</p>
 </div>
 <div class="admonitionblock note">
 <table>
@@ -1183,7 +1361,9 @@ if you modify <code>core/.env</code> after the stack is already running, recreat
 <i class="fa icon-note" title="Note"></i>
 </td>
 <td class="content">
-missing or invalid cloud credentials in <code>services/iac/.env</code> do not stop the container. The engine runs anyway, but authentication errors will appear inside the session as a failed <code>init</code>, <code>plan</code>, or <code>apply</code> operation.
+Missing or invalid cloud credentials do not stop the container. The
+engine runs anyway, and the authentication error appears in the session as a
+failed <code>init</code>, <code>plan</code>, or <code>apply</code>.
 </td>
 </tr>
 </table>
@@ -1193,31 +1373,38 @@ missing or invalid cloud credentials in <code>services/iac/.env</code> do not st
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Variables you MUST set:</strong></p>
+<p><strong>Set:</strong></p>
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Cloud provider credentials:</strong> set the specific authentication variables required by your OpenTofu or Terraform providers. See <a href="../reference/terraform-providers/" class="xref page">terraform providers</a> for the minimum set per cloud and authentication method.</p>
+<p><strong>Cloud provider credentials:</strong> the authentication variables your
+OpenTofu or Terraform providers read. See
+<a href="../reference/terraform-providers/" class="xref page">Terraform providers</a> for
+the minimum set per cloud and authentication method.</p>
 </li>
 </ul>
 </div>
 </li>
 <li>
-<p><strong>Optional / Conditional Settings:</strong></p>
+<p><strong>Change only if needed:</strong></p>
 <div class="ulist">
 <ul>
 <li>
-<p><code>IAC_BINARY</code>: the sidecar runs OpenTofu 1.12.6 by default. Set <code>IAC_BINARY=terraform</code> only if you explicitly want to use the bundled HashiCorp Terraform 1.16.0 instead (selecting Terraform makes your use subject to its BUSL-1.1 license).</p>
+<p><code>IAC_BINARY</code>: the sidecar runs OpenTofu 1.12.6 by default.
+Set <code>IAC_BINARY=terraform</code> only to use the bundled HashiCorp Terraform
+1.16.0 instead; selecting Terraform makes your use subject
+to its BUSL-1.1 license.</p>
 </li>
 </ul>
 </div>
 </li>
 <li>
-<p><strong>Variables to Keep as Default:</strong></p>
+<p><strong>Keep as shipped:</strong></p>
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Internal service settings (e.g., <code>KUMOSS_IAC_TOKEN</code>):</strong> leave these pre-populated values intact so they remain synchronized with <code>core/.env</code> and the container stack.</p>
+<p>The internal service settings, such as <code>KUMOSS_IAC_TOKEN</code>: they must
+match <code>core/.env</code>.</p>
 </li>
 </ul>
 </div>
@@ -1231,7 +1418,8 @@ missing or invalid cloud credentials in <code>services/iac/.env</code> do not st
 <i class="fa icon-tip" title="Tip"></i>
 </td>
 <td class="content">
-recreate the sidecar using <code>docker compose up -d iac</code> whenever you update <code>services/iac/.env</code>.
+After changing <code>services/iac/.env</code>, recreate the sidecar with
+<code>docker compose up -d iac</code>.
 </td>
 </tr>
 </table>
@@ -1241,28 +1429,22 @@ recreate the sidecar using <code>docker compose up -d iac</code> whenever you up
 <h4 id="examples-2"><a class="anchor" href="#examples-2"></a>Examples</h4>
 <div class="openblock example">
 <div class="content">
-<div class="paragraph">
-<p><strong>AWS Credentials Example:</strong></p>
-</div>
 <div class="listingblock">
+<div class="title">AWS</div>
 <div class="content">
 <pre class="shiki highlight"><code data-lang="env"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span>AWS_ACCESS_KEY_ID="AKIAXXXXXXXXXXXXXXXX"</span></span>
 <span class="line"><span>AWS_SECRET_ACCESS_KEY="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"</span></span>
 <span class="line"><span>AWS_REGION="us-east-1"</span></span></span></code></pre>
 </div>
 </div>
-<div class="paragraph">
-<p><strong>GCP Credentials Example:</strong></p>
-</div>
 <div class="listingblock">
+<div class="title">Google Cloud</div>
 <div class="content">
 <pre class="shiki highlight"><code data-lang="env"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span>GOOGLE_CREDENTIALS='{"type": "service_account", "project_id": "my-project", ...}'</span></span></span></code></pre>
 </div>
 </div>
-<div class="paragraph">
-<p><strong>Azure Credentials Example:</strong></p>
-</div>
 <div class="listingblock">
+<div class="title">Azure</div>
 <div class="content">
 <pre class="shiki highlight"><code data-lang="env"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span>ARM_CLIENT_ID="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"</span></span>
 <span class="line"><span>ARM_CLIENT_SECRET="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"</span></span>
@@ -1373,10 +1555,12 @@ S3, Azure Storage, or Google Cloud Storage, see
 <div class="paragraph">
 <p>Port 80 serves the unauthenticated Kumoss application by default, port
 9000 exposes presigned artifact downloads, and port 3000 serves Langfuse,
-on every interface of the host. Keep the stack on a machine only you can reach. The RustFS web
-console is disabled; to enable it, see
+on every interface of the host. Keep the stack on a machine only you can
+reach. The RustFS web console depends on the path you took: the CLI turns
+it on at <code>http://localhost:9001/rustfs/console/</code>, bound to loopback; a
+manual install leaves it off, and
 <a href="../guides/production/operations/#rustfs-console" class="xref page">RustFS
-console</a>.</p>
+console</a> explains how to enable it.</p>
 </div>
 <div class="admonitionblock warning">
 <table>
@@ -1418,20 +1602,34 @@ with Langfuse</a>.</p>
 <div class="sect1">
 <h2 id="stop-or-reset-the-stack"><a class="anchor" href="#stop-or-reset-the-stack"></a>Stop or reset the stack</h2>
 <div class="sectionbody">
+<div class="docouture-tabs" data-tabs><ul class="docouture-tabs__list" role="tablist"><li class="docouture-tabs__item" role="presentation"><button type="button" class="dt-tabs-item docouture-tabs__tab dt-tabs-item--selected" id="tabs-1-tab-1" role="tab" aria-selected="true" aria-controls="tabs-1-panel-1" tabindex="0" data-tab-value="Installed with the CLI"><span class="dt-tabs-item__label">Installed with the CLI</span></button></li><li class="docouture-tabs__item" role="presentation"><button type="button" class="dt-tabs-item docouture-tabs__tab" id="tabs-1-tab-2" role="tab" aria-selected="false" aria-controls="tabs-1-panel-2" tabindex="-1" data-tab-value="Installed manually"><span class="dt-tabs-item__label">Installed manually</span></button></li></ul><div class="docouture-tabs__panels"><section class="docouture-tabs__panel is-selected" id="tabs-1-panel-1" role="tabpanel" aria-labelledby="tabs-1-tab-1" tabindex="0" data-tab-value="Installed with the CLI"><div class="listingblock">
+<div class="content">
+<pre class="shiki highlight"><code data-lang="bash"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">kumoss</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> run</span><span style="--shiki-light:#6A9955;--shiki-dark:#6A9955">         # start the stack again later</span></span>
+<span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">kumoss</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> uninstall</span><span style="--shiki-light:#6A9955;--shiki-dark:#6A9955">   # stop, delete all volumes and the managed home</span></span></span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The CLI has no stop-only command. To stop the containers and keep your
+data, stop the CLI&#8217;s Compose project:</p>
+</div>
 <div class="listingblock">
+<div class="content">
+<pre class="shiki highlight"><code data-lang="bash"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">docker</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> compose</span><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6"> -p</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> kumoss</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> down</span></span></span></code></pre>
+</div>
+</div></section><section class="docouture-tabs__panel" id="tabs-1-panel-2" role="tabpanel" aria-labelledby="tabs-1-tab-2" tabindex="0" data-tab-value="Installed manually"><div class="listingblock">
 <div class="content">
 <pre class="shiki highlight"><code data-lang="bash"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">docker</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> compose</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> down</span><span style="--shiki-light:#6A9955;--shiki-dark:#6A9955">            # stop; named volumes are kept</span></span>
 <span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">docker</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> compose</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> down</span><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6"> -v</span><span style="--shiki-light:#6A9955;--shiki-dark:#6A9955">         # stop and delete all volumes</span></span></span></code></pre>
 </div>
-</div>
+</div></section></div></div>
 <div class="paragraph">
-<p><code>down</code> keeps the databases, artifacts, and workspaces, so sessions and
+<p>Stopping keeps the databases, artifacts, and workspaces, so sessions and
 prompts survive a restart.</p>
 </div>
 <div class="paragraph">
-<p><strong><code>down -v</code> deletes the session database, the artifacts, the Langfuse traces
-and prompts, any in-progress workspaces, and the Terraform state</strong> kept in
-RustFS.</p>
+<p><strong><code>kumoss uninstall</code> and <code>docker compose down -v</code> delete the session
+database, the artifacts, the Langfuse traces and prompts, any in-progress
+workspaces, and the Terraform state</strong> kept in RustFS.</p>
 </div>
 </div>
 </div>
@@ -1440,6 +1638,10 @@ RustFS.</p>
 <div class="sectionbody">
 <div class="ulist">
 <ul>
+<li>
+<p>Installed manually? Skip the hand-written files on the next machine:
+<a href="../cli/quickstart/" class="xref page">CLI quickstart</a>.</p>
+</li>
 <li>
 <p>Hand the <a href="../guides/make-a-request/" class="xref page">Make a request</a> and
 <a href="../faq/" class="xref page">FAQ</a> to the people who will make requests.</p>
@@ -1462,10 +1664,8 @@ anything real:
 <a href="../guides/configure-state-backends/" class="xref page">Configure state backends</a>.</p>
 </li>
 <li>
-<p>Set <code>MAPPING_PREFIX_IDENTIFIER</code> in <code>services/mapping/.env</code> so users
-can type a repository name instead of its URL, and turn on the
-optional sidecars — Slack notifications, external authorization (it
-needs an implementation you provide) — from
+<p>Turn on the optional sidecars — Slack notifications, external
+authorization (it needs an implementation you provide) — from
 <a href="../reference/configuration/#config-services" class="xref page"><code>services</code></a> and
 <a href="../reference/environment-variables/" class="xref page">Environment variables and
 secrets</a>.</p>
@@ -1483,6 +1683,14 @@ production</a>. On Kubernetes, the Helm chart does most of the work:
 <div class="sect1">
 <h2 id="troubleshooting"><a class="anchor" href="#troubleshooting"></a>Troubleshooting</h2>
 <div class="sectionbody">
+<div class="paragraph">
+<p>Installed with the CLI? Run <code>kumoss doctor</code> first, then see
+<a href="../cli/how-it-works/#troubleshooting" class="xref page">the CLI troubleshooting
+steps</a>. The items below apply to both paths; where they name a file, a
+CLI install keeps the <code>.env</code> files under <code>~/.kumoss/src/</code> and
+<code>config.yaml</code> under <code>~/.kumoss/config/</code>, and <code>kumoss config</code> recreates
+the affected containers for you.</p>
+</div>
 <div class="ulist">
 <ul>
 <li>
@@ -1501,7 +1709,8 @@ start leaves the core stopped rather than retrying: run
 </li>
 <li>
 <p><strong>A <code>config.yaml</code> change has no effect.</strong> Restart the core with
-<code>docker compose restart core</code>; the file is read only at startup.</p>
+<code>docker compose restart core</code>; the file is read only at startup. With the
+CLI, <code>kumoss config</code> recreates the affected containers for you.</p>
 </li>
 <li>
 <p><strong><code>plan</code> or <code>apply</code> fails with a provider authentication error.</strong> The cloud
@@ -1563,9 +1772,9 @@ troubleshooting</a>.</p>
         <span class="pagination__label-short">Prev</span>
       </span>
     </a>
-    <a class="dt-button dt-button--ghost dt-button--icon-and-label dt-button--icon-action pagination__next" href="../guides-overview/">
+    <a class="dt-button dt-button--ghost dt-button--icon-and-label dt-button--icon-action pagination__next" href="../cli/quickstart/">
       <span class="dt-button__content">
-        <span class="pagination__label-full">Overview</span>
+        <span class="pagination__label-full">CLI quickstart</span>
         <span class="pagination__label-short">Next</span>
         <span class="dt-button__icon dt-button__icon-action"><svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../_/img/icons.svg#icon-arrow-right"></use></svg></span>
       </span>
