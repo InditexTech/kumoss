@@ -296,9 +296,8 @@ kumoss logs -f --since 10m core iac
 [#home]
 == kumoss home
 
-Prints the resolved home directory. It resolves, first match wins:
-`KUMOSS_HOME`, then the pointer file an earlier `init` wrote when it was
-pointed elsewhere, then `~/.kumoss`.
+Prints the managed home directory: `KUMOSS_HOME` when it is set, otherwise
+`~/.kumoss`.
 
 *Usage:* `kumoss home`
 
@@ -313,7 +312,7 @@ Kumoss home is set to: /home/me/.kumoss
 == kumoss uninstall
 
 Stops the stack with `docker compose down -v`, which deletes every data
-volume, then removes the managed home and the pointer file. The binary and
+volume, then removes the managed home. The binary and
 the pulled images stay.
 
 WARNING: The deleted volumes include the session database, the Langfuse
@@ -379,8 +378,7 @@ or `wget` on `PATH`. Not supported on native Windows; use WSL2.
 
 |`KUMOSS_HOME`
 |Every command
-|The managed home directory. Takes precedence over the pointer file and
-`~/.kumoss`. Each home runs as its own Compose project.
+|The managed home directory, instead of `~/.kumoss`.
 
 |`KUMOSS_TAG`
 |`init`, `status`, `doctor`, `version`

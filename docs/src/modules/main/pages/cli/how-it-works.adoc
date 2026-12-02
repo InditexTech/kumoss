@@ -26,11 +26,8 @@ xref:main:reference/cli-commands.adoc[CLI commands].
 Three ideas explain almost everything the CLI does.
 
 *The home is the unit of installation.* Everything belongs to one directory,
-`~/.kumoss` by default. Two homes are two independent stacks: their own
-answers, their own `.env` files, their own volumes. Each home runs under its own
-Compose project — `kumoss` for the default directory, `kumoss-<hash>` anywhere
-else — which is what keeps their containers and volumes apart. Point at another
-with `KUMOSS_HOME=<dir>`.
+`~/.kumoss` by default: your answers, the generated files, and the Compose
+file the stack runs from.
 
 *The answers are stored in a file as the source of truth.* `kumoss.yaml` records what you told
 the wizard. Every generated file is derived from it, and every command that
@@ -105,14 +102,9 @@ world-readable and the `.env` files are not.
 
 === Where the home comes from
 
-The root resolves in this order, first match wins:
-
-. `KUMOSS_HOME` in the environment.
-. The persisted pointer, written by a previous `init` that was pointed elsewhere.
-. `~/.kumoss`.
-
-No command takes a `--home` flag: one home per user is the supported setup.
-`KUMOSS_HOME` is how you pick another, and `kumoss uninstall` clears the pointer.
+The home is `~/.kumoss`, unless `KUMOSS_HOME` in the environment names
+another directory. No command takes a `--home` flag: one home per user is the
+supported setup.
 
 == The commands
 
@@ -209,10 +201,7 @@ The exceptions are the credentials that are not files. A Google Cloud key
 pasted inline is written to `services/iac/.env` as `GOOGLE_CREDENTIALS`,
 compacted onto one line, and nothing is mounted. AWS static access keys are
 written the same way. The AWS named-profile method, which mounts the host's
-`~/.aws`, is not offered by the wizard yet: an IAM Identity Center profile
-resolves its access token from a cache under the container's own home, a path
-no `AWS_*` variable can move, so the profile would be read and then fail to
-authenticate.
+`~/.aws`, is not offered by the wizard yet.
 
 === Secrets are generated once
 
@@ -350,7 +339,7 @@ Then, in order:
 
 . *Which binary ran?* `which kumoss && kumoss version` - a source build reports
   `dev`.
-. *Which home?* `kumoss home` - `KUMOSS_HOME` outranks a persisted pointer.
+. *Which home?* `kumoss home` prints the directory the CLI is using.
 . *Do the files agree?* `kumoss run` names the drift without writing or
   starting anything.
 . *What would it write?* `kumoss init --dry-run` - no side effects.

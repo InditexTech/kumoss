@@ -403,15 +403,12 @@ kumoss uninstall   # stop, delete all volumes and the managed home
 ----
 
 The CLI has no stop-only command. To stop the containers and keep your
-data, stop the Compose project the default home owns:
+data, stop the CLI's Compose project:
 
 [source,bash]
 ----
 docker compose -p kumoss down
 ----
-
-A home set with `KUMOSS_HOME` runs under its own project name; see
-xref:main:cli/how-it-works.adoc#the-model[How the CLI works].
 ****
 
 [tab,label="Installed manually"]
