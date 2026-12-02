@@ -2,58 +2,37 @@
 
 ## [1.1.1](https://github.com/InditexTech/kumoss/compare/v1.1.0...v1.1.1) (2026-12-02)
 
+### Highlights
+
+- **The `kumoss` CLI.** One `curl … | bash` installs it, and `kumoss init` sets up a local Compose stack from a short wizard, replacing the manual copy-and-edit of the `.env` files and `config.yaml`. For local development only.
+- **No more sign-in after a stale token.** The web client refreshes an expired access token instead of sending the user back through the sign-in page, and new tabs start signed in.
+- **Notifications carry the whole session.** The core builds the session context and links for every notification itself, including the pipeline's own.
+
+### Before you upgrade
+
+- **`POST /v1/notifications` callers** must stop sending `subject`, `severity` and `links`: the core now derives them, and unknown fields are rejected with `422`. The bundled web client is already updated.
+- **`http.public_url`** must be the browser-facing URL of the web app for notifications to link back to the session. It defaults to `http://localhost`; the Helm chart sets it from `publicUrl`.
+- **Users sign in once more** after the upgrade, because the web client now keeps the login in `localStorage` and no longer reads the old `sessionStorage` entry.
+
 
 ### Features
 
-* **cli:** ask only what the install cannot default ([#595](https://github.com/InditexTech/kumoss/issues/595)) ([0e4432a](https://github.com/InditexTech/kumoss/commit/0e4432a1344ecc16aabeba59efad9d1d63525a22))
-* **cli:** ask the cloud credentials the stack can actually use ([ba925e1](https://github.com/InditexTech/kumoss/commit/ba925e1a997420367385ead9d38dc1a379ea02e4))
-* **cli:** CLI installation wizard for setting up kumoss ([2423fc5](https://github.com/InditexTech/kumoss/commit/2423fc5dcf6d485e76e05cca391d9061ef8662da))
-* **cli:** configure the mapping sidecar and Langfuse keys ([0ea90d5](https://github.com/InditexTech/kumoss/commit/0ea90d5ee3bde2bfb34fb0ebb49694431bfd6747))
-* **cli:** leave the model limits to config.yaml ([2192c8f](https://github.com/InditexTech/kumoss/commit/2192c8f54e7d651598059b748187637d442e9965))
-* **cli:** require at least one cloud provider ([e8bac7f](https://github.com/InditexTech/kumoss/commit/e8bac7f132fb451fb3120078abfbb657cc3db2d7))
-* **cli:** Set storage as RUSTFS by default, hiding the form for choosing other options ([61f260a](https://github.com/InditexTech/kumoss/commit/61f260a3363c5c7f0aefd88bb5245d4cbf48025b))
-* promote develop to main (kumoss CLI, server-side notification context, stale-token refresh) ([172a783](https://github.com/InditexTech/kumoss/commit/172a783553061c265c730acb9f65c733e0b218f7))
-* promote develop to main (simpler CLI wizard) ([7cc14ee](https://github.com/InditexTech/kumoss/commit/7cc14ee20096927130305ebe289f2cb286627e69))
+* **cli:** new `kumoss` CLI to install and run Kumoss locally. `kumoss init` asks for the LLM, Git, cloud, storage, engine and notifications settings, writes the `.env` files, `config.yaml` and `compose.override.yml` into a managed home (`~/.kumoss`), and starts the stack. `run`, `status`, `doctor`, `config <section>`, `logs`, `home` and `uninstall` cover the rest of its life. `install.sh` installs it from the release archives, which are now attached to every release ([#522](https://github.com/InditexTech/kumoss/issues/522)) ([2423fc5](https://github.com/InditexTech/kumoss/commit/2423fc5dcf6d485e76e05cca391d9061ef8662da))
+* **cli:** the wizard asks only what the install cannot default. The RustFS console, the Langfuse keys, the commit author, repository mapping and the LLM output cap and timeout keep the values the stack ships with, and are changed in `config.yaml` ([#595](https://github.com/InditexTech/kumoss/issues/595), [#598](https://github.com/InditexTech/kumoss/issues/598)) ([0e4432a](https://github.com/InditexTech/kumoss/commit/0e4432a1344ecc16aabeba59efad9d1d63525a22), [fab82f9](https://github.com/InditexTech/kumoss/commit/fab82f90240edc14c6d9d6088080a7e47f6175c2))
 
 
 ### Bug Fixes
 
-* **cli:** AWS IaC form. The static keys carried a (required) label with no validator behind ([a69f4e6](https://github.com/InditexTech/kumoss/commit/a69f4e620e8ff26c4692f79e303b876cfa1a81ed))
-* **cli:** external S3 option, endpoint takes same value that the public endpoint introduced by the user ([2a12b9a](https://github.com/InditexTech/kumoss/commit/2a12b9ae38dc02b7ae0c17ea3024bdff765697fe))
-* **cli:** keep the commit author out of kumoss.yaml ([8c81aee](https://github.com/InditexTech/kumoss/commit/8c81aee709fc8fcb41b49795906c2cd97e49d162))
-* **cli:** keep the database URL through a config edit ([bed2406](https://github.com/InditexTech/kumoss/commit/bed24065e3063f49a782c7007eb193cc5d76482a))
-* **cli:** keep the model limits out of kumoss.yaml ([0b98cac](https://github.com/InditexTech/kumoss/commit/0b98cac932190042a5ba2b9ad490d060c1afb801))
-* **cli:** make the mapping answer and a token rotation stick ([ccf2b5e](https://github.com/InditexTech/kumoss/commit/ccf2b5ee91e357277df51a2c95369ec347330be9))
-* **cli:** notice an edited mapping env file ([30dc0b5](https://github.com/InditexTech/kumoss/commit/30dc0b51811156fcaba59148974d8f2e5d89d87a))
-* **cli:** point the up message at Langfuse instead of Phoenix ([0e360de](https://github.com/InditexTech/kumoss/commit/0e360de01770015ebc58f5b764e80f6a1025576b))
-* **cli:** probe mapping and langfuse-web in kumoss status ([24b01cf](https://github.com/InditexTech/kumoss/commit/24b01cf6244cc02b68231875f28569ffeed568c7))
-* **cli:** recreate what a config edit touched, and nothing more ([f120765](https://github.com/InditexTech/kumoss/commit/f1207655898436bc3f6dfa7261d6a28d34fa7609))
-* **cli:** seed the wizard from the env files before it asks ([d83785e](https://github.com/InditexTech/kumoss/commit/d83785e44f9c03e9dd1ea32347897d03f9821c92))
-* **cli:** write LOG_LEVEL to the notifications env on a failed sample fetch ([118ddf0](https://github.com/InditexTech/kumoss/commit/118ddf0dde2d697ac861fd78ef5b5faa22db3d54))
-* **cli:** write the config keys the overlay was dropping ([d12aa2b](https://github.com/InditexTech/kumoss/commit/d12aa2b9963d9d37043d8be99b59effbb47548b2))
-* **core:** build notification session context server-side ([cc47d3c](https://github.com/InditexTech/kumoss/commit/cc47d3cf624a75d28a0bcf1da818541de54a6d89))
-* **web:** keep tabs in sync with the shared login ([b523017](https://github.com/InditexTech/kumoss/commit/b523017ec71e152e2f10f75cdc5c3426fa759045))
-* **web:** refresh a stale token instead of asking to sign in again ([69ea337](https://github.com/InditexTech/kumoss/commit/69ea3371d195fcb41cefa33a63ec2f16eab23cb6))
-* **web:** refresh a stale token instead of asking to sign in again ([759483b](https://github.com/InditexTech/kumoss/commit/759483b691112517167f643858bf4128dbf49903))
+* **web:** refresh an expired access token with the stored refresh token, on page load and before each request, instead of showing the sign-in page. When the refresh fails or the API answers `401`, the client goes back through the IdP on its own, at most once a minute. The login is shared by every tab, and a sign-in or sign-out in one tab reaches the others ([#596](https://github.com/InditexTech/kumoss/issues/596)) ([69ea337](https://github.com/InditexTech/kumoss/commit/69ea3371d195fcb41cefa33a63ec2f16eab23cb6))
+* **core:** build the notification session context server-side. Notifications now carry the session's owner, operation, providers, repository, status and pull requests, plus an *Open session* link; the web client sends only the session id ([#593](https://github.com/InditexTech/kumoss/issues/593)) ([cc47d3c](https://github.com/InditexTech/kumoss/commit/cc47d3cf624a75d28a0bcf1da818541de54a6d89))
+* **deps:** bump litellm to 1.110.2, boto3 to 1.44.9, opentofu to 1.13.10, uv to 0.13.10 and the nginx image digest, plus the core, iac and client/web dependencies ([fd836df](https://github.com/InditexTech/kumoss/commit/fd836df255327b62a82fe326fab4d66c91b7e58e))
 
 
 ### Documentation
 
-* add the CLI install video and split the quickstart into two paths ([650db37](https://github.com/InditexTech/kumoss/commit/650db3781ca992381b816eba82e2e24a4ddca942))
-* add the CLI install video and split the quickstart into two paths ([9dcc821](https://github.com/InditexTech/kumoss/commit/9dcc821ece9b9cebcfad9b92d656b74313dea398))
-* align the release docs with the workflows ([4b1c97c](https://github.com/InditexTech/kumoss/commit/4b1c97c3dafcae5beaebbf83550483e910cd100a))
-* **cli:** describe one managed home and drop the home pointer ([f5d2cd7](https://github.com/InditexTech/kumoss/commit/f5d2cd715ef51e38082523f200d3f2e774d21c71))
-* **cli:** describe one managed home and drop the home pointer ([8304b1f](https://github.com/InditexTech/kumoss/commit/8304b1f104eb67da873edb885749e8d1c49f9714))
-* **cli:** document the commands that had no entry, and fix the home cell ([af0db1e](https://github.com/InditexTech/kumoss/commit/af0db1e598ec11c9c7c300df45d962714bd1004d))
-* **cli:** point the quickstart at the CLI, and correct what drifted ([172f173](https://github.com/InditexTech/kumoss/commit/172f17324309901b968c1237e3c78b1ec0e317b8))
-* **cli:** Rename the --host-certs to --certs ([ba6e904](https://github.com/InditexTech/kumoss/commit/ba6e904254be613bb033a8bbca3c96da76fa1dc0))
-* **cli:** Update minimum version where the CLI is live ([c446895](https://github.com/InditexTech/kumoss/commit/c446895b2caab575a24e2fc2bbada59232e91294))
-* **cli:** Update the docs ([a554b3e](https://github.com/InditexTech/kumoss/commit/a554b3ee54d77552d67c10af1fc483be6ad3df65))
-
-
-### Miscellaneous Chores
-
-* release 1.1.1 ([e5e056d](https://github.com/InditexTech/kumoss/commit/e5e056def7b966d30f589be2337d689a86043410))
+* **quickstart:** split the quickstart into two install paths, with the CLI or by hand, and add a video of the CLI install ([#599](https://github.com/InditexTech/kumoss/issues/599)) ([650db37](https://github.com/InditexTech/kumoss/commit/650db3781ca992381b816eba82e2e24a4ddca942))
+* **cli:** new *CLI quickstart*, *How the CLI works* and *CLI commands* reference pages ([#522](https://github.com/InditexTech/kumoss/issues/522), [#599](https://github.com/InditexTech/kumoss/issues/599), [#600](https://github.com/InditexTech/kumoss/issues/600)) ([2423fc5](https://github.com/InditexTech/kumoss/commit/2423fc5dcf6d485e76e05cca391d9061ef8662da), [650db37](https://github.com/InditexTech/kumoss/commit/650db3781ca992381b816eba82e2e24a4ddca942), [f5d2cd7](https://github.com/InditexTech/kumoss/commit/f5d2cd715ef51e38082523f200d3f2e774d21c71))
+* **contributing:** explain how to add release notes and how to sync a GitHub Release by hand ([#578](https://github.com/InditexTech/kumoss/issues/578)) ([4b1c97c](https://github.com/InditexTech/kumoss/commit/4b1c97c3dafcae5beaebbf83550483e910cd100a))
 
 ## [1.1.0](https://github.com/InditexTech/kumoss/compare/v1.0.9...v1.1.0) (2026-11-26)
 
