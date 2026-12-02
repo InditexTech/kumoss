@@ -325,25 +325,21 @@
     </div>
 
   </li>
-  <li class="side-menu__item">
+  <li class="side-menu__item side-menu__item--branch">
     <div class="side-menu__row">
       <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
         href="../../quickstart/">
         <span class="dt-list-item__text"><span class="dt-list-item__label">Quickstart</span></span>
       </a>
+      <button class="side-menu__toggle" type="button" aria-expanded="true" aria-label="Toggle Quickstart">
+        <svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-chevron-down"></use></svg>
+      </button>
     </div>
 
-  </li>
-  <li class="side-menu__item side-menu__item--label">
-    <div class="side-menu__row">
-      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-0">
-        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI</span></span>
-      </span>
-    </div>
-  </li>
+<ul class="dt-list side-menu__list" data-depth="1">
   <li class="side-menu__item">
     <div class="side-menu__row">
-      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
         href="../quickstart/">
         <span class="dt-list-item__text"><span class="dt-list-item__label">CLI quickstart</span></span>
       </a>
@@ -352,12 +348,14 @@
   </li>
   <li class="side-menu__item">
     <div class="side-menu__row">
-      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
         href="./" aria-current="page">
         <span class="dt-list-item__text"><span class="dt-list-item__label">How the CLI works</span></span>
       </a>
     </div>
 
+  </li>
+</ul>
   </li>
   <li class="side-menu__item side-menu__item--label">
     <div class="side-menu__row">
@@ -704,6 +702,22 @@
   <li class="side-menu__item side-menu__item--label">
     <div class="side-menu__row">
       <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../reference/cli-commands/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI commands</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
         <span class="dt-list-item__text"><span class="dt-list-item__label">Behavior</span></span>
       </span>
     </div>
@@ -940,6 +954,7 @@
 
 <nav class="dt-breadcrumbs" aria-label="Breadcrumb">
   <a class="dt-breadcrumb-item dt-breadcrumb-item--link" href="../../../"><span class="dt-breadcrumb-item__content">Kumoss</span></a>
+  <a class="dt-breadcrumb-item dt-breadcrumb-item--link" href="../../quickstart/"><span class="dt-breadcrumb-item__content">Quickstart</span></a>
   <div class="dt-breadcrumb-item dt-breadcrumb-item--active" aria-current="page"><span class="dt-breadcrumb-item__content">How the CLI works</span></div>
 </nav>
         <h1 class="hero__title dt-text dt-text--title-xl">How the CLI works</h1>
@@ -990,9 +1005,11 @@ reads and writes files under one managed home and, where it makes sense, hands
 the result to <code>docker compose</code>.</p>
 </div>
 <div class="paragraph">
-<p>This page explains what each command does, what the managed home contains, how
-the generated files are produced, and the decisions behind them. For the
-hands-on path, see <a href="../quickstart/" class="xref page">CLI quickstart</a>.</p>
+<p>This page explains the CLI&#8217;s model, what the managed home contains, how the
+generated files are produced, and the decisions behind them. For the
+hands-on path, see <a href="../quickstart/" class="xref page">CLI quickstart</a>; for each
+command&#8217;s usage and options, see
+<a href="../../reference/cli-commands/" class="xref page">CLI commands</a>.</p>
 </div>
 </div>
 </div>
@@ -1134,292 +1151,42 @@ world-readable and the <code>.env</code> files are not.</p></td>
 <div class="sect1">
 <h2 id="the-commands"><a class="anchor" href="#the-commands"></a>The commands</h2>
 <div class="sectionbody">
-<div class="sect2">
-<h3 id="kumoss-init"><a class="anchor" href="#kumoss-init"></a>kumoss init</h3>
 <div class="paragraph">
-<p>The only command that creates a home. It ensures the directory tree exists,
-fetches <code>docker-compose.yml</code> at the release tag, runs the wizard, writes every
-generated file, and offers to start the stack.</p>
-</div>
-<div class="paragraph">
-<p>Every step is idempotent. Run it again on an existing install and it offers
-<strong>reconfigure</strong> or <strong>keep</strong>. Keep writes nothing, and ask if you want to pull/run the stack with docker.</p>
-</div>
-<div class="paragraph">
-<p>A reconfigure opens every form on what is installed. The answers <code>kumoss.yaml</code>
-cannot hold — the Git credentials, the model and storage keys, the engine, the
-webhook, the cloud secrets — are read back from the <code>.env</code> files first, so a
-question already answered is answered again by pressing enter, and a field you
-may leave blank cannot blank a credential that is in use.</p>
-</div>
-<div class="sect3">
-<h4 id="moving-around-the-wizard"><a class="anchor" href="#moving-around-the-wizard"></a>Moving around the wizard</h4>
-<div class="paragraph">
-<p>The wizard&#8217;s questions behave as one long form, so a typo spotted three
-questions later does not mean starting over.</p>
-</div>
-<div class="tableblock-wrap"><div class="tablecontainer"><table class="tableblock frame-all grid-all stretch">
-<colgroup>
-<col style="width: 25%;">
-<col style="width: 75%;">
-</colgroup>
-<thead>
-<tr>
-<th class="tableblock halign-left valign-top">Key</th>
-<th class="tableblock halign-left valign-top">What it does</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>shift+tab</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Back one field. On the first field of a form it opens the previous form.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>esc</code>, <code>ctrl+b</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Back a whole form, from any field.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>enter</code>, <code>tab</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Forward, as before.</p></td>
-</tr>
-</tbody>
-</table></div></div>
-<div class="paragraph">
-<p>Going back keeps your answers, including the ones in the form you are leaving,
-and walking forward again reopens the same forms with them filled in. Change an
-answer that decides what comes next&#8201;&#8212;&#8201;the LLM providers, the clouds the engine
-targets&#8201;&#8212;&#8201;and the questions after it are rebuilt from the new answer.</p>
-</div>
-<div class="paragraph">
-<p>Going back also clears the screen, so the reopened form does not stack under
-the copy you already answered. Going forward does not: the forms you have
-answered stay visible as a record of what you chose.</p>
-</div>
-<div class="paragraph">
-<p>Two caveats. Because <code>ctrl+b</code> means <strong>back</strong> here, it no longer moves the cursor
-one character left inside a text box; <code>left</code> still does. And where a list
-supports <code>/</code> filtering, <code>esc</code> clears the open filter instead of leaving the
-form&#8201;&#8212;&#8201;press it again to go back.</p>
-</div>
-<div class="paragraph">
-<p><code>--dry-run</code> asks the same questions and prints every file a real run would
-write, without touching the disk - no directory, no file, no container. The
-output contains real generated tokens, so treat it as a secret.</p>
-</div>
-<div class="paragraph">
-<p><code>--foreground</code> keeps the stack attached instead of detaching: logs stream until
-Ctrl-C, which also stops the stack.</p>
-</div>
-<div class="paragraph">
-<p><code>--certs</code> trusts this host&#8217;s CA roots inside the core and SearXNG
-containers, for a machine behind a TLS-inspecting proxy (example a company VPN).</p>
-</div>
-</div>
-</div>
-<div class="sect2">
-<h3 id="kumoss-run"><a class="anchor" href="#kumoss-run"></a>kumoss run</h3>
-<div class="paragraph">
-<p>Starts a stack that is already configured, and <strong>writes nothing</strong>. Before handing
-anything to compose it runs the same preflight <code>doctor</code> shows, and refuses to
-start if a check fails, naming the <code>kumoss config &lt;section&gt;</code> that fixes it.</p>
-</div>
-<div class="paragraph">
-<p>If there are no containers yet, it pulls the images first - the only path that
-pays for a network pull. If there are, it compares the mtime of each generated
-file against the container that mounts it and recreates the affected services.
-Compose compares the <strong>service definition</strong>, not the bytes of a mounted file, so
-a plain <code>up -d</code> would keep the old values.</p>
-</div>
-</div>
-<div class="sect2">
-<h3 id="kumoss-config-section"><a class="anchor" href="#kumoss-config-section"></a>kumoss config &lt;section&gt;</h3>
-<div class="paragraph">
-<p>Reopens one wizard section, prefilled from the current files, and applies it.
-It reads the files already under the home — <code>kumoss.yaml</code>, <code>config.yaml</code> and
-the four <code>.env</code> files — so it needs no network and works on a stack you have
-since moved offline. The sections and the containers each one recreates:</p>
-</div>
-<div class="tableblock-wrap"><div class="tablecontainer"><table class="tableblock frame-all grid-all stretch">
-<colgroup>
-<col style="width: 40%;">
-<col style="width: 60%;">
-</colgroup>
-<thead>
-<tr>
-<th class="tableblock halign-left valign-top">Section</th>
-<th class="tableblock halign-left valign-top">Recreates</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>llm</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>core</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>git</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>core</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>cloud</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>iac</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>engine</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>iac</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>storage</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>core</code>, <code>iac</code>, <code>object-storage</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>notifications</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>core</code>, <code>notifications</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>secrets</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>core</code>, <code>iac</code>, <code>notifications</code>, <code>mapping</code></p></td>
-</tr>
-</tbody>
-</table></div></div>
-<div class="paragraph">
-<p>Before writing, it shows a diff of the generated files with the secrets masked,
-and asks for confirmation. <code>docker compose restart</code> would keep the old
-environment, so the affected containers are recreated rather than restarted.
-A stopped stack is left stopped: the files are written, nothing is started, and
-<code>kumoss run</code> brings the containers up with them — it replaces any whose
-generated file is newer than the container itself.</p>
-</div>
-<div class="paragraph">
-<p><code>kumoss config secrets</code> is the only path that rotates the bearer tokens, all
-three of them: the iac, notifications and mapping pairs. It writes the same
-value to the core and to the sidecar that validates it, since a mismatch makes
-the sidecar reject every call, and names the tokens it is about to regenerate
-— the diff masks their values, and the new ones do not exist yet.</p>
-</div>
-</div>
-<div class="sect2">
-<h3 id="kumoss-status"><a class="anchor" href="#kumoss-status"></a>kumoss status</h3>
-<div class="paragraph">
-<p>One screen for the running stack:</p>
+<p>The commands follow the life of one home. Each command&#8217;s usage, options and
+output are in <a href="../../reference/cli-commands/" class="xref page">CLI commands</a>; this
+section explains how they fit together.</p>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p>a table from <code>docker compose ps</code>: state, health, uptime and restart count.
-An empty table means this home holds no stack; a home with no compose file
-is named as an incomplete install rather than shown as empty;</p>
+<p><strong><code>kumoss init</code> creates.</strong> It is the only command that creates a home, and
+the only one that runs the full wizard. Every step is idempotent: on an
+existing install it offers <strong>reconfigure</strong>, which reopens every form on what
+is installed and reads the answers <code>kumoss.yaml</code> cannot hold back from the
+<code>.env</code> files, or <strong>keep</strong>, which writes nothing.</p>
 </li>
 <li>
-<p>live probes: the core&#8217;s <code>/api/v1/auth/config</code>, which proves the API answers
-rather than merely that the container runs, then each running sidecar&#8217;s own
-health endpoint — <code>/healthz</code> for iac, mapping and notifications, and for
-langfuse-web the path its own compose healthcheck uses;</p>
+<p><strong><code>kumoss config &lt;section&gt;</code> changes one thing.</strong> It reopens a single section,
+shows a masked diff, and recreates only the containers that read what
+changed. It needs no network, so it works on a stack you have since moved
+offline.</p>
 </li>
 <li>
-<p>the Kumoss tag the stack was built from, and the optional pieces <code>init</code> left
-unset;</p>
+<p><strong><code>kumoss run</code> starts, and writes nothing.</strong> It refuses to start a stack
+whose files disagree with <code>kumoss.yaml</code>, naming the section that fixes
+each problem, so a hand edit to an owned key is caught before it reaches a
+container.</p>
 </li>
 <li>
-<p><strong>pending recreates</strong>: any generated file whose mtime is newer than the
-container that mounts it, so a change made by hand is visibly not live yet.</p>
+<p><strong><code>kumoss status</code>, <code>kumoss doctor</code>, <code>kumoss logs</code> and <code>kumoss home</code>
+observe.</strong> None of them writes anything; <code>doctor</code> does not even create a
+missing home.</p>
+</li>
+<li>
+<p><strong><code>kumoss uninstall</code> removes.</strong> It deletes the home and its volumes; the
+binary and the pulled images stay.</p>
 </li>
 </ul>
-</div>
-</div>
-<div class="sect2">
-<h3 id="kumoss-doctor"><a class="anchor" href="#kumoss-doctor"></a>kumoss doctor</h3>
-<div class="paragraph">
-<p>Checks what the stack needs from the machine, then the generated files:</p>
-</div>
-<div class="tableblock-wrap"><div class="tablecontainer"><table class="tableblock frame-all grid-all stretch">
-<colgroup>
-<col style="width: 33.3333%;">
-<col style="width: 66.6667%;">
-</colgroup>
-<thead>
-<tr>
-<th class="tableblock halign-left valign-top">Check</th>
-<th class="tableblock halign-left valign-top">What it means</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>docker</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The binary is on <code>PATH</code>. Its version is shown when it answers.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>docker compose</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Compose v2 or newer. v1 lacks the flags <code>run</code> and <code>status</code> pass. Newer majors
-are accepted, not just 2.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>docker daemon</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The engine answers. A missing binary and a stopped daemon are different
-failures, so they get different lines.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>home</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The root is writable, since <code>init</code> writes every generated file there. A root
-that does not exist yet is reported, not created.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>generated files</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The same preflight <code>run</code> makes: the answers in <code>kumoss.yaml</code> must be present
-and identical in <code>config.yaml</code> and the <code>.env</code> files, and the credentials the
-configured provider and clouds need must be filled in. Skipped when there is no
-install yet.</p></td>
-</tr>
-</tbody>
-</table></div></div>
-<div class="paragraph">
-<p><code>doctor</code> only reads. It creates nothing, so a home that does not exist yet
-leaves no empty
-directory behind. Writability is read from permission bits rather than tested
-with a probe write, which means a read-only mount or an ACL that denies the
-write is only discovered by <code>init</code>.</p>
-</div>
-<div class="paragraph">
-<p>Every check is printed, so one failure never hides the rest, and the command
-exits non-zero if any failed.</p>
-</div>
-</div>
-<div class="sect2">
-<h3 id="kumoss-logs"><a class="anchor" href="#kumoss-logs"></a>kumoss logs</h3>
-<div class="paragraph">
-<p><code>docker compose logs</code> against the managed home. With no service it shows every
-container; <code>-f</code> follows and <code>--since</code> limits how far back to read. Run <code>kumoss logs &lt;service_name&gt;</code>
-to show only the logs for this container.</p>
-</div>
-</div>
-<div class="sect2">
-<h3 id="kumoss-home"><a class="anchor" href="#kumoss-home"></a>kumoss home</h3>
-<div class="paragraph">
-<p>Shows the resolved root and why it resolved that way. It takes no flags:
-<code>kumoss uninstall</code> clears the persisted pointer and falls back to the default.</p>
-</div>
-</div>
-<div class="sect2">
-<h3 id="kumoss-uninstall"><a class="anchor" href="#kumoss-uninstall"></a>kumoss uninstall</h3>
-<div class="paragraph">
-<p>Stops the stack with <code>docker compose down -v</code>, which deletes the data volumes,
-then removes the home and the pointer. The binary and the pulled images are left
-alone. <code>--purge</code> skips the confirmation.</p>
-</div>
-<div class="admonitionblock warning">
-<table>
-<tr>
-<td class="icon">
-<i class="fa icon-warning" title="Warning"></i>
-</td>
-<td class="content">
-<div class="paragraph">
-<p><code>uninstall</code> deletes the workspaces volume. Any Terraform state the stack holds
-locally goes with it.</p>
-</div>
-</td>
-</tr>
-</table>
-</div>
 </div>
 </div>
 </div>
@@ -1560,19 +1327,27 @@ never drops a line because its value is empty.</p>
 <p><code>config.yaml</code> is read, the wizard&#8217;s answers are written into the keys it owns,
 and the result is written back. Every key it does not own keeps the value it
 already has: OIDC, the bootstrap administrator, the authorization sidecar,
-<code>llm.model_list</code> and the rest stay hand-edited. <code>services.mapping.enabled</code> is
-the one key of a sidecar the CLI writes: the wizard no longer asks, so a first
-install writes <code>false</code> and every later run writes back what the file already
-says — turn the sidecar on there and it stays on.</p>
+<code>llm.model_list</code> and the rest stay hand-edited. The exact list of owned keys is
+in <a href="../../reference/cli-commands/#owned-config-keys" class="xref page">config.yaml keys
+the CLI owns</a>.</p>
+</div>
+<div class="paragraph">
+<p>Two sidecar switches are owned: <code>services.notifications.enabled</code> and
+<code>services.mapping.enabled</code>. The wizard does not ask about mapping, so a first
+install writes <code>false</code>. A reconfigure reads the switch back from the file, so
+turning it on by hand survives once <code>kumoss init</code> has reconfigured; until
+then, <code>kumoss run</code> reports the mismatch. See
+<a href="../../reference/cli-commands/#enable-mapping" class="xref page">Turn on repository
+mapping</a>.</p>
 </div>
 <div class="paragraph">
 <p>On an existing install both <code>init</code> (reconfigure) and <code>config &lt;section&gt;</code> read
 the <code>config.yaml</code> you actually run, never the shipped default, so a key you
 edited by hand survives a section edit. A fresh install has no file yet and
 starts from the repository&#8217;s copy, kept verbatim at <code>config.yaml.example</code> for
-its comments. Because the overlay is seeded from the live file, an edit to the
-wizard&#8217;s own keys is the only thing a section change rewrites — including
-<code>oidc.issuer_url</code>, whose blank value turns authentication off.</p>
+its comments. Because the overlay is seeded from the live file, a section
+change rewrites only the wizard&#8217;s own keys. A hand-set <code>oidc.issuer_url</code>, for
+example, stays set, and authentication stays on.</p>
 </div>
 <div class="paragraph">
 <p>That is also why the generated file is bind-mounted over the path the core

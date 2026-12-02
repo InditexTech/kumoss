@@ -325,25 +325,21 @@
     </div>
 
   </li>
-  <li class="side-menu__item">
+  <li class="side-menu__item side-menu__item--branch">
     <div class="side-menu__row">
       <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
         href="../../quickstart/">
         <span class="dt-list-item__text"><span class="dt-list-item__label">Quickstart</span></span>
       </a>
+      <button class="side-menu__toggle" type="button" aria-expanded="true" aria-label="Toggle Quickstart">
+        <svg class="dt-icon" aria-hidden="true" focusable="false"><use href="../../../../_/img/icons.svg#icon-chevron-down"></use></svg>
+      </button>
     </div>
 
-  </li>
-  <li class="side-menu__item side-menu__item--label">
-    <div class="side-menu__row">
-      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-0">
-        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI</span></span>
-      </span>
-    </div>
-  </li>
+<ul class="dt-list side-menu__list" data-depth="1">
   <li class="side-menu__item">
     <div class="side-menu__row">
-      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
         href="./" aria-current="page">
         <span class="dt-list-item__text"><span class="dt-list-item__label">CLI quickstart</span></span>
       </a>
@@ -352,12 +348,14 @@
   </li>
   <li class="side-menu__item">
     <div class="side-menu__row">
-      <a class="dt-list-item side-menu__link dt-list-item--tree--level-0"
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
         href="../how-it-works/">
         <span class="dt-list-item__text"><span class="dt-list-item__label">How the CLI works</span></span>
       </a>
     </div>
 
+  </li>
+</ul>
   </li>
   <li class="side-menu__item side-menu__item--label">
     <div class="side-menu__row">
@@ -704,6 +702,22 @@
   <li class="side-menu__item side-menu__item--label">
     <div class="side-menu__row">
       <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI</span></span>
+      </span>
+    </div>
+  </li>
+  <li class="side-menu__item">
+    <div class="side-menu__row">
+      <a class="dt-list-item side-menu__link dt-list-item--tree--level-1"
+        href="../../reference/cli-commands/">
+        <span class="dt-list-item__text"><span class="dt-list-item__label">CLI commands</span></span>
+      </a>
+    </div>
+
+  </li>
+  <li class="side-menu__item side-menu__item--label">
+    <div class="side-menu__row">
+      <span class="dt-list-item side-menu__link--label dt-list-item--tree--level-1">
         <span class="dt-list-item__text"><span class="dt-list-item__label">Behavior</span></span>
       </span>
     </div>
@@ -940,10 +954,22 @@
 
 <nav class="dt-breadcrumbs" aria-label="Breadcrumb">
   <a class="dt-breadcrumb-item dt-breadcrumb-item--link" href="../../../"><span class="dt-breadcrumb-item__content">Kumoss</span></a>
+  <a class="dt-breadcrumb-item dt-breadcrumb-item--link" href="../../quickstart/"><span class="dt-breadcrumb-item__content">Quickstart</span></a>
   <div class="dt-breadcrumb-item dt-breadcrumb-item--active" aria-current="page"><span class="dt-breadcrumb-item__content">CLI quickstart</span></div>
 </nav>
         <h1 class="hero__title dt-text dt-text--title-xl">CLI quickstart</h1>
         <p class="hero__excerpt dt-text dt-text--body-l">Install the kumoss CLI and go from an empty machine to a running Kumoss stack in one wizard, then open the web application.</p>
+        <div class="hero__tags">
+          <div class="dt-label dt-label--grey">
+            <span class="dt-label__content">cli</span>
+          </div>
+          <div class="dt-label dt-label--grey">
+            <span class="dt-label__content">install</span>
+          </div>
+          <div class="dt-label dt-label--grey">
+            <span class="dt-label__content">video</span>
+          </div>
+        </div>
       </div>
       <div class="hero__aside">
         <button class="dt-button dt-button--ghost dt-button--icon-only toc-toggle" type="button" aria-controls="on-this-page" aria-expanded="true" hidden>
@@ -994,12 +1020,59 @@ running web application. For what the wizard does behind the scenes, see
 <i class="fa icon-tip" title="Tip"></i>
 </td>
 <td class="content">
-The manual path is still supported and stays the reference:
-<a href="../../quickstart/" class="xref page">Quickstart</a> walks the same steps by hand.
+This is one of the two install paths. To compare it with writing the
+files by hand, see <a href="../../quickstart/#choose" class="xref page">Choose how to install</a>;
+the manual steps stay supported and are the reference for every setting.
 </td>
 </tr>
 </table>
 </div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="watch-the-whole-run"><a class="anchor" href="#watch-the-whole-run"></a>Watch the whole run</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The video below follows this page from the install line to a cleaned-up
+machine in two minutes: install, configure with the wizard, start the
+stack, make a first request in the browser, check the stack in Langfuse
+and from the terminal, and uninstall.</p>
+</div>
+<div class="videoblock" style="--video-max-width:1280px;--video-aspect-ratio:1280/720">
+<div class="content">
+<video src="../../_images/kumoss-cli-install.webm" width="1280" height="720" poster="../../_images/kumoss-cli-install-poster.png" controls>
+Your browser does not support the video tag.
+</video>
+</div>
+</div>
+<details>
+<summary class="title">About this recording</summary>
+<div class="content">
+<div class="ulist">
+<ul>
+<li>
+<p><strong>The terminal is a real run</strong>, from <code>kumoss init</code> onward. The wizard and
+the image pulls are sped up; the real first start took about five
+minutes.</p>
+</li>
+<li>
+<p><strong>The install step is recreated.</strong> The recording starts at <code>kumoss init</code>,
+so the <code>curl … | bash</code> line and its output are drawn from the strings
+<code>install.sh</code> prints.</p>
+</li>
+<li>
+<p><strong>The first request is a demo.</strong> The IP address and the repository it
+names are examples, not real infrastructure.</p>
+</li>
+<li>
+<p><strong>Every credential is a placeholder</strong>, the username is anonymized, and
+the Langfuse trace contents are blurred. The <code>.env</code> files are never
+shown, because they hold the generated bearer tokens.</p>
+</li>
+</ul>
+</div>
+</div>
+</details>
 </div>
 </div>
 <div class="sect1">
@@ -1044,7 +1117,11 @@ it goes on the right of the pipe:</p>
 </div>
 <div class="paragraph">
 <p>Re-running the script replaces the binary, so the same line is the upgrade and
-the downgrade; it never touches an existing stack.</p>
+the downgrade; it never touches an existing stack. Once the CLI is
+installed, <code>kumoss self-install</code> downloads and runs the same script for you.</p>
+</div>
+<div class="paragraph">
+<p>The script supports Linux, macOS and Windows through WSL2, on amd64 or arm64.</p>
 </div>
 <div class="admonitionblock note">
 <table>
@@ -1151,7 +1228,7 @@ the <code>iac</code> container could not read, since it runs as uid <code>10001<
 <p>Then it offers to pull the images and start the stack.</p>
 </div>
 <div class="paragraph">
-<p>Three things the wizard does not ask about, and what it sets instead:</p>
+<p>Two things the wizard does not ask about, and what it sets instead:</p>
 </div>
 <div class="ulist">
 <ul>
@@ -1162,16 +1239,12 @@ and bound to loopback, with the keys the container itself defaults to;</p>
 <li>
 <p>the <strong>Langfuse keys</strong> stay the development pair the bundled stack provisions.
 Langfuse creates a project&#8217;s keys on its first start only, so a different
-pair is copied from its UI and set in <code>core/.env</code> by hand;</p>
-</li>
-<li>
-<p><strong>repository mapping</strong> is off, so a request names its repository by full
-<code>https://</code> URL. Turn the sidecar on in
-<code>~/.kumoss/config/config.yaml</code> under <code>services.mapping.enabled</code>, with the
-prefix in <code>~/.kumoss/src/services/mapping/.env</code> as
-<code>MAPPING_PREFIX_IDENTIFIER</code>.</p>
+pair is copied from its UI and set in <code>core/.env</code> by hand.</p>
 </li>
 </ul>
+</div>
+<div class="paragraph">
+<p>A request names its repository by its full <code>https://</code> URL.</p>
 </div>
 <div class="admonitionblock note">
 <table>
@@ -1204,9 +1277,10 @@ command that regenerates one.</p>
 <pre class="shiki highlight"><code data-lang="bash"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">Kumoss</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8"> 1.2.0</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4"> (stack </span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">main</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">)</span></span>
 <span class="line"></span>
 <span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">SERVICE</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">        STATE</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">              UPTIME</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">        RESTARTS</span></span>
-<span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">core</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">           running/healthy</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">    Up</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8"> 2</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> minutes</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8">  0</span></span>
-<span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">core-db</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">        running/healthy</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">    Up</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8"> 2</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> minutes</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8">  0</span></span>
-<span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">iac</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">            running/healthy</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">    Up</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8"> 2</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> minutes</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8">  0</span></span>
+<span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">core</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">           running</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">            Up</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8"> 2</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> minutes</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8">  0</span></span>
+<span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">core-db</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">        running</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">            Up</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8"> 2</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> minutes</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8">  0</span></span>
+<span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">iac</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">            running</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">            Up</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8"> 2</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> minutes</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8">  0</span></span>
+<span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">langfuse-web</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">   running/healthy</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">    Up</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8"> 2</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> minutes</span><span style="--shiki-light:#B5CEA8;--shiki-dark:#B5CEA8">  0</span></span>
 <span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">...</span></span>
 <span class="line"></span>
 <span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">core</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">  http://localhost:80/api/v1/auth/config</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">  ok</span></span>
@@ -1214,8 +1288,10 @@ command that regenerates one.</p>
 </div>
 </div>
 <div class="paragraph">
-<p>The table is <code>docker compose ps</code>; the lines under it are live probes. The core
-row proves the API answers, not merely that the container runs. As above, the
+<p>The table is <code>docker compose ps</code>; a <code>/healthy</code> suffix appears only on the
+services that define a Compose healthcheck, the Langfuse ones. The lines under
+it are live probes, and the core probe is what proves the API answers, not
+merely that the container runs. As above, the
 version and the timings are illustrative.</p>
 </div>
 </div>
@@ -1250,6 +1326,11 @@ and <code>src/object-storage.env</code> both carry.</p>
 </div>
 <div class="paragraph">
 <p><code>kumoss init</code> prints the addresses worth opening once the stack is up.</p>
+</div>
+<div class="paragraph">
+<p>To make your first request, continue with
+<a href="../../quickstart/#see-it-working" class="xref page">See it working</a> on the
+Quickstart page, which applies to both install paths.</p>
 </div>
 </div>
 </div>
@@ -1303,6 +1384,10 @@ each one holds and why.</p>
 <li>
 <p>Remove everything: <code>kumoss uninstall</code>, which stops the stack and deletes the
 managed home and its volumes.</p>
+</li>
+<li>
+<p>Look up any command&#8217;s options:
+<a href="../../reference/cli-commands/" class="xref page">CLI commands</a>.</p>
 </li>
 </ul>
 </div>
