@@ -1124,9 +1124,24 @@ world-readable and the <code>.env</code> files are not.</p></td>
 <div class="sect2">
 <h3 id="where-the-home-comes-from"><a class="anchor" href="#where-the-home-comes-from"></a>Where the home comes from</h3>
 <div class="paragraph">
-<p>The home is <code>~/.kumoss</code>, unless <code>KUMOSS_HOME</code> in the environment names
-another directory. No command takes a <code>--home</code> flag: one home per user is the
-supported setup.</p>
+<p>The root resolves in this order, first match wins:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p><code>KUMOSS_HOME</code> in the environment.</p>
+</li>
+<li>
+<p>The persisted pointer, written by an earlier release that accepted a <code>--home</code>.</p>
+</li>
+<li>
+<p><code>~/.kumoss</code>.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>No command takes a <code>--home</code> flag: one home per user is the supported setup.
+<code>KUMOSS_HOME</code> is how you pick another, and <code>kumoss uninstall</code> clears the pointer.</p>
 </div>
 </div>
 </div>

@@ -1187,8 +1187,10 @@ reads, so running it costs nothing.</p>
 <ol class="arabic">
 <li>
 <p><strong>LLM</strong> - one provider, or two to use a different vendor for the complex and
-the cheap model, with each provider&#8217;s credentials and its model strings.
-The form starts from what <code>config.yaml</code> already holds.</p>
+the lightweight model, with each provider&#8217;s credentials, its model strings and the
+sampling temperature. The form starts from what <code>config.yaml</code> already holds.
+The completion cap and the per-call timeout are not asked for:
+<code>llm.max_output_tokens</code> and <code>llm.timeout</code> keep the file&#8217;s values.</p>
 </li>
 <li>
 <p><strong>Git</strong> - the host, the username and the token used for pull requests. The
@@ -1229,10 +1231,15 @@ the <code>iac</code> container could not read, since it runs as uid <code>10001<
 <p>Then it offers to pull the images and start the stack.</p>
 </div>
 <div class="paragraph">
-<p>Two things the wizard does not ask about, and what it sets instead:</p>
+<p>What the wizard does not ask about, and what stands instead:</p>
 </div>
 <div class="ulist">
 <ul>
+<li>
+<p>the <strong>completion cap and the call timeout</strong> keep what <code>config.yaml</code> says —
+<code>llm.max_output_tokens</code> and <code>llm.timeout</code>, tuned there rather than asked
+about;</p>
+</li>
 <li>
 <p>the <strong>RustFS console</strong> is on, reachable at <a href="http://localhost:9001/rustfs/console/" class="bare">http://localhost:9001/rustfs/console/</a>
 and bound to loopback, with the keys the container itself defaults to;</p>
