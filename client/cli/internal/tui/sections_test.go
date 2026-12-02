@@ -384,3 +384,45 @@ func TestGitFormKeepsARecordedAuthor(t *testing.T) {
 		t.Errorf("author = %q <%q>, want it kept", s.Git.AuthorName, s.Git.AuthorEmail)
 	}
 }
+
+// The completion cap and the per-call timeout are config.yaml's to set. Not
+// asking leaves both pointers nil, which is what the renderer reads as "the
+// file's value stands"; only the temperature comes back from the form.
+func TestLLMKnobsLeaveTheLimitsToTheFile(t *testing.T) {
+	if !LLMLimitsFormHidden {
+		t.Skip("the limits are still asked for")
+	}
+	w, runs := stubWizard()
+	s := &state.State{}
+
+	if err := w.llmKnobsStep(s); err != nil {
+		t.Fatalf("llmKnobsStep returned %v", err)
+	}
+	if *runs != 1 {
+		t.Errorf("the settings form ran %d times, want 1", *runs)
+	}
+	if s.LLM.MaxOutputTokens != nil {
+		t.Errorf("max_output_tokens = %d, want it left to config.yaml", *s.LLM.MaxOutputTokens)
+	}
+	if s.LLM.Timeout != nil {
+		t.Errorf("timeout = %v, want it left to config.yaml", *s.LLM.Timeout)
+	}
+}
+
+// An install that recorded its own pair keeps it: the fields are not asked,
+// and the commit no longer touches them.
+func TestLLMKnobsKeepRecordedLimits(t *testing.T) {
+	w, _ := stubWizard()
+	tokens, timeout := 16000, 300.0
+	s := &state.State{LLM: state.LLM{MaxOutputTokens: &tokens, Timeout: &timeout}}
+
+	if err := w.llmKnobsStep(s); err != nil {
+		t.Fatalf("llmKnobsStep returned %v", err)
+	}
+	if s.LLM.MaxOutputTokens == nil || *s.LLM.MaxOutputTokens != 16000 {
+		t.Errorf("max_output_tokens = %v, want it kept", s.LLM.MaxOutputTokens)
+	}
+	if s.LLM.Timeout == nil || *s.LLM.Timeout != 300 {
+		t.Errorf("timeout = %v, want it kept", s.LLM.Timeout)
+	}
+}

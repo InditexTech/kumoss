@@ -106,7 +106,7 @@ world-readable and the `.env` files are not.
 The root resolves in this order, first match wins:
 
 . `KUMOSS_HOME` in the environment.
-. The persisted pointer, written by a previous `init` that was pointed elsewhere.
+. The persisted pointer, written by an earlier release that accepted a `--home`.
 . `~/.kumoss`.
 
 No command takes a `--home` flag: one home per user is the supported setup.
@@ -294,6 +294,26 @@ alone. `--purge` skips the confirmation.
 `uninstall` deletes the workspaces volume. Any Terraform state the stack holds
 locally goes with it.
 ====
+
+=== kumoss version
+
+Prints the CLI's own version and the stack tag it targets: the release version
+for a release build, else `KUMOSS_TAG`, else `main`. The tag is the one every
+download is pinned to, so it is the first thing to check when a generated file
+does not look like the repository you expect.
+
+=== kumoss help
+
+`kumoss help <command>` prints that command's help. `kumoss help --all` lists
+every command's own flags, grouped by command, which the per-command help
+cannot show in one screen.
+
+=== kumoss self-install
+
+Downloads `install.sh` and runs it, upgrading the binary in place without
+pasting the `curl | bash` line again. It verifies the archive checksum and
+replaces the binary exactly as the installer does, so it needs curl or wget on
+`PATH` for the same reason. Not supported on native Windows; use WSL2.
 
 == How the generated files are produced
 
