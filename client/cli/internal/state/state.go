@@ -29,9 +29,16 @@ type LLM struct {
 
 	// Pointers so "unset" and "zero" stay distinct: nil keeps the repo's value.
 	// As plain floats, temperature 0 read as "never asked" and was unreachable.
-	Temperature     *float64 `yaml:"temperature,omitempty" json:"temperature,omitempty"`             // → llm.temperature
-	MaxOutputTokens *int     `yaml:"max_output_tokens,omitempty" json:"max_output_tokens,omitempty"` // → llm.max_output_tokens
-	Timeout         *float64 `yaml:"timeout,omitempty" json:"timeout,omitempty"`                     // → llm.timeout
+	Temperature *float64 `yaml:"temperature,omitempty" json:"temperature,omitempty"` // → llm.temperature
+
+	// The completion cap and the per-call timeout. Not persisted, for the
+	// reason the commit author is not: the wizard does not ask for them, so
+	// config.yaml is where they are set. Recorded here, a value from an
+	// install that was asked would be loaded back and written over a file
+	// tuned by hand, and `kumoss run` would report the difference as drift
+	// whose named fix reopens a form that no longer has the fields.
+	MaxOutputTokens *int     `yaml:"-" json:"-"` // → llm.max_output_tokens
+	Timeout         *float64 `yaml:"-" json:"-"` // → llm.timeout
 
 	// → core/.env: provider credential vars keyed by ENV-VAR NAME (e.g.
 	Credentials map[string]string `yaml:"-" json:"-"`
