@@ -1427,9 +1427,8 @@ shows every container.</p>
 <h2 id="home"><a class="anchor" href="#home"></a>kumoss home</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>Prints the resolved home directory. It resolves, first match wins:
-<code>KUMOSS_HOME</code>, then the pointer file an earlier <code>init</code> wrote when it was
-pointed elsewhere, then <code>~/.kumoss</code>.</p>
+<p>Prints the managed home directory: <code>KUMOSS_HOME</code> when it is set, otherwise
+<code>~/.kumoss</code>.</p>
 </div>
 <div class="paragraph">
 <p><strong>Usage:</strong> <code>kumoss home</code></p>
@@ -1449,7 +1448,7 @@ pointed elsewhere, then <code>~/.kumoss</code>.</p>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Stops the stack with <code>docker compose down -v</code>, which deletes every data
-volume, then removes the managed home and the pointer file. The binary and
+volume, then removes the managed home. The binary and
 the pulled images stay.</p>
 </div>
 <div class="admonitionblock warning">
@@ -1565,8 +1564,7 @@ or <code>wget</code> on <code>PATH</code>. Not supported on native Windows; use 
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>KUMOSS_HOME</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Every command</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The managed home directory. Takes precedence over the pointer file and
-<code>~/.kumoss</code>. Each home runs as its own Compose project.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The managed home directory, instead of <code>~/.kumoss</code>.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>KUMOSS_TAG</code></p></td>

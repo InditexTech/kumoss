@@ -1610,16 +1610,12 @@ with Langfuse</a>.</p>
 </div>
 <div class="paragraph">
 <p>The CLI has no stop-only command. To stop the containers and keep your
-data, stop the Compose project the default home owns:</p>
+data, stop the CLI&#8217;s Compose project:</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="shiki highlight"><code data-lang="bash"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">docker</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> compose</span><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6"> -p</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> kumoss</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> down</span></span></span></code></pre>
 </div>
-</div>
-<div class="paragraph">
-<p>A home set with <code>KUMOSS_HOME</code> runs under its own project name; see
-<a href="../cli/how-it-works/#the-model" class="xref page">How the CLI works</a>.</p>
 </div></section><section class="docouture-tabs__panel" id="tabs-1-panel-2" role="tabpanel" aria-labelledby="tabs-1-tab-2" tabindex="0" data-tab-value="Installed manually"><div class="listingblock">
 <div class="content">
 <pre class="shiki highlight"><code data-lang="bash"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span style="--shiki-light:#DCDCAA;--shiki-dark:#DCDCAA">docker</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> compose</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> down</span><span style="--shiki-light:#6A9955;--shiki-dark:#6A9955">            # stop; named volumes are kept</span></span>

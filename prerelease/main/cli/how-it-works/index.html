@@ -1021,11 +1021,8 @@ command&#8217;s usage and options, see
 </div>
 <div class="paragraph">
 <p><strong>The home is the unit of installation.</strong> Everything belongs to one directory,
-<code>~/.kumoss</code> by default. Two homes are two independent stacks: their own
-answers, their own <code>.env</code> files, their own volumes. Each home runs under its own
-Compose project — <code>kumoss</code> for the default directory, <code>kumoss-&lt;hash&gt;</code> anywhere
-else — which is what keeps their containers and volumes apart. Point at another
-with <code>KUMOSS_HOME=&lt;dir&gt;</code>.</p>
+<code>~/.kumoss</code> by default: your answers, the generated files, and the Compose
+file the stack runs from.</p>
 </div>
 <div class="paragraph">
 <p><strong>The answers are stored in a file as the source of truth.</strong> <code>kumoss.yaml</code> records what you told
@@ -1126,24 +1123,9 @@ world-readable and the <code>.env</code> files are not.</p></td>
 <div class="sect2">
 <h3 id="where-the-home-comes-from"><a class="anchor" href="#where-the-home-comes-from"></a>Where the home comes from</h3>
 <div class="paragraph">
-<p>The root resolves in this order, first match wins:</p>
-</div>
-<div class="olist arabic">
-<ol class="arabic">
-<li>
-<p><code>KUMOSS_HOME</code> in the environment.</p>
-</li>
-<li>
-<p>The persisted pointer, written by a previous <code>init</code> that was pointed elsewhere.</p>
-</li>
-<li>
-<p><code>~/.kumoss</code>.</p>
-</li>
-</ol>
-</div>
-<div class="paragraph">
-<p>No command takes a <code>--home</code> flag: one home per user is the supported setup.
-<code>KUMOSS_HOME</code> is how you pick another, and <code>kumoss uninstall</code> clears the pointer.</p>
+<p>The home is <code>~/.kumoss</code>, unless <code>KUMOSS_HOME</code> in the environment names
+another directory. No command takes a <code>--home</code> flag: one home per user is the
+supported setup.</p>
 </div>
 </div>
 </div>
@@ -1285,10 +1267,7 @@ since <code>iac</code> runs as uid <code>10001</code> and a key readable only by
 pasted inline is written to <code>services/iac/.env</code> as <code>GOOGLE_CREDENTIALS</code>,
 compacted onto one line, and nothing is mounted. AWS static access keys are
 written the same way. The AWS named-profile method, which mounts the host&#8217;s
-<code>~/.aws</code>, is not offered by the wizard yet: an IAM Identity Center profile
-resolves its access token from a cache under the container&#8217;s own home, a path
-no <code>AWS_*</code> variable can move, so the profile would be read and then fail to
-authenticate.</p>
+<code>~/.aws</code>, is not offered by the wizard yet.</p>
 </div>
 </div>
 <div class="sect2">
@@ -1499,7 +1478,7 @@ when the stack first calls the provider, not by the wizard.</p>
 <code>dev</code>.</p>
 </li>
 <li>
-<p><strong>Which home?</strong> <code>kumoss home</code> - <code>KUMOSS_HOME</code> outranks a persisted pointer.</p>
+<p><strong>Which home?</strong> <code>kumoss home</code> prints the directory the CLI is using.</p>
 </li>
 <li>
 <p><strong>Do the files agree?</strong> <code>kumoss run</code> names the drift without writing or

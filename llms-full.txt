@@ -1587,13 +1587,11 @@ kumoss run         # start the stack again later
 kumoss uninstall   # stop, delete all volumes and the managed home
 ```
 
-The CLI has no stop-only command. To stop the containers and keep your data, stop the Compose project the default home owns:
+The CLI has no stop-only command. To stop the containers and keep your data, stop the CLI’s Compose project:
 
 ```
 docker compose -p kumoss down
 ```
-
-A home set with `KUMOSS_HOME` runs under its own project name; see [How the CLI works](../cli/how-it-works/#the-model).
 
 ```
 docker compose down            # stop; named volumes are kept
@@ -4454,7 +4452,7 @@ This page explains the CLI’s model, what the managed home contains, how the ge
 
 Three ideas explain almost everything the CLI does.
 
-**The home is the unit of installation.** Everything belongs to one directory, `~/.kumoss` by default. Two homes are two independent stacks: their own answers, their own `.env` files, their own volumes. Each home runs under its own Compose project — `kumoss` for the default directory, `kumoss-<hash>` anywhere else — which is what keeps their containers and volumes apart. Point at another with `KUMOSS_HOME=<dir>`.
+**The home is the unit of installation.** Everything belongs to one directory, `~/.kumoss` by default: your answers, the generated files, and the Compose file the stack runs from.
 
 **The answers are stored in a file as the source of truth.** `kumoss.yaml` records what you told the wizard. Every generated file is derived from it, and every command that checks the stack compares the files back against it. Edit a generated file by hand and `kumoss run` will notice the drift.
 
@@ -4478,13 +4476,7 @@ Three ideas explain almost everything the CLI does.
 
 ### Where the home comes from
 
-The root resolves in this order, first match wins:
-
-1. `KUMOSS_HOME` in the environment.
-2. The persisted pointer, written by a previous `init` that was pointed elsewhere.
-3. `~/.kumoss`.
-
-No command takes a `--home` flag: one home per user is the supported setup. `KUMOSS_HOME` is how you pick another, and `kumoss uninstall` clears the pointer.
+The home is `~/.kumoss`, unless `KUMOSS_HOME` in the environment names another directory. No command takes a `--home` flag: one home per user is the supported setup.
 
 ## The commands
 
@@ -4527,7 +4519,7 @@ A cloud credential that lives in a file — the Google Cloud service-account key
 
 The path you type is resolved before it is mounted: `~` and `$HOME` are the shell’s, and a compose volume source gets no shell, so the wizard expands them, makes the path absolute, and records the result in `kumoss.yaml`. A path with no file behind it would make Docker create an empty directory and mount that, so the wizard refuses one — and refuses a file the container could not read, since `iac` runs as uid `10001` and a key readable only by its owner needs a `chmod o+r` on the host.
 
-The exceptions are the credentials that are not files. A Google Cloud key pasted inline is written to `services/iac/.env` as `GOOGLE_CREDENTIALS`, compacted onto one line, and nothing is mounted. AWS static access keys are written the same way. The AWS named-profile method, which mounts the host’s `~/.aws`, is not offered by the wizard yet: an IAM Identity Center profile resolves its access token from a cache under the container’s own home, a path no `AWS_*` variable can move, so the profile would be read and then fail to authenticate.
+The exceptions are the credentials that are not files. A Google Cloud key pasted inline is written to `services/iac/.env` as `GOOGLE_CREDENTIALS`, compacted onto one line, and nothing is mounted. AWS static access keys are written the same way. The AWS named-profile method, which mounts the host’s `~/.aws`, is not offered by the wizard yet.
 
 ### Secrets are generated once
 
@@ -4597,7 +4589,7 @@ Being explicit about the boundary is part of the design:
 Then, in order:
 
 1. **Which binary ran?** `which kumoss && kumoss version` - a source build reports `dev`.
-2. **Which home?** `kumoss home` - `KUMOSS_HOME` outranks a persisted pointer.
+2. **Which home?** `kumoss home` prints the directory the CLI is using.
 3. **Do the files agree?** `kumoss run` names the drift without writing or starting anything.
 4. **What would it write?** `kumoss init --dry-run` - no side effects.
 5. **What does compose think?** `docker compose -f src/docker-compose.yml -f compose.override.yml config` from the home root is the only reliable answer to "is my mount there?".
@@ -7097,7 +7089,7 @@ kumoss logs -f --since 10m core iac
 
 ## kumoss home
 
-Prints the resolved home directory. It resolves, first match wins: `KUMOSS_HOME`, then the pointer file an earlier `init` wrote when it was pointed elsewhere, then `~/.kumoss`.
+Prints the managed home directory: `KUMOSS_HOME` when it is set, otherwise `~/.kumoss`.
 
 **Usage:** `kumoss home`
 
@@ -7109,7 +7101,7 @@ Kumoss home is set to: /home/me/.kumoss
 
 ## kumoss uninstall
 
-Stops the stack with `docker compose down -v`, which deletes every data volume, then removes the managed home and the pointer file. The binary and the pulled images stay.
+Stops the stack with `docker compose down -v`, which deletes every data volume, then removes the managed home. The binary and the pulled images stay.
 
 > **Warning**
 > The deleted volumes include the session database, the Langfuse
@@ -7160,7 +7152,7 @@ Downloads and runs the current installer, which upgrades the binary in place wit
 
 | Variable | Read by | Effect |
 | --- | --- | --- |
-| `KUMOSS_HOME` | Every command | The managed home directory. Takes precedence over the pointer file and `~/.kumoss`. Each home runs as its own Compose project. |
+| `KUMOSS_HOME` | Every command | The managed home directory, instead of `~/.kumoss`. |
 | `KUMOSS_TAG` | `init`, `status`, `doctor`, `version` | The stack tag a non-release build targets: `init` downloads `docker-compose.yml` at it. Ignored by release builds. |
 | `KUMOSS_VERSION` | The installer | The release to install. |
 | `KUMOSS_INSTALL_DIR` | The installer | Where the binary goes. |
@@ -16352,30 +16344,6 @@ OPENAI_API_KEY=placeholder-for-boot-validation
 
 ---
 
-# Prerequisites
-
-Source: https://inditextech.github.io/kumoss/stable/main/prerequisites/
-
-This page lists what the local Docker Compose deployment is for and what you need before following [Quickstart](../quickstart/).
-
-## When to use this deployment
-
-Use the Compose stack to evaluate Kumoss, develop on it, run demos, or test changes on a workstation or a throwaway virtual machine that only trusted people can reach.
-
-Do **not** use it for shared or production environments. As shipped it has no TLS, well-known default credentials for PostgreSQL, RustFS and the Langfuse console, and, unless you enable OIDC, **no authentication at all**: every request runs as a built-in local identity that holds the `devops` operation role and the panel `admin` role. It publishes ports 80 and 9000 on every interface of the host. For anything shared, read [Deploy to production](../guides/deploy-to-production/).
-
-## Requirements
-
-- Credentials for one LLM provider supported by LiteLLM. See [LLM providers and models](../reference/llm-providers/).
-- Cloud credentials for the cloud your OpenTofu/Terraform code targets: the variables your providers read to create and change the resources `plan` and `apply` manage. They are given to the IaC sidecar. See [Terraform providers](../reference/terraform-providers/).
-- A personal access token for your Git provider, with permission to push branches and open pull requests.
-- Git, and Docker Engine with Docker Compose v2.24 or later.
-- As a rough guideline, at least 8 GB RAM and 10 GB free disk.
-
-Separate state-backend credentials are **optional**. By default Kumoss manages Terraform state itself in the bundled object store, so the cloud credentials above are all the IaC sidecar needs. A second grant is required only if you set `storage.terraform_state_bucket` to `""` and let each target repository declare its own backend, in which case it must reach the store that repository’s `terraform { backend …​ }` block names. See [Configure state backends](../guides/configure-state-backends/).
-
----
-
 # Database schema
 
 Source: https://inditextech.github.io/kumoss/stable/main/reference/database-schema/
@@ -17363,6 +17331,30 @@ body: |
 - [Customize prompts](../../guides/customize-prompts/) to change a prompt, add a resource prompt, or write exception lists.
 - [Compliance policy](../compliance-policy/) for the contract of `general/policies/compliance` and the provider policies.
 - [Monitor with Langfuse](../../guides/monitor-with-langfuse/) for where Langfuse runs and how to log in.
+
+---
+
+# Prerequisites
+
+Source: https://inditextech.github.io/kumoss/stable/main/prerequisites/
+
+This page lists what the local Docker Compose deployment is for and what you need before following [Quickstart](../quickstart/).
+
+## When to use this deployment
+
+Use the Compose stack to evaluate Kumoss, develop on it, run demos, or test changes on a workstation or a throwaway virtual machine that only trusted people can reach.
+
+Do **not** use it for shared or production environments. As shipped it has no TLS, well-known default credentials for PostgreSQL, RustFS and the Langfuse console, and, unless you enable OIDC, **no authentication at all**: every request runs as a built-in local identity that holds the `devops` operation role and the panel `admin` role. It publishes ports 80 and 9000 on every interface of the host. For anything shared, read [Deploy to production](../guides/deploy-to-production/).
+
+## Requirements
+
+- Credentials for one LLM provider supported by LiteLLM. See [LLM providers and models](../reference/llm-providers/).
+- Cloud credentials for the cloud your OpenTofu/Terraform code targets: the variables your providers read to create and change the resources `plan` and `apply` manage. They are given to the IaC sidecar. See [Terraform providers](../reference/terraform-providers/).
+- A personal access token for your Git provider, with permission to push branches and open pull requests.
+- Git, and Docker Engine with Docker Compose v2.24 or later.
+- As a rough guideline, at least 8 GB RAM and 10 GB free disk.
+
+Separate state-backend credentials are **optional**. By default Kumoss manages Terraform state itself in the bundled object store, so the cloud credentials above are all the IaC sidecar needs. A second grant is required only if you set `storage.terraform_state_bucket` to `""` and let each target repository declare its own backend, in which case it must reach the store that repository’s `terraform { backend …​ }` block names. See [Configure state backends](../guides/configure-state-backends/).
 
 ---
 
@@ -19567,84 +19559,6 @@ The **Deployment Blocked** screen no longer opens when you continue to the pull 
 
 ---
 
-# Write a policy rule
-
-Source: https://inditextech.github.io/kumoss/stable/main/guides/write-a-policy-rule/
-
-The compliance policies hold your organization’s hard rules for infrastructure changes, such as "no public storage" or "only these regions", and Kumoss checks every generate round’s plan against them: the general policy, `general/policies/compliance`, on every round, and a provider’s policy, `<provider>/policies/compliance`, on the rounds whose root module declares that provider. This guide adds a rule to the Azure policy that stops storage accounts with public network access, tests it, and publishes it. The exact input and decision a policy works with are in [Compliance policy](../../reference/compliance-policy/).
-
-## Prerequisites
-
-- Access to Langfuse prompt management for your deployment; see [Customize prompts](../customize-prompts/).
-- Docker, to run the `openpolicyagent/opa:1.22.4-static` image, or OPA 1.22.4 installed locally. 1.22.4 is the version in the core image.
-- `orchestration.enable_compliance_checker` set to `true`, the shipped default; see [Configuration](../../reference/configuration/).
-- A rough idea of the plan JSON your engine produces with `terraform show -json` or `tofu show -json`.
-
-## How a rule works
-
-Each policy is one Rego module: `package kumoss.compliance` for the general policy, `package kumoss.providers.<provider>` for a provider’s. The general policy’s `critical_deletion` rule shows every part a rule needs:
-
-```
-package kumoss.compliance
-
-rules contains "critical_deletion" (1)
-
-deny contains finding if { (2)
-	some change in input.plan.resource_changes (3)
-	change.mode == "managed"
-	change.change.actions == ["delete"] (4)
-	finding := { (5)
-		"rule_id": "critical_deletion",
-		"severity": "critical",
-		"resource": change.address,
-		"message": sprintf(
-			"%s is destroyed without being recreated; standalone deletions are never allowed, even when requested.",
-			[change.address],
-		),
-	}
-}
-```
-
-| **1** | Registers the rule id, so the report lists the rule as passed when it finds nothing. |
-| --- | --- |
-| **2** | Adds a finding to `deny`, the set of blocking findings, for every case where all the lines in the body hold. `warn` works the same way but does not block. |
-| **3** | Loops over the plan’s resource changes. `input.plan` is the plan JSON, unchanged. |
-| **4** | The condition: the resource is destroyed and not recreated. |
-| **5** | The finding: a rule id, a severity (`error` or `critical`), the resource address, and a message for the user. |
-
-In Rego, the lines of a body are joined by "and": if any line is false or refers to a value that does not exist, the rule produces nothing for that change.
-
-## Steps
-
-1. Create a working folder with this layout: ``` policy-work/ ├── general.rego ├── azurerm.rego └── tests/ └── storage_test.rego ```
-2. In Langfuse, open `azurerm/policies/compliance`, and copy the text of the version your environment uses into `azurerm.rego`. Keep the existing rules: the policy is one module, and every new version replaces the whole text. Copy `general/policies/compliance` into `general.rego` the same way; you will not change it, but a round evaluates both together. A rule that concerns one provider’s resources goes in that provider’s policy, which only runs for modules that declare the provider. A rule that spans providers goes in the general policy. For a provider that has no policy yet, create its `<provider>/policies/compliance` prompt with `package kumoss.providers.<provider>`.
-3. Add your rule at the end of `azurerm.rego`: ``` rules contains "azurerm_storage_public_access" deny contains finding if { some change in input.plan.resource_changes change.mode == "managed" change.type == "azurerm_storage_account" change.change.after.public_network_access_enabled == true finding := { "rule_id": "azurerm_storage_public_access", "severity": "error", "resource": change.address, "message": sprintf("%s allows public network access; set public_network_access_enabled = false.", [change.address]), } } ``` Every policy sees the whole plan, so the rule matches on its own resource `type`. A deleted resource has no `after` values, so the rule only matches creates and updates. Prefix the rule id with the provider, as the shipped rules do.
-4. (Optional) To report something without blocking, add a rule to `warn` instead of `deny`. This one flags Azure resources without a `cost-center` tag: ``` rules contains "azurerm_cost_center_tag" warn contains finding if { some change in input.plan.resource_changes change.mode == "managed" startswith(change.type, "azurerm_") some action in change.change.actions action in {"create", "update"} tags := object.get(change.change.after, "tags", {}) not tags["cost-center"] finding := { "rule_id": "azurerm_cost_center_tag", "resource": change.address, "message": sprintf("%s has no cost-center tag.", [change.address]), } } ```
-5. Write a test for the rule in `tests/storage_test.rego`: ``` package kumoss.providers.azurerm_test import data.kumoss.providers.azurerm storage(public) := { "plan": {"resource_changes": [{ "address": "azurerm_storage_account.logs", "mode": "managed", "type": "azurerm_storage_account", "change": { "actions": ["create"], "after": {"public_network_access_enabled": public, "tags": {"cost-center": "analytics"}}, }, }]}, "kumoss": {"schema": "kumoss.compliance.input/v1", "providers": ["azurerm"]}, } test_public_storage_is_denied if { some finding in azurerm.deny with input as storage(true) finding.rule_id == "azurerm_storage_public_access" } test_private_storage_is_allowed if { count(azurerm.deny) == 0 with input as storage(false) } ```
-6. From `policy-work/`, run the tests: ``` docker run --rm -v "$PWD:/w:ro" -w /w \ openpolicyagent/opa:1.22.4-static test -v general.rego azurerm.rego tests ``` Every test reports `PASS` (timings omitted): ``` tests/storage_test.rego:18: data.kumoss.providers.azurerm_test.test_public_storage_is_denied: PASS tests/storage_test.rego:23: data.kumoss.providers.azurerm_test.test_private_storage_is_allowed: PASS -------------------------------------------------------------------------------- PASS: 2/2 ```
-7. Check the decision against a real plan from one of your root modules. Wrap its `show -json` in the input document and evaluate it the way the core does: ``` terraform show -json tfplan > plan.json jq '{plan: ., kumoss: {schema: "kumoss.compliance.input/v1", providers: ["azurerm"]}}' \ plan.json > input.json docker run --rm -i -v "$PWD:/w:ro" -w /w openpolicyagent/opa:1.22.4-static \ eval --stdin-input --strict-builtin-errors --format pretty \ -d general.rego -d azurerm.rego data.kumoss.providers.azurerm < input.json ``` Query `data.kumoss` instead to see the general policy’s decision too, as the core reads it. For a plan that creates a public storage account without a `cost-center` tag, the Azure policy’s decision contains: ``` { "deny": [ { "message": "azurerm_storage_account.logs allows public network access; set public_network_access_enabled = false.", "resource": "azurerm_storage_account.logs", "rule_id": "azurerm_storage_public_access", "severity": "error" } ], "rules": [ "azurerm_cost_center_tag", "azurerm_host_command", "azurerm_public_inbound", "azurerm_storage_public_access", "azurerm_subscription_owner" ], "warn": [ { "message": "azurerm_storage_account.logs has no cost-center tag.", "resource": "azurerm_storage_account.logs", "rule_id": "azurerm_cost_center_tag" } ] } ```
-8. Publish the rule: in Langfuse, create a new version of `azurerm/policies/compliance` with the full text of `azurerm.rego`, then move your environment’s label to it. The next generate round uses it. To roll back, move the label to the previous version. See [Change a prompt](../customize-prompts/#change-a-prompt). > **Warning** > One version serves every generate session of the environment > that the policy applies to: every session for the general policy, every > session whose module declares the provider for a provider policy. A > syntax error or a rule that fails at run time does not skip the policy: > it locks each of those rounds with `policy_unavailable` until the label > is on a working version. Move the label only after the tests pass.
-
-## Verify
-
-Send a request that creates a storage account with public network access. The round is locked, and **Why** on the **Deployment Blocked** screen lists `azurerm_storage_public_access` with a **policy** badge; see [If the session is locked](../merge-and-apply/#session-locked).
-
-## Things to keep in mind
-
-- **A rule sees the session’s targets only.** The plan is a `-target` plan, so a rule cannot reason about resources outside the session.
-- **Values known only after apply are not in `after`.** They are listed in `after_unknown`; a rule cannot check their final value.
-- **Never put attribute values in a message.** The plan JSON carries sensitive values unmasked, and messages end up in the compliance report, the session’s artifacts, and the notification. Name the resource address and the attribute instead.
-- **Keep rule ids stable.** They appear in reports, and they are what reviewers and users search for.
-- **Do not restate a rule in a prompt.** The guideline and resource prompts feed only the code generator, so a ban written there would be applied a second time, by a model, possibly differently from the policy; see [Change a compliance policy](../customize-prompts/#compliance-policy).
-- **Use the policies for conditions on the plan only.** Rules that depend on what the user asked for belong in the intent check; see [Intent check](../resolve-a-locked-session/#intent-check).
-
-## Next steps
-
-- [Compliance policy](../../reference/compliance-policy/) for the full input and decision contract, and every reason a policy can fail to evaluate.
-- [Resolve a locked session](../resolve-a-locked-session/) for what users see when your rule denies a plan.
-
----
-
 # Authorization sidecar API
 
 Source: https://inditextech.github.io/kumoss/stable/main/reference/api/authz/
@@ -19829,6 +19743,84 @@ The suite checks schema conformance of the responses — that valid requests pro
 
 - [Roles and permissions](../../roles-and-permissions/) for the roles that gate Kumoss itself.
 - [the `services` section](../../configuration/#config-services) of the configuration reference for enabling the sidecar and configuring `oidc.claims`.
+
+---
+
+# Write a policy rule
+
+Source: https://inditextech.github.io/kumoss/stable/main/guides/write-a-policy-rule/
+
+The compliance policies hold your organization’s hard rules for infrastructure changes, such as "no public storage" or "only these regions", and Kumoss checks every generate round’s plan against them: the general policy, `general/policies/compliance`, on every round, and a provider’s policy, `<provider>/policies/compliance`, on the rounds whose root module declares that provider. This guide adds a rule to the Azure policy that stops storage accounts with public network access, tests it, and publishes it. The exact input and decision a policy works with are in [Compliance policy](../../reference/compliance-policy/).
+
+## Prerequisites
+
+- Access to Langfuse prompt management for your deployment; see [Customize prompts](../customize-prompts/).
+- Docker, to run the `openpolicyagent/opa:1.22.4-static` image, or OPA 1.22.4 installed locally. 1.22.4 is the version in the core image.
+- `orchestration.enable_compliance_checker` set to `true`, the shipped default; see [Configuration](../../reference/configuration/).
+- A rough idea of the plan JSON your engine produces with `terraform show -json` or `tofu show -json`.
+
+## How a rule works
+
+Each policy is one Rego module: `package kumoss.compliance` for the general policy, `package kumoss.providers.<provider>` for a provider’s. The general policy’s `critical_deletion` rule shows every part a rule needs:
+
+```
+package kumoss.compliance
+
+rules contains "critical_deletion" (1)
+
+deny contains finding if { (2)
+	some change in input.plan.resource_changes (3)
+	change.mode == "managed"
+	change.change.actions == ["delete"] (4)
+	finding := { (5)
+		"rule_id": "critical_deletion",
+		"severity": "critical",
+		"resource": change.address,
+		"message": sprintf(
+			"%s is destroyed without being recreated; standalone deletions are never allowed, even when requested.",
+			[change.address],
+		),
+	}
+}
+```
+
+| **1** | Registers the rule id, so the report lists the rule as passed when it finds nothing. |
+| --- | --- |
+| **2** | Adds a finding to `deny`, the set of blocking findings, for every case where all the lines in the body hold. `warn` works the same way but does not block. |
+| **3** | Loops over the plan’s resource changes. `input.plan` is the plan JSON, unchanged. |
+| **4** | The condition: the resource is destroyed and not recreated. |
+| **5** | The finding: a rule id, a severity (`error` or `critical`), the resource address, and a message for the user. |
+
+In Rego, the lines of a body are joined by "and": if any line is false or refers to a value that does not exist, the rule produces nothing for that change.
+
+## Steps
+
+1. Create a working folder with this layout: ``` policy-work/ ├── general.rego ├── azurerm.rego └── tests/ └── storage_test.rego ```
+2. In Langfuse, open `azurerm/policies/compliance`, and copy the text of the version your environment uses into `azurerm.rego`. Keep the existing rules: the policy is one module, and every new version replaces the whole text. Copy `general/policies/compliance` into `general.rego` the same way; you will not change it, but a round evaluates both together. A rule that concerns one provider’s resources goes in that provider’s policy, which only runs for modules that declare the provider. A rule that spans providers goes in the general policy. For a provider that has no policy yet, create its `<provider>/policies/compliance` prompt with `package kumoss.providers.<provider>`.
+3. Add your rule at the end of `azurerm.rego`: ``` rules contains "azurerm_storage_public_access" deny contains finding if { some change in input.plan.resource_changes change.mode == "managed" change.type == "azurerm_storage_account" change.change.after.public_network_access_enabled == true finding := { "rule_id": "azurerm_storage_public_access", "severity": "error", "resource": change.address, "message": sprintf("%s allows public network access; set public_network_access_enabled = false.", [change.address]), } } ``` Every policy sees the whole plan, so the rule matches on its own resource `type`. A deleted resource has no `after` values, so the rule only matches creates and updates. Prefix the rule id with the provider, as the shipped rules do.
+4. (Optional) To report something without blocking, add a rule to `warn` instead of `deny`. This one flags Azure resources without a `cost-center` tag: ``` rules contains "azurerm_cost_center_tag" warn contains finding if { some change in input.plan.resource_changes change.mode == "managed" startswith(change.type, "azurerm_") some action in change.change.actions action in {"create", "update"} tags := object.get(change.change.after, "tags", {}) not tags["cost-center"] finding := { "rule_id": "azurerm_cost_center_tag", "resource": change.address, "message": sprintf("%s has no cost-center tag.", [change.address]), } } ```
+5. Write a test for the rule in `tests/storage_test.rego`: ``` package kumoss.providers.azurerm_test import data.kumoss.providers.azurerm storage(public) := { "plan": {"resource_changes": [{ "address": "azurerm_storage_account.logs", "mode": "managed", "type": "azurerm_storage_account", "change": { "actions": ["create"], "after": {"public_network_access_enabled": public, "tags": {"cost-center": "analytics"}}, }, }]}, "kumoss": {"schema": "kumoss.compliance.input/v1", "providers": ["azurerm"]}, } test_public_storage_is_denied if { some finding in azurerm.deny with input as storage(true) finding.rule_id == "azurerm_storage_public_access" } test_private_storage_is_allowed if { count(azurerm.deny) == 0 with input as storage(false) } ```
+6. From `policy-work/`, run the tests: ``` docker run --rm -v "$PWD:/w:ro" -w /w \ openpolicyagent/opa:1.22.4-static test -v general.rego azurerm.rego tests ``` Every test reports `PASS` (timings omitted): ``` tests/storage_test.rego:18: data.kumoss.providers.azurerm_test.test_public_storage_is_denied: PASS tests/storage_test.rego:23: data.kumoss.providers.azurerm_test.test_private_storage_is_allowed: PASS -------------------------------------------------------------------------------- PASS: 2/2 ```
+7. Check the decision against a real plan from one of your root modules. Wrap its `show -json` in the input document and evaluate it the way the core does: ``` terraform show -json tfplan > plan.json jq '{plan: ., kumoss: {schema: "kumoss.compliance.input/v1", providers: ["azurerm"]}}' \ plan.json > input.json docker run --rm -i -v "$PWD:/w:ro" -w /w openpolicyagent/opa:1.22.4-static \ eval --stdin-input --strict-builtin-errors --format pretty \ -d general.rego -d azurerm.rego data.kumoss.providers.azurerm < input.json ``` Query `data.kumoss` instead to see the general policy’s decision too, as the core reads it. For a plan that creates a public storage account without a `cost-center` tag, the Azure policy’s decision contains: ``` { "deny": [ { "message": "azurerm_storage_account.logs allows public network access; set public_network_access_enabled = false.", "resource": "azurerm_storage_account.logs", "rule_id": "azurerm_storage_public_access", "severity": "error" } ], "rules": [ "azurerm_cost_center_tag", "azurerm_host_command", "azurerm_public_inbound", "azurerm_storage_public_access", "azurerm_subscription_owner" ], "warn": [ { "message": "azurerm_storage_account.logs has no cost-center tag.", "resource": "azurerm_storage_account.logs", "rule_id": "azurerm_cost_center_tag" } ] } ```
+8. Publish the rule: in Langfuse, create a new version of `azurerm/policies/compliance` with the full text of `azurerm.rego`, then move your environment’s label to it. The next generate round uses it. To roll back, move the label to the previous version. See [Change a prompt](../customize-prompts/#change-a-prompt). > **Warning** > One version serves every generate session of the environment > that the policy applies to: every session for the general policy, every > session whose module declares the provider for a provider policy. A > syntax error or a rule that fails at run time does not skip the policy: > it locks each of those rounds with `policy_unavailable` until the label > is on a working version. Move the label only after the tests pass.
+
+## Verify
+
+Send a request that creates a storage account with public network access. The round is locked, and **Why** on the **Deployment Blocked** screen lists `azurerm_storage_public_access` with a **policy** badge; see [If the session is locked](../merge-and-apply/#session-locked).
+
+## Things to keep in mind
+
+- **A rule sees the session’s targets only.** The plan is a `-target` plan, so a rule cannot reason about resources outside the session.
+- **Values known only after apply are not in `after`.** They are listed in `after_unknown`; a rule cannot check their final value.
+- **Never put attribute values in a message.** The plan JSON carries sensitive values unmasked, and messages end up in the compliance report, the session’s artifacts, and the notification. Name the resource address and the attribute instead.
+- **Keep rule ids stable.** They appear in reports, and they are what reviewers and users search for.
+- **Do not restate a rule in a prompt.** The guideline and resource prompts feed only the code generator, so a ban written there would be applied a second time, by a model, possibly differently from the policy; see [Change a compliance policy](../customize-prompts/#compliance-policy).
+- **Use the policies for conditions on the plan only.** Rules that depend on what the user asked for belong in the intent check; see [Intent check](../resolve-a-locked-session/#intent-check).
+
+## Next steps
+
+- [Compliance policy](../../reference/compliance-policy/) for the full input and decision contract, and every reason a policy can fail to evaluate.
+- [Resolve a locked session](../resolve-a-locked-session/) for what users see when your rule denies a plan.
 
 ---
 
@@ -20677,6 +20669,87 @@ A `high` impact or a failed compliance check does not stop the round, it locks t
 
 ---
 
+# Remediate drift
+
+Source: https://inditextech.github.io/kumoss/stable/main/guides/remediate-drift/
+
+The Kumoss web application offers two drift modes: Partial Drift Remediation, for a specific set of resources you describe, and Full Drift Remediation, for the whole configuration in the root module path. They share the same prerequisites and workflow shape, and differ only in how targets are selected. This guide covers both.
+
+## Prerequisites
+
+- The `devops` operation role, assigned per user and checked by the API on every request. `devops` is above `developer`. See [Roles and permissions](../../reference/roles-and-permissions/) for the complete role matrix.
+- A repository URL and, the first time, the root module’s scopes and variable values, as covered in [Make a request](../make-a-request/). In the web application, both drift modes are shown disabled below `devops`, with the hint "Requires the devops operation role."
+
+## Partial drift remediation
+
+**Use case.** Someone changed resources outside Terraform (a console edit, a hotfix) and you want the code and state reconciled for a specific set of resources: "resolve the drift on the web security group".
+
+**Required inputs.** Repository URL and a **non-empty** request describing which resources to reconcile. The API rejects a partial drift request with an empty text.
+
+**Workflow.**
+
+1. **Filtering.** The request filter runs in drift mode: it accepts requests to resolve or scope drift and declines requests to create or modify infrastructure as an operation mismatch.
+2. **Prompt composition**, as in generate.
+3. **Target selection.** The target generator, in drift mode, derives Terraform targets from the request, the history, the selected resource prompts, and the `general/guidelines/targeting_policies` prompt.
+4. **Detect and remediate loop**, up to `orchestration.max_drift_reports` iterations (3 by default). The first iteration runs `init`, `validate` and `plan -out` on the targets; each later one reads the plan its predecessor’s last remediation cycle validated, and only plans for itself if that cycle produced nothing. Every iteration then runs `show -json` on the plan artifact, derives the drift from it, stores the drift report as an artifact (or the plan output, when the targets are already in sync), splits the drift into operations, drops the operations covered by the `<provider>/guidelines/drift_exceptions` rules of the module’s providers, groups the survivors in batches of `orchestration.drift_group_operations` (8), and runs a generate and validate cycle per group. When every operation is excluded the loop stops there: re-planning would only rediscover the same drift. `init` is submitted once per round — the initialized flag lives on the engine client built for that background run — and is re-run automatically when the engine’s output asks for `terraform init`, for example after a remediation cycle adds a provider or module block.
+5. **Report.** A `drift` JSON report with a summary, an outcome (`Succeeded`, `Partial`, `Failed`) and the remediated resources, plus two blocks that appear only when they apply: `unreconciled_drift` for drift the round could not fix and `whitelisted_exceptions` for drift left alone on purpose under the exception rules. The report generator derives the remediated resources from the branch’s own changes — it must call `diff_history` before reporting anything, and the diff is the only source it may name a remediated resource from. The two leftover blocks come from the round instead, not from the diff. Whitelisted exceptions do not lower the outcome: leaving them alone is the intended result, so a round that reconciled everything else still reports `Succeeded`.
+
+**Inspects existing IaC and state.** Yes; drift is computed from the plan against real state.
+
+**Targets.** Selected by the target generator from your description.
+
+**Artifacts and reports.** Drift reports and plans per iteration, code-change files, a `drift` JSON report, a pushed branch.
+
+**Plan pinned.** **No.** Drift sessions do not pin a plan, so apply on a drift-only session is accepted with `202`, and then the background round fails with `No reviewed plan is pinned for this session; run a generate or drift round before applying.` Take the "or drift" in that message with a pinch of salt — only a generate round pins a plan, so a drift round does not clear the error. That marks the **session** `FAILED`, not just the round, so it can no longer be continued, applied, or reused — only a new session will do.
+
+**Apply, pull requests, compliance, locks.** You can create a pull request from the branch. Drift rounds run no compliance check and never set the lock. Apply is unavailable until a generate round pins a plan. In the web application a drift session therefore ends at the pull-request merge: the merge button is labeled for merging only, and no apply is triggered afterwards.
+
+**Example.** "Resolve the drift on security group `sg-web-demo`; someone opened port 8080 in the console." Kumoss plans with `-target` on that security group, detects the extra ingress rule, and generates code that restores the declared rules. You review the drift report and open a pull request.
+
+**Limitations.**
+
+- No compliance check, no impact banner, no lock, no pinned plan.
+- Remediation is bounded by the iteration and group limits; leftover drift is reported in the report’s `unreconciled_drift` block and pulls the outcome down to `Partial`.
+- Drift covered by the providers' `drift_exceptions` rules is never remediated; it is reported separately in `whitelisted_exceptions`, with the rule that covers it, and does not lower the outcome.
+
+## Full drift remediation
+
+**Use case.** Reconcile the whole configuration in the root module path, for example after a period of manual changes.
+
+**Required inputs.** Repository URL and request text. The text is required by the API, is recorded as the round’s request and is given to the prompt compositor, but no filter runs on it and no targets are derived from it.
+
+**Workflow.** Identical to [partial drift remediation](#partial-drift-remediation) except that the request filter and the target generator are skipped: the plan runs with **no targets**, covering every resource in the configuration, and the same detect and remediate loop and `drift` report follow.
+
+**Inspects existing IaC and state.** Yes, the entire configuration.
+
+**Targets.** None; whole workspace.
+
+**Artifacts, plan pinning, apply, compliance, locks.** As for partial drift: artifacts and a `drift` report, no pinned plan, no compliance check, no lock, apply unavailable until a generate round pins a plan, and the web application ends the session at the pull-request merge.
+
+**Example.** "Reconcile everything in `envs/dev`." Kumoss plans the whole root, finds two drifted resources, generates the reconciling changes, and reports `Succeeded`.
+
+**Limitations.**
+
+- Large roots take longer and consume more model calls; the first detection pass plans the whole configuration, and so does every remediation cycle.
+- Drift covered by the providers' `drift_exceptions` rules is never remediated; it is reported separately in the report’s `whitelisted_exceptions` block, with the rule that covers it, and does not lower the outcome.
+- The report is written from the whole branch diff, so a session that runs several drift rounds sees each report attribute every change on the branch, including the ones an earlier round made.
+
+## Read the drift report
+
+A drift round’s **Report** tab shows a **Drift Summary**, an outcome (**Succeeded**, **Partial**, or **Failed**), and these sections:
+
+- **Remediated Resources**: each resource Kumoss reconciled, with the file, the change, and the reason.
+- **Drift Not Reconciled**: drift Kumoss could **not** fix, because the remediation ran out of iterations or the drift could not be read. Each entry gives the reason and what still differs. This is what makes an outcome **Partial**; act on it.
+- **Left Alone by Exception Rules**: drift Kumoss deliberately did not touch, because one of your platform’s drift exception rules covers it. Each entry names the change and quotes the rule. This is the intended behavior and does not lower the outcome, so a report can say **Succeeded** and still list entries here.
+
+The last two sections appear only when the round left drift behind. For the rest of the results screen, see [Read the results](../follow-a-session/#results).
+
+## Next steps
+
+- [Merge and apply](../merge-and-apply/) to open and merge the pull request; a drift session ends there.
+
+---
+
 # Monitor with Langfuse
 
 Source: https://inditextech.github.io/kumoss/stable/main/guides/monitor-with-langfuse/
@@ -20827,87 +20900,6 @@ Child observations are created after their work finishes, with a back-dated star
 **A session failed but its trace looks incomplete.** Expected: spans for work that raised are not exported. Use the session’s failure message and artifacts.
 
 **Traces from a different environment are mixed in.** The environment comes from `environment` in the core’s `config.yaml`; restart the core after changing it. Prompt labels follow the same value, so also read [A session stops without an error](../customize-prompts/#session-stops) before changing it on an existing deployment.
-
----
-
-# Remediate drift
-
-Source: https://inditextech.github.io/kumoss/stable/main/guides/remediate-drift/
-
-The Kumoss web application offers two drift modes: Partial Drift Remediation, for a specific set of resources you describe, and Full Drift Remediation, for the whole configuration in the root module path. They share the same prerequisites and workflow shape, and differ only in how targets are selected. This guide covers both.
-
-## Prerequisites
-
-- The `devops` operation role, assigned per user and checked by the API on every request. `devops` is above `developer`. See [Roles and permissions](../../reference/roles-and-permissions/) for the complete role matrix.
-- A repository URL and, the first time, the root module’s scopes and variable values, as covered in [Make a request](../make-a-request/). In the web application, both drift modes are shown disabled below `devops`, with the hint "Requires the devops operation role."
-
-## Partial drift remediation
-
-**Use case.** Someone changed resources outside Terraform (a console edit, a hotfix) and you want the code and state reconciled for a specific set of resources: "resolve the drift on the web security group".
-
-**Required inputs.** Repository URL and a **non-empty** request describing which resources to reconcile. The API rejects a partial drift request with an empty text.
-
-**Workflow.**
-
-1. **Filtering.** The request filter runs in drift mode: it accepts requests to resolve or scope drift and declines requests to create or modify infrastructure as an operation mismatch.
-2. **Prompt composition**, as in generate.
-3. **Target selection.** The target generator, in drift mode, derives Terraform targets from the request, the history, the selected resource prompts, and the `general/guidelines/targeting_policies` prompt.
-4. **Detect and remediate loop**, up to `orchestration.max_drift_reports` iterations (3 by default). The first iteration runs `init`, `validate` and `plan -out` on the targets; each later one reads the plan its predecessor’s last remediation cycle validated, and only plans for itself if that cycle produced nothing. Every iteration then runs `show -json` on the plan artifact, derives the drift from it, stores the drift report as an artifact (or the plan output, when the targets are already in sync), splits the drift into operations, drops the operations covered by the `<provider>/guidelines/drift_exceptions` rules of the module’s providers, groups the survivors in batches of `orchestration.drift_group_operations` (8), and runs a generate and validate cycle per group. When every operation is excluded the loop stops there: re-planning would only rediscover the same drift. `init` is submitted once per round — the initialized flag lives on the engine client built for that background run — and is re-run automatically when the engine’s output asks for `terraform init`, for example after a remediation cycle adds a provider or module block.
-5. **Report.** A `drift` JSON report with a summary, an outcome (`Succeeded`, `Partial`, `Failed`) and the remediated resources, plus two blocks that appear only when they apply: `unreconciled_drift` for drift the round could not fix and `whitelisted_exceptions` for drift left alone on purpose under the exception rules. The report generator derives the remediated resources from the branch’s own changes — it must call `diff_history` before reporting anything, and the diff is the only source it may name a remediated resource from. The two leftover blocks come from the round instead, not from the diff. Whitelisted exceptions do not lower the outcome: leaving them alone is the intended result, so a round that reconciled everything else still reports `Succeeded`.
-
-**Inspects existing IaC and state.** Yes; drift is computed from the plan against real state.
-
-**Targets.** Selected by the target generator from your description.
-
-**Artifacts and reports.** Drift reports and plans per iteration, code-change files, a `drift` JSON report, a pushed branch.
-
-**Plan pinned.** **No.** Drift sessions do not pin a plan, so apply on a drift-only session is accepted with `202`, and then the background round fails with `No reviewed plan is pinned for this session; run a generate or drift round before applying.` Take the "or drift" in that message with a pinch of salt — only a generate round pins a plan, so a drift round does not clear the error. That marks the **session** `FAILED`, not just the round, so it can no longer be continued, applied, or reused — only a new session will do.
-
-**Apply, pull requests, compliance, locks.** You can create a pull request from the branch. Drift rounds run no compliance check and never set the lock. Apply is unavailable until a generate round pins a plan. In the web application a drift session therefore ends at the pull-request merge: the merge button is labeled for merging only, and no apply is triggered afterwards.
-
-**Example.** "Resolve the drift on security group `sg-web-demo`; someone opened port 8080 in the console." Kumoss plans with `-target` on that security group, detects the extra ingress rule, and generates code that restores the declared rules. You review the drift report and open a pull request.
-
-**Limitations.**
-
-- No compliance check, no impact banner, no lock, no pinned plan.
-- Remediation is bounded by the iteration and group limits; leftover drift is reported in the report’s `unreconciled_drift` block and pulls the outcome down to `Partial`.
-- Drift covered by the providers' `drift_exceptions` rules is never remediated; it is reported separately in `whitelisted_exceptions`, with the rule that covers it, and does not lower the outcome.
-
-## Full drift remediation
-
-**Use case.** Reconcile the whole configuration in the root module path, for example after a period of manual changes.
-
-**Required inputs.** Repository URL and request text. The text is required by the API, is recorded as the round’s request and is given to the prompt compositor, but no filter runs on it and no targets are derived from it.
-
-**Workflow.** Identical to [partial drift remediation](#partial-drift-remediation) except that the request filter and the target generator are skipped: the plan runs with **no targets**, covering every resource in the configuration, and the same detect and remediate loop and `drift` report follow.
-
-**Inspects existing IaC and state.** Yes, the entire configuration.
-
-**Targets.** None; whole workspace.
-
-**Artifacts, plan pinning, apply, compliance, locks.** As for partial drift: artifacts and a `drift` report, no pinned plan, no compliance check, no lock, apply unavailable until a generate round pins a plan, and the web application ends the session at the pull-request merge.
-
-**Example.** "Reconcile everything in `envs/dev`." Kumoss plans the whole root, finds two drifted resources, generates the reconciling changes, and reports `Succeeded`.
-
-**Limitations.**
-
-- Large roots take longer and consume more model calls; the first detection pass plans the whole configuration, and so does every remediation cycle.
-- Drift covered by the providers' `drift_exceptions` rules is never remediated; it is reported separately in the report’s `whitelisted_exceptions` block, with the rule that covers it, and does not lower the outcome.
-- The report is written from the whole branch diff, so a session that runs several drift rounds sees each report attribute every change on the branch, including the ones an earlier round made.
-
-## Read the drift report
-
-A drift round’s **Report** tab shows a **Drift Summary**, an outcome (**Succeeded**, **Partial**, or **Failed**), and these sections:
-
-- **Remediated Resources**: each resource Kumoss reconciled, with the file, the change, and the reason.
-- **Drift Not Reconciled**: drift Kumoss could **not** fix, because the remediation ran out of iterations or the drift could not be read. Each entry gives the reason and what still differs. This is what makes an outcome **Partial**; act on it.
-- **Left Alone by Exception Rules**: drift Kumoss deliberately did not touch, because one of your platform’s drift exception rules covers it. Each entry names the change and quotes the rule. This is the intended behavior and does not lower the outcome, so a report can say **Succeeded** and still list entries here.
-
-The last two sections appear only when the round left drift behind. For the rest of the results screen, see [Read the results](../follow-a-session/#results).
-
-## Next steps
-
-- [Merge and apply](../merge-and-apply/) to open and merge the pull request; a drift session ends there.
 
 ---
 
