@@ -1,5 +1,6 @@
 = CLI quickstart
 :description: Install the kumoss CLI and go from an empty machine to a running Kumoss stack in one wizard, then open the web application.
+:page-tags: cli, install, video
 
 IMPORTANT: The `kumoss` CLI is for *local development only*. It starts the
 bundled single-machine Compose stack and is not intended for production use.
@@ -13,8 +14,34 @@ wizard, then starts the stack. This page goes from an empty machine to the
 running web application. For what the wizard does behind the scenes, see
 xref:main:cli/how-it-works.adoc[How the CLI works].
 
-TIP: The manual path is still supported and stays the reference:
-xref:main:quickstart.adoc[Quickstart] walks the same steps by hand.
+TIP: This is one of the two install paths. To compare it with writing the
+files by hand, see xref:main:quickstart.adoc#choose[Choose how to install];
+the manual steps stay supported and are the reference for every setting.
+
+== Watch the whole run
+
+The video below follows this page from the install line to a cleaned-up
+machine in two minutes: install, configure with the wizard, start the
+stack, make a first request in the browser, check the stack in Langfuse
+and from the terminal, and uninstall.
+
+video::kumoss-cli-install.webm[poster=kumoss-cli-install-poster.png,width=1280,height=720]
+
+.About this recording
+[%collapsible]
+====
+* *The terminal is a real run*, from `kumoss init` onward. The wizard and
+  the image pulls are sped up; the real first start took about five
+  minutes.
+* *The install step is recreated.* The recording starts at `kumoss init`,
+  so the `curl … | bash` line and its output are drawn from the strings
+  `install.sh` prints.
+* *The first request is a demo.* The IP address and the repository it
+  names are examples, not real infrastructure.
+* *Every credential is a placeholder*, the username is anonymized, and
+  the Langfuse trace contents are blurred. The `.env` files are never
+  shown, because they hold the generated bearer tokens.
+====
 
 == Prerequisites
 
@@ -49,7 +76,10 @@ curl -fsSL https://raw.githubusercontent.com/InditexTech/kumoss/main/install.sh 
 ----
 
 Re-running the script replaces the binary, so the same line is the upgrade and
-the downgrade; it never touches an existing stack.
+the downgrade; it never touches an existing stack. Once the CLI is
+installed, `kumoss self-install` downloads and runs the same script for you.
+
+The script supports Linux, macOS and Windows through WSL2, on amd64 or arm64.
 
 NOTE: The CLI ships in the 1.1.0 release. Earlier tags predate it, so pinning
 anything below that leaves you without a `kumoss` binary.
@@ -123,18 +153,15 @@ the `iac` container could not read, since it runs as uid `10001`.
 
 Then it offers to pull the images and start the stack.
 
-Three things the wizard does not ask about, and what it sets instead:
+Two things the wizard does not ask about, and what it sets instead:
 
 * the *RustFS console* is on, reachable at http://localhost:9001/rustfs/console/
   and bound to loopback, with the keys the container itself defaults to;
 * the *Langfuse keys* stay the development pair the bundled stack provisions.
   Langfuse creates a project's keys on its first start only, so a different
-  pair is copied from its UI and set in `core/.env` by hand;
-* *repository mapping* is off, so a request names its repository by full
-  `https://` URL. Turn the sidecar on in
-  `~/.kumoss/config/config.yaml` under `services.mapping.enabled`, with the
-  prefix in `~/.kumoss/src/services/mapping/.env` as
-  `MAPPING_PREFIX_IDENTIFIER`.
+  pair is copied from its UI and set in `core/.env` by hand.
+
+A request names its repository by its full `https://` URL.
 
 [NOTE]
 ====
@@ -157,17 +184,20 @@ kumoss status
 Kumoss 1.2.0 (stack main)
 
 SERVICE        STATE              UPTIME        RESTARTS
-core           running/healthy    Up 2 minutes  0
-core-db        running/healthy    Up 2 minutes  0
-iac            running/healthy    Up 2 minutes  0
+core           running            Up 2 minutes  0
+core-db        running            Up 2 minutes  0
+iac            running            Up 2 minutes  0
+langfuse-web   running/healthy    Up 2 minutes  0
 ...
 
 core  http://localhost:80/api/v1/auth/config  ok
 iac   http://localhost:80/iac/healthz         ok
 ----
 
-The table is `docker compose ps`; the lines under it are live probes. The core
-row proves the API answers, not merely that the container runs. As above, the
+The table is `docker compose ps`; a `/healthy` suffix appears only on the
+services that define a Compose healthcheck, the Langfuse ones. The lines under
+it are live probes, and the core probe is what proves the API answers, not
+merely that the container runs. As above, the
 version and the timings are illustrative.
 
 === 5. Open the application
@@ -189,6 +219,10 @@ The same stack also serves, on the host:
   and `src/object-storage.env` both carry.
 
 `kumoss init` prints the addresses worth opening once the stack is up.
+
+To make your first request, continue with
+xref:main:quickstart.adoc#see-it-working[See it working] on the
+Quickstart page, which applies to both install paths.
 
 == What just happened
 
@@ -224,3 +258,5 @@ each one holds and why.
 * Follow the logs: `kumoss logs -f core`.
 * Remove everything: `kumoss uninstall`, which stops the stack and deletes the
   managed home and its volumes.
+* Look up any command's options:
+  xref:main:reference/cli-commands.adoc[CLI commands].
