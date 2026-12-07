@@ -13,7 +13,7 @@ RUN CGO_ENABLED=0 GOBIN=/out go install \
 
 # Policy engine for the compliance check: the static build (no libc
 # dependency) from OPA's official image, pinned by digest.
-FROM openpolicyagent/opa:1.22.4-static@sha256:12cecac5a174368f7d3f09d3a19d040ebe0c91d576e520335ae7a985a26e39d3 AS opa
+FROM openpolicyagent/opa:1.23.0-static@sha256:5eda3af02ff7b2c5f12bbf893a5bdebfde3adb8d6338e7fcf1f37d90b819e88d AS opa
 
 FROM python:3.15-bookworm@sha256:6f060cab421d9509c6c6a6a7762c651baf03c3f1d0145befe16b688762b7fe81
 
