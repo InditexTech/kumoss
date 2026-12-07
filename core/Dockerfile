@@ -2,7 +2,7 @@ FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa
 
 # terraform-config-inspect has no binary releases: build it from a pinned
 # commit. Static (CGO off) so it runs on the bookworm base below.
-FROM golang:1.27-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS config-inspect
+FROM golang:1.27-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS config-inspect
 ARG TERRAFORM_CONFIG_INSPECT_VERSION=v0.0.0-20260904064934-75d64de68c31
 # Same extra CA roots as the runtime stage: the Go module proxy is fetched
 # over HTTPS too.
