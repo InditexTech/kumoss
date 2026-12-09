@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere entity permissions default configuration (group, role, scope, propagation).
+description: vSphere permissions binding identity-provider groups to a role on a VM folder or resource pool created in the same workspace; custom roles come from `role`.
 body: |
   # VMware vSphere Entity Permissions
 

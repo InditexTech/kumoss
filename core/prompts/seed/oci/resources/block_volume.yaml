@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Block Volume default configuration (encryption, backup, performance).
+description: OCI Block Volume attached to an instance, with VPU performance tier, backup policy (Bronze/Silver/Gold), in-transit encryption and optional cross-region replication; a customer-managed key uses `vault` and an `iam_policy` service policy.
 body: |
   # OCI Block Volume
 

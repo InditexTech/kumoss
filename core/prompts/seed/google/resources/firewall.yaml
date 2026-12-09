@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Firewall Rule default configuration (least-privilege, service-account targeting, priority, logging).
+description: 'VPC firewall rules (google_compute_firewall): ingress or egress rules scoped by service account or network tag, explicit protocols and ports, priority, and egress restriction with a deny-all plus allow rules.'
 body: |
   # GCP VPC Firewall Rule
 

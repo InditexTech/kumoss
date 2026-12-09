@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere content library default configuration (templates, publication, storage).
+description: vSphere content library (local, published or subscribed) on a shared datastore for distributing approved VM templates, OVF/OVA and ISO images.
 body: |
   # VMware vSphere Content Library
 

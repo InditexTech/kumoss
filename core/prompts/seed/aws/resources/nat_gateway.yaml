@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS NAT Gateway default configuration (public subnet, EIP, HA).
+description: NAT Gateway with dedicated Elastic IP in a public subnet, giving private subnets outbound internet access; one per AZ for high availability.
 body: |
   # AWS NAT Gateway
 

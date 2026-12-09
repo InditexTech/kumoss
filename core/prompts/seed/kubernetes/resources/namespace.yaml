@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes Namespace default configuration (labels, PSA, quotas, limit ranges, network policies).
+description: Namespace (kubernetes_namespace_v1) with standard and Pod Security Admission labels. For a new production namespace, also select `resource_quota`, `limit_range` and `network_policy` (default-deny plus DNS egress).
 body: |
   # Kubernetes Namespace
 

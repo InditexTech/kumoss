@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI dynamic group default configuration (matching rules, root compartment, home region).
+description: OCI dynamic group with matching rules for instance or resource principals (instances, functions, databases, schedulers) so workloads can call OCI APIs. Usually also select `iam_policy` to grant its access.
 body: |
   # OCI Dynamic Group
 

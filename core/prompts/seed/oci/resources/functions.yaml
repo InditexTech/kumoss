@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Functions default configuration (application, function, networking, IAM).
+description: OCI Functions (serverless) application and functions in a private subnet with images from OCIR. Also select `dynamic_group` and `iam_policy`; outbound internet access uses a `nat_gateway`.
 body: |
   # OCI Functions
 

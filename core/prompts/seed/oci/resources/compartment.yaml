@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI compartment default configuration (hierarchy, home region, deletion behaviour, quotas).
+description: OCI IAM compartment under the target (or, on request, root) compartment, with delete protection and an optional quota for non-production; use when the request asks for a new compartment.
 body: |
   # OCI Compartment
 

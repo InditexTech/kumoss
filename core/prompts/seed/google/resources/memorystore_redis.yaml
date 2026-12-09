@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Memorystore for Redis default configuration (tier, private access, AUTH, TLS, persistence, maintenance).
+description: 'Memorystore for Redis instance (google_redis_instance): tier and size, private VPC connectivity, AUTH and in-transit encryption, Redis version and weekly maintenance window; Redis Cluster or Valkey on request.'
 body: |
   # GCP Memorystore for Redis
 

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Private Endpoint default configuration (dedicated subnet, service connection, DNS zone group).
+description: Private endpoint connecting a PaaS resource (storage, Key Vault, ACR, Service Bus, OpenAI, PostgreSQL, Cosmos DB, ...) into the snet-pe subnet with DNS zone group registration. Also select `private_dns_zone`.
 body: |
   # Azure Private Endpoint
 

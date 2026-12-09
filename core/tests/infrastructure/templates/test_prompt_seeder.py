@@ -167,6 +167,57 @@ def test_a_stale_chat_seed_is_updated_as_a_chat_prompt(tmp_path: Path):
     )
 
 
+RESOURCE = "aws/resources/vpc"
+CONFIG = {"description": "A VPC"}
+
+
+def _seed_resource(tmp_path: Path, langfuse: FakeLangfuse) -> None:
+    seed = tmp_path / "aws" / "resources" / "vpc.yaml"
+    seed.parent.mkdir(parents=True, exist_ok=True)
+    seed.write_text(f"body: {BODY}\ndescription: A VPC\n", encoding="utf-8")
+    asyncio.run(PromptSeeder(tmp_path, langfuse.client()).ensure_seeded())
+
+
+def test_a_resource_template_is_created_with_its_description(tmp_path: Path):
+    langfuse = FakeLangfuse()
+
+    _seed_resource(tmp_path, langfuse)
+
+    assert langfuse.prompts[RESOURCE][0].config == CONFIG
+
+
+def test_a_seed_whose_config_differs_is_updated(tmp_path: Path):
+    langfuse = FakeLangfuse()
+    langfuse.add(RESOURCE, BODY, (*ENVS, "seed"), config={"description": "old"})
+
+    _seed_resource(tmp_path, langfuse)
+
+    assert langfuse.writes == [("create", RESOURCE, (*ENVS, "seed"))]
+    pushed = langfuse.prompts[RESOURCE][-1]
+    assert (pushed.body, pushed.config) == (BODY, CONFIG)
+
+
+def test_labels_join_a_latest_version_only_when_its_config_matches(tmp_path: Path):
+    # Same text as the seed but no description: not the seed's version.
+    langfuse = FakeLangfuse()
+    langfuse.add(RESOURCE, "old body", (*ENVS, "seed"), config=CONFIG)
+    langfuse.add(RESOURCE, BODY)
+
+    _seed_resource(tmp_path, langfuse)
+
+    assert langfuse.writes == [("create", RESOURCE, (*ENVS, "seed"))]
+    assert langfuse.labels(RESOURCE)["seed"] == 3
+
+
+def test_an_up_to_date_resource_template_is_left_alone(tmp_path: Path):
+    langfuse = FakeLangfuse()
+    langfuse.add(RESOURCE, BODY, (*ENVS, "seed"), config=CONFIG)
+
+    _seed_resource(tmp_path, langfuse)
+
+    assert langfuse.writes == []
+
+
 def test_a_refused_key_pair_fails_at_once_and_says_so(tmp_path: Path):
     langfuse = FakeLangfuse()
     langfuse.fail = lambda _: httpx.Response(401, json={"message": "Unauthorized"})

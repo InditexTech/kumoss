@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Storage Account default configuration (encryption, networking, lifecycle).
+description: 'Azure Storage account (StorageV2: blob, file, queue, table) with firewall rules, versioning and soft-delete retention. Reached privately: also select `private_endpoint` and `private_dns_zone`.'
 body: |
   # Azure Storage Account
 

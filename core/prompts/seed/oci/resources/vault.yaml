@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Vault default configuration (vault type, master encryption key, secrets).
+description: OCI Vault (KMS) with master encryption keys (AES, RSA/ECDSA, HSM or software) and secrets for passwords, API keys and customer-managed encryption.
 body: |
   # OCI Vault
 

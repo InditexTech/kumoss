@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes ConfigMap default configuration (data, immutability, volume mounts, rollout triggers).
+description: ConfigMap (kubernetes_config_map_v1) for non-sensitive configuration (key-value pairs or files) consumed as environment variables or volumes, optionally immutable, with checksum-triggered workload rollouts.
 body: |
   # Kubernetes ConfigMap
 

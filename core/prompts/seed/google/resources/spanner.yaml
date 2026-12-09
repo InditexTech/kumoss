@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Cloud Spanner default configuration (instance, edition, database, protection, backup).
+description: 'Cloud Spanner instance, database and backup schedule: regional or multi-region configuration, edition, processing units or autoscaling, GoogleSQL or PostgreSQL dialect, drop protection and point-in-time recovery.'
 body: |
   # GCP Cloud Spanner
 

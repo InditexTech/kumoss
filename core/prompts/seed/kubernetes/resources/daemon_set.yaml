@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes DaemonSet default configuration (node-level agents, tolerations, update strategy, host access).
+description: 'DaemonSet (kubernetes_daemon_set_v1) for per-node agents such as log collectors, monitoring agents or network plugins: node targeting, tolerations, rolling updates, host access for node agents. Also select `service` when exposed by a Service.'
 body: |
   # Kubernetes DaemonSet
 

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere DRS per-VM override default configuration (automation level, used sparingly).
+description: vSphere per-VM DRS override (partially automated or manual) to control migration of a specific VM, e.g. latency-sensitive workloads.
 body: |
   # VMware vSphere DRS VM Override
 

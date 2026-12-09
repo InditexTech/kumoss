@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure managed data disk default configuration (SKU, zones, encryption, attachment, resizing).
+description: 'Azure managed data disk (azurerm_managed_disk) and its VM attachment: disk type, zone, size, caching, encryption.'
 body: |
   # Azure Managed Disk
 

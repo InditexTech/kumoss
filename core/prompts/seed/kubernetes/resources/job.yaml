@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes Job default configuration (retries, deadlines, TTL cleanup, completion waiting, replacement).
+description: 'Job (kubernetes_job_v1) for one-off, run-to-completion tasks: retries, deadlines, TTL cleanup, and waiting for completion during apply. Recurring tasks use `cron_job` instead.'
 body: |
   # Kubernetes Job
 

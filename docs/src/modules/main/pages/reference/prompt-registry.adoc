@@ -128,10 +128,12 @@ with `Duplicate qualified name ...`.
 |The prompt text, usually Markdown. Stored as a Langfuse *text* prompt.
 
 |`description`
-|No
+|For resource prompts
 |String
 |The commit message of each version the seeder creates, shown in the
-Langfuse version history.
+Langfuse version history. For a resource prompt it is also stored as
+`description` in the version's config: say what the resource is and
+when to select it, naming in backticks any other template it needs.
 |===
 
 Every shipped seed provides both keys and starts with the repository's
@@ -168,17 +170,20 @@ have been initialized, the seeder:
 . If the prompt does not exist, creates it as a text prompt whose first
   version carries every `environment` value as a label (`development`,
   `staging`, and `production`) plus `seed`.
-. If the text of the `seed` version differs from the seed file, creates
-  a new version with the seed's text and moves to it, in one request,
+. If the text or config of the `seed` version differs from the seed
+  file, creates a new version with the seed's text and config and moves
+  to it, in one request,
   every environment label that is still on the `seed` version, together
   with `seed`. A label on any other version, or a label you removed, is
-  left alone. If the latest version already holds the seed's text
-  because you saved it by hand, the labels move to it instead of to a
+  left alone. If the latest version already holds the seed's text and
+  config because you saved it by hand, the labels move to it instead of to a
   copy.
 . Logs `Prompt seeding complete: N created, M updated, K unchanged`.
 
-Only the text counts: the seeder compares the `seed` version's text
-with the seed file and ignores its config and commit message.
+Only the text and config count: the seeder compares the `seed`
+version's text and config with the seed file and ignores its commit
+message. A seed's config is empty except for a resource prompt's
+`description`.
 
 What this means in practice:
 
@@ -452,7 +457,7 @@ A resource prompt, `core/prompts/seed/aws/resources/s3_bucket.yaml`
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS S3 Bucket default configuration (encryption, versioning, public access, lifecycle, logging).
+description: Amazon S3 bucket (object storage) with encryption, versioning, public access block, lifecycle rules, access logging, and optional replication.
 body: |
   # AWS S3 Bucket
 

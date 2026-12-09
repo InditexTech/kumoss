@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS Elastic Load Balancing default configuration (ALB/NLB, target groups, listeners, TLS, access logs, WAF).
+description: Elastic Load Balancing Application (ALB) or Network (NLB) load balancer with listeners, TLS, target groups, health checks, and access logs. An internet-facing ALB in production also needs `waf_web_acl` (non-production only on request; never for NLBs).
 body: |
   # AWS Load Balancer
 

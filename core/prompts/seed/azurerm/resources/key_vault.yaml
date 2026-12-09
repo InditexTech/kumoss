@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Key Vault default configuration (security, networking, lifecycle).
+description: 'Azure Key Vault for secrets, keys and certificates: Standard SKU, RBAC authorization, purge protection, firewall or private-only access. Reached privately: also select `private_endpoint` and `private_dns_zone`.'
 body: |
   # Azure Key Vault
 

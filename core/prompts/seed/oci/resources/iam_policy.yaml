@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI IAM Policy default configuration (statements, compartment scope, home region).
+description: OCI IAM policy with compartment- or tenancy-scoped statements granting groups, dynamic groups or services (e.g. customer-managed key use) least-privilege access. Compute workloads also need `dynamic_group`.
 body: |
   # OCI IAM Policy
 
