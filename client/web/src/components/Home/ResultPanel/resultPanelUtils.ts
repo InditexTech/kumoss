@@ -2,9 +2,10 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import type { TerraformChange, TerraformReport } from "@/types";
+import type { ComplianceSeverity, TerraformChange, TerraformReport } from "@/types";
 
 export type FilterId = "all" | "create" | "update" | "delete" | "recreate";
+export type SeverityFilterId = "all" | ComplianceSeverity;
 export type DetailView = "impact" | "costs" | "change" | null;
 
 export const FILTERS: { id: FilterId; label: string }[] = [
@@ -13,6 +14,14 @@ export const FILTERS: { id: FilterId; label: string }[] = [
   { id: "update", label: "Updated" },
   { id: "delete", label: "Deleted" },
   { id: "recreate", label: "Recreated" },
+];
+
+export const SEVERITY_FILTERS: { id: SeverityFilterId; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "critical", label: "Critical" },
+  { id: "error", label: "Error" },
+  { id: "warning", label: "Warning" },
+  { id: "info", label: "Info" },
 ];
 
 export function getLevelLabel(level: string): string {

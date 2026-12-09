@@ -9,7 +9,7 @@ import React, { useEffect } from "react";
 import { useSession } from "@/contexts/SessionContext";
 import { renderWithProviders } from "@/test/render";
 import ResultPanel from "./ResultPanel";
-import type { TerraformReport } from "@/types";
+import type { ComplianceReport, TerraformReport } from "@/types";
 
 vi.mock("@/components/ui/CodeBlock/CodeBlock", () => ({
   default: ({ code, files }: { code?: string; files?: Record<string, string> }) => (
@@ -407,5 +407,120 @@ describe("ResultPanel plan targets", () => {
       screen.getByText("No terraform plan available to display."),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Targets/)).toBeNull();
+  });
+});
+
+describe("ResultPanel policy tab", () => {
+  const mockComplianceReport: ComplianceReport = {
+    passed: false,
+    violations: [
+      {
+        rule_id: "command_execution",
+        severity: "error",
+        resource: "module.gcp_whitelist.data.external.python_output",
+        message: "runs a program on every plan; use a native data source.",
+        suggested_fix: null,
+        source: "opa",
+      },
+      {
+        rule_id: "provider_version_pin",
+        severity: "warning",
+        resource: null,
+        message: "Provider google is constrained to exact version.",
+        suggested_fix: null,
+        source: "opa",
+      },
+    ],
+    summary: "Blocked by the compliance policy: 1 finding.",
+    checked_rules: [
+      "command_execution",
+      "critical_deletion",
+      "provider_version_pin",
+    ],
+    policy_revisions: ["general/policies/compliance@1"],
+  };
+
+  it("renders the policy tab button", () => {
+    renderResultPanel(undefined, { terraform_report: mockReport });
+    expect(screen.getByRole("button", { name: "Policy" })).toBeInTheDocument();
+  });
+
+  it("shows the policy summary card when the tab is active", () => {
+    renderResultPanel(
+      { tab: "policy" },
+      { compliance_report: mockComplianceReport },
+    );
+
+    expect(screen.getByText("Policy Summary")).toBeInTheDocument();
+    expect(screen.getByText("Failed")).toBeInTheDocument();
+    expect(screen.getByText("Blocked by the compliance policy: 1 finding.")).toBeInTheDocument();
+  });
+
+  it("renders violations sorted by severity", () => {
+    renderResultPanel(
+      { tab: "policy" },
+      { compliance_report: mockComplianceReport },
+    );
+
+    expect(
+      screen.getByText("runs a program on every plan; use a native data source."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Provider google is constrained to exact version."),
+    ).toBeInTheDocument();
+  });
+
+  it("filters violations by severity", async () => {
+    const user = userEvent.setup();
+    renderResultPanel(
+      { tab: "policy" },
+      { compliance_report: mockComplianceReport },
+    );
+
+    expect(screen.getByRole("button", { name: /^Error/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Warning/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Error/ }));
+    expect(
+      screen.getByText("runs a program on every plan; use a native data source."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Provider google is constrained to exact version."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the passed badge when compliance passes", () => {
+    renderResultPanel(
+      { tab: "policy" },
+      {
+        compliance_report: {
+          ...mockComplianceReport,
+          passed: true,
+          violations: [],
+        },
+      },
+    );
+
+    expect(screen.getByText("Policy Summary")).toBeInTheDocument();
+    expect(screen.getByText("Passed")).toBeInTheDocument();
+  });
+
+  it("shows empty state when no compliance report exists", () => {
+    renderResultPanel({ tab: "policy" });
+    expect(
+      screen.getByText("No policy report available."),
+    ).toBeInTheDocument();
+  });
+
+  it("switches to the policy tab on click", async () => {
+    const user = userEvent.setup();
+    renderResultPanel(undefined, {
+      terraform_report: mockReport,
+      compliance_report: mockComplianceReport,
+    });
+
+    await user.click(screen.getByRole("button", { name: "Policy" }));
+    expect(screen.getByText("Policy Summary")).toBeInTheDocument();
+    expect(screen.getByText("Failed")).toBeInTheDocument();
   });
 });

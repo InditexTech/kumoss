@@ -37,10 +37,11 @@
   --badge-ring: light-dark(transparent, rgba(125, 211, 252, 0.32));
 }
 
-/* ─── Orange (update / partial) ─── */
+/* ─── Orange (update / partial / warning) ─── */
 .update,
 .updated,
-.partial {
+.partial,
+.warning {
   background-color: light-dark(var(--color-update), rgba(251, 146, 60, 0.15));
   color: light-dark(var(--color-update-bg), #fdba74);
   --badge-ring: light-dark(transparent, rgba(253, 186, 116, 0.32));
@@ -54,11 +55,13 @@
   --badge-ring: light-dark(transparent, rgba(216, 180, 254, 0.32));
 }
 
-/* ─── Red (delete / failed) ─── */
+/* ─── Red (delete / failed / critical / error) ─── */
 .delete,
 .deleted,
 .failed,
-.not_imported {
+.not_imported,
+.critical,
+.error {
   background-color: light-dark(var(--color-delete), rgba(248, 113, 113, 0.16));
   color: light-dark(var(--color-delete-bg), #fca5a5);
   --badge-ring: light-dark(transparent, rgba(252, 165, 165, 0.35));
@@ -71,11 +74,12 @@
   --badge-ring: light-dark(transparent, rgba(252, 165, 165, 0.5));
 }
 
-/* ─── Neutral (started / generating / no change) ─── */
+/* ─── Neutral (started / generating / no change / info) ─── */
 .started,
 .generating,
 .no_change,
 .untracked,
+.info,
 .default {
   background-color: light-dark(var(--color-started-bg), rgba(255, 255, 255, 0.08));
   color: light-dark(var(--color-neutral-text), rgba(255, 255, 255, 0.78));

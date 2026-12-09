@@ -28,7 +28,10 @@ const Footer = () => {
   const providerNames = (session.providers ?? []).map((p) => p.name);
 
   const hasContent =
-    !!session.first_query || providerNames.length > 0 || !!repoUri || !!rootPath;
+    !!session.first_query ||
+    providerNames.length > 0 ||
+    !!repoUri ||
+    !!rootPath;
 
   if (isTimelineMode) {
     return (
@@ -81,16 +84,6 @@ const Footer = () => {
                 {rootPath}
               </Typography>
             </Tooltip>
-          </div>
-        )}
-        {providerNames.length > 0 && (
-          <div className={styles.containerUnitIcon}>
-            <ProviderList
-              providers={providerNames}
-              variant="icons"
-              empty={null}
-              className={styles.providerBadge}
-            />
           </div>
         )}
       </div>

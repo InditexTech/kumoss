@@ -40,6 +40,10 @@ const VARIANT_CLASS: Record<string, string | undefined> = {
   uncompleted: styles.partial,
   no_change: styles.no_change,
   untracked: styles.untracked,
+  critical: styles.critical,
+  error: styles.error,
+  warning: styles.warning,
+  info: styles.info,
 };
 
 export default function StatusBadge({ variant, label, className }: StatusBadgeProps) {

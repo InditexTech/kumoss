@@ -1,0 +1,114 @@
+/*
+ * SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+.filterBar {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 0;
+}
+
+.filterTab {
+  background: none;
+  border: none;
+  padding: 8px 0 10px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.15s ease;
+  white-space: nowrap;
+}
+
+.filterTab:hover {
+  color: var(--color-text-secondary);
+}
+
+.filterTabActive {
+  color: var(--color-heading);
+  border-bottom-color: var(--color-heading);
+}
+
+.filterCount {
+  vertical-align: super;
+  margin-left: 2px;
+  opacity: 0.7;
+}
+
+.violationsTable {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+
+.violationEntry {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.violationRow {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: 16px;
+  align-items: start;
+  padding: 16px 0;
+  min-height: 48px;
+}
+
+.violationContent {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.violationHeader {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ruleId {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.source {
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: var(--color-text-muted);
+  letter-spacing: 0.08em;
+  padding: 0 6px;
+  text-transform: uppercase;
+}
+
+.resource {
+  color: var(--color-text-muted);
+  font-family: "Monaco", "Menlo", "Ubuntu Mono", monospace;
+  font-size: 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.message {
+  color: var(--color-text-body);
+  margin: 0;
+}
+
+.suggestedFix {
+  color: var(--color-text-muted);
+  margin: 4px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--color-border);
+}
+
+/* ─── Responsive ─── */
+
+@media screen and (max-width: 1200px) {
+  .violationRow {
+    grid-template-columns: 90px 1fr;
+    gap: 8px;
+  }
+}

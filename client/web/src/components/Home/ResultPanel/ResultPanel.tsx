@@ -17,7 +17,11 @@ import {
   hasStructuredCosts,
   reportStatusVariant,
 } from "./resultPanelUtils";
-import type { DetailView, FilterId } from "./resultPanelUtils";
+import type {
+  DetailView,
+  FilterId,
+  SeverityFilterId,
+} from "./resultPanelUtils";
 import {
   PotentialImpactCard,
   ImpactDetail,
@@ -41,13 +45,15 @@ import {
 } from "./ImportReport/ImportReport";
 import type { ImportFilterId } from "./ImportReport/ImportReport";
 import { ApplyRecommendations } from "./ApplyReport/ApplyReport";
+import { ComplianceRules } from "./ComplianceReport/ComplianceReport";
+import ViolationsTable from "./ViolationsTable/ViolationsTable";
 import styles from "./ResultPanel.module.css";
 
 const TAB_FADE_MS = 300;
 const VALID_DETAILS: DetailView[] = ["impact", "costs", "change"];
 const LABELS_TARGETS = STRINGS.sessions.artifactTargets;
 
-export type TabId = "plan" | "code" | "report";
+export type TabId = "plan" | "code" | "report" | "policy";
 
 interface ResultPanelProps {
   tab?: TabId;
@@ -62,6 +68,7 @@ export default function ResultPanel({
   const [internalTab, setInternalTab] = useState<TabId>("report");
   const [activeFilter, setActiveFilter] = useState<FilterId>("all");
   const [importFilter, setImportFilter] = useState<ImportFilterId>("all");
+  const [policyFilter, setPolicyFilter] = useState<SeverityFilterId>("all");
   const [selectedFile, setSelectedFile] = useState("");
   const [targetsOpen, setTargetsOpen] = useState(true);
 
@@ -137,28 +144,39 @@ export default function ResultPanel({
     (typeof report?.summary === "string" ? report.summary : undefined);
 
   const selectedChange = useMemo(() => {
-    if (activeDetail !== "change" || !resourceParam || !report?.detailed_changes) return null;
-    return report.detailed_changes.find((c) => c.name === resourceParam) ?? null;
+    if (
+      activeDetail !== "change" ||
+      !resourceParam ||
+      !report?.detailed_changes
+    )
+      return null;
+    return (
+      report.detailed_changes.find((c) => c.name === resourceParam) ?? null
+    );
   }, [activeDetail, resourceParam, report?.detailed_changes]);
 
   const selectedDriftResource = useMemo(() => {
-    if (activeDetail !== "change" || !resourceParam || !driftResources) return null;
-    return driftResources.find((r) => r.resource_address === resourceParam) ?? null;
+    if (activeDetail !== "change" || !resourceParam || !driftResources)
+      return null;
+    return (
+      driftResources.find((r) => r.resource_address === resourceParam) ?? null
+    );
   }, [activeDetail, resourceParam, driftResources]);
 
   const selectedImportedResource = useMemo(() => {
-    if (activeDetail !== "change" || !resourceParam || !importedResources) return null;
-    return importedResources.find((r) => r.resource_address === resourceParam) ?? null;
+    if (activeDetail !== "change" || !resourceParam || !importedResources)
+      return null;
+    return (
+      importedResources.find((r) => r.resource_address === resourceParam) ??
+      null
+    );
   }, [activeDetail, resourceParam, importedResources]);
   const code = session.code ?? "";
   const planCode = useMemo(
     () => processTerraformPlan(code)["Terraform_Plan"] ?? "",
     [code],
   );
-  const codeFiles = useMemo(
-    () => extractCodeFiles(code),
-    [code],
-  );
+  const codeFiles = useMemo(() => extractCodeFiles(code), [code]);
   // `code` is a flat blob, so `extractCodeFiles` can only recover bodies —
   // whether each one is raw content or a diff travels beside it.
   const newFiles = useMemo(
@@ -196,6 +214,14 @@ export default function ResultPanel({
           onClick={() => handleTabChange("report")}
         >
           Report
+        </Typography>
+        <Typography
+          variant="h1"
+          component="button"
+          className={`${styles.tab} ${activeTab === "policy" ? styles.tabActive : ""}`}
+          onClick={() => handleTabChange("policy")}
+        >
+          Policy
         </Typography>
       </div>
 
@@ -279,7 +305,10 @@ export default function ResultPanel({
             <>
               {summaryText && (
                 <div className={styles.executionSummary}>
-                  <Typography variant="label" className={styles.executionSummaryLabel}>
+                  <Typography
+                    variant="label"
+                    className={styles.executionSummaryLabel}
+                  >
                     {driftResources
                       ? "Drift Summary"
                       : importedResources
@@ -292,7 +321,10 @@ export default function ResultPanel({
                       />
                     )}
                   </Typography>
-                  <Typography variant="bodyText" className={styles.executionSummaryText}>
+                  <Typography
+                    variant="bodyText"
+                    className={styles.executionSummaryText}
+                  >
                     {summaryText}
                   </Typography>
                 </div>
@@ -369,12 +401,13 @@ export default function ResultPanel({
                   onClose={() => setActiveDetail(null)}
                 />
               )}
-              {activeDetail === "costs" && hasStructuredCosts(report.estimated_costs) && (
-                <CostsDetail
-                  costs={report.estimated_costs}
-                  onClose={() => setActiveDetail(null)}
-                />
-              )}
+              {activeDetail === "costs" &&
+                hasStructuredCosts(report.estimated_costs) && (
+                  <CostsDetail
+                    costs={report.estimated_costs}
+                    onClose={() => setActiveDetail(null)}
+                  />
+                )}
               {activeDetail === "change" && selectedChange && (
                 <ChangeDetail
                   change={selectedChange}
@@ -397,7 +430,49 @@ export default function ResultPanel({
           )}
 
           {activeTab === "report" && !report && (
-            <Typography variant="bodyText" className={styles.emptyState}>No report data available.</Typography>
+            <Typography variant="bodyText" className={styles.emptyState}>
+              No report data available.
+            </Typography>
+          )}
+
+          {activeTab === "policy" && session.compliance_report && (
+            <>
+              <div className={styles.policySummaryCard}>
+                <Typography variant="h4" className={styles.policySummaryLabel}>
+                  Policy Summary
+                </Typography>
+                <Typography
+                  variant="headline"
+                  component="h2"
+                  className={`${styles.policySummaryHeadline} ${session.compliance_report.passed ? styles.passed : styles.failed}`}
+                >
+                  {session.compliance_report.passed ? "Passed" : "Failed"}
+                </Typography>
+                {session.compliance_report.summary && (
+                  <Typography
+                    variant="subtitle2"
+                    className={styles.policySummaryDescription}
+                  >
+                    {session.compliance_report.summary}
+                  </Typography>
+                )}
+              </div>
+              <ComplianceRules
+                rules={session.compliance_report.checked_rules}
+                violations={session.compliance_report.violations}
+              />
+              <ViolationsTable
+                violations={session.compliance_report.violations ?? []}
+                activeFilter={policyFilter}
+                setActiveFilter={setPolicyFilter}
+              />
+            </>
+          )}
+
+          {activeTab === "policy" && !session.compliance_report && (
+            <Typography variant="bodyText" className={styles.emptyState}>
+              No policy report available.
+            </Typography>
           )}
         </div>
       </Fade>

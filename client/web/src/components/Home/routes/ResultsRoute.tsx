@@ -18,7 +18,7 @@ import type { TabId } from "../ResultPanel/ResultPanel";
 import type { PrApprovalStep } from "@/types/ui";
 import styles from "../HomeScreen.module.css";
 
-const VALID_TABS: TabId[] = ["plan", "code", "report"];
+const VALID_TABS: TabId[] = ["plan", "code", "report", "policy"];
 const VALID_PR_STEPS: PrApprovalStep[] = ["initial", "confirming"];
 
 function parsePrStep(view: string | null): PrApprovalStep | null {
