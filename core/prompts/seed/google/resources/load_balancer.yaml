@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: 'Application Load Balancer exposing Cloud Run services, Cloud Run functions or managed instance groups: serverless NEG or instance group backends, HTTPS with managed certificates, IAP; internal or network load balancers on request. A new internal one also needs a proxy-only `subnetwork`.'
+description: 'Application Load Balancer exposing Cloud Run services, Cloud Run functions or managed instance groups: serverless NEG or instance group backends, HTTPS with managed certificates, IAP; internal or network load balancers on request. A public one also needs `cloud_armor`; a new internal one also needs a proxy-only `subnetwork`.'
 body: |
   # GCP Load Balancer
 
