@@ -26,9 +26,17 @@ updates:
         patterns:
           - github/codeql-action/*
 
-  # Python packages live in uv-managed projects (core + services/*).
+  # Python packages live in uv-managed projects (core, services/*, and the
+  # authz conformance suite). One entry for all of them, so a dependency
+  # shared across projects is bumped together. Minor and patch updates are
+  # grouped in one PR; major updates still come one per PR.
   - package-ecosystem: uv
-    directory: /core
+    directories:
+      - /core
+      - /services/iac
+      - /services/notifications
+      - /services/mapping
+      - /contracts/conformance/authz
     schedule:
       interval: weekly
       day: monday
@@ -37,58 +45,21 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
+    groups:
+      python-minor-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
 
-  - package-ecosystem: uv
-    directory: /services/iac
-    schedule:
-      interval: weekly
-      day: monday
-      time: '04:00'
-      timezone: UTC
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-
-  - package-ecosystem: uv
-    directory: /services/notifications
-    schedule:
-      interval: weekly
-      day: monday
-      time: '04:00'
-      timezone: UTC
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-
-  # Only contracts/conformance/authz ships its own uv.lock; the other
-  # conformance suites are workspace members of their service projects.
-
-  - package-ecosystem: uv
-    directory: /services/mapping
-    schedule:
-      interval: weekly
-      day: monday
-      time: '04:00'
-      timezone: UTC
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-
-  # Only contracts/conformance/authz ships its own uv.lock; the other
-  # conformance suites are workspace members of their service projects.
-  - package-ecosystem: uv
-    directory: /contracts/conformance/authz
-    schedule:
-      interval: weekly
-      day: monday
-      time: '04:00'
-      timezone: UTC
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-
+  # Base images of every Kumoss-built image (the same base, e.g. astral-sh/uv
+  # or python, is used by several Dockerfiles).
   - package-ecosystem: docker
-    directory: /core
+    directories:
+      - /core
+      - /nginx
+      - /services/iac
+      - /services/notifications
+      - /services/mapping
+      - /services/searxng
     schedule:
       interval: weekly
       day: monday
@@ -97,9 +68,15 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
+    groups:
+      docker-minor-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
 
-  - package-ecosystem: docker
-    directory: /nginx
+  # Third-party images run by docker-compose.yml (postgres, redis, langfuse,
+  # clickhouse, rustfs, curl).
+  - package-ecosystem: docker-compose
+    directory: /
     schedule:
       interval: weekly
       day: monday
@@ -108,40 +85,18 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
+    groups:
+      compose-minor-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # Kumoss's own images: release-please bumps their tags with each release.
+      - dependency-name: ghcr.io/inditextech/*
+      # A new PostgreSQL major needs a dump and restore of the data volume,
+      # so it is upgraded by hand.
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
 
-  - package-ecosystem: docker
-    directory: /services/iac
-    schedule:
-      interval: weekly
-      day: monday
-      time: '04:00'
-      timezone: UTC
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-
-  - package-ecosystem: docker
-    directory: /services/notifications
-    schedule:
-      interval: weekly
-      day: monday
-      time: '04:00'
-      timezone: UTC
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-
-
-  - package-ecosystem: docker
-    directory: /services/mapping
-    schedule:
-      interval: weekly
-      day: monday
-      time: '04:00'
-      timezone: UTC
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
   - package-ecosystem: npm
     directory: /client/web
     schedule:
