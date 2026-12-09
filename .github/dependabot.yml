@@ -91,7 +91,9 @@ updates:
         update-types: [minor, patch]
     ignore:
       # Kumoss's own images: release-please bumps their tags with each release.
-      - dependency-name: ghcr.io/inditextech/*
+      # Dependabot names images without the registry host, so ghcr.io/ is left
+      # out (ghcr.io/inditextech/kumoss-core is named inditextech/kumoss-core).
+      - dependency-name: inditextech/*
       # A new PostgreSQL major needs a dump and restore of the data volume,
       # so it is upgraded by hand.
       - dependency-name: postgres
