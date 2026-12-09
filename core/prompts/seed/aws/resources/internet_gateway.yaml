@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS Internet Gateway default configuration (VPC attachment, routing).
+description: Internet Gateway attached to a VPC, with 0.0.0.0/0 routes in public subnet route tables only, giving public subnets internet access.
 body: |
   # AWS Internet Gateway
 

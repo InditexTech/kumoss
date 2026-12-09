@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS EBS volume default configuration (gp3, encryption, AZ placement, attachment, snapshots).
+description: Amazon EBS data volume (gp3, encrypted) placed in the instance's AZ and attached to an EC2 instance, with snapshot guidance.
 body: |
   # AWS EBS Volume
 

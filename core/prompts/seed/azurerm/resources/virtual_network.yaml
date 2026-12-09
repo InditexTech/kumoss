@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Virtual Network default configuration (address space, subnets, peering, diagnostics).
+description: 'Azure Virtual Network (VNet): address space, subnet layout, hub-and-spoke peering, optional DDoS plan. Subnets are standalone: also select `subnet`.'
 body: |
   # Azure Virtual Network
 

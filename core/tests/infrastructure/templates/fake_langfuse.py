@@ -34,6 +34,7 @@ class _Version:
     body: Any  # str for a text prompt, a message list for a chat one
     type: str
     labels: set[str] = field(default_factory=set)
+    config: dict[str, Any] = field(default_factory=dict)
 
 
 class FakeLangfuse:
@@ -46,12 +47,17 @@ class FakeLangfuse:
     # --- arranging state ------------------------------------------------
 
     def add(
-        self, name: str, body: Any, labels: tuple[str, ...] = (), type: str = "text"
+        self,
+        name: str,
+        body: Any,
+        labels: tuple[str, ...] = (),
+        type: str = "text",
+        config: dict[str, Any] | None = None,
     ) -> int:
         versions = self.prompts.setdefault(name, [])
         number = len(versions) + 1
         self._move(name, set(labels))
-        versions.append(_Version(number, body, type, set(labels)))
+        versions.append(_Version(number, body, type, set(labels), dict(config or {})))
         return number
 
     def labels(self, name: str) -> dict[str, int]:
@@ -88,7 +94,7 @@ class FakeLangfuse:
             "prompt": v.body,
             "labels": labels,
             "tags": [],
-            "config": {},
+            "config": v.config,
         }
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
@@ -137,7 +143,11 @@ class FakeLangfuse:
             )
         self.writes.append(("create", body["name"], labels))
         number = self.add(
-            body["name"], body["prompt"], labels, body.get("type", "text")
+            body["name"],
+            body["prompt"],
+            labels,
+            body.get("type", "text"),
+            body.get("config"),
         )
         return httpx.Response(
             201, json=self._api(body["name"], self.prompts[body["name"]][number - 1])

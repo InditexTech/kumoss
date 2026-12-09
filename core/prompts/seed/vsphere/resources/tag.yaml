@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere tag category and tag default configuration (lookups, cardinality, associable types).
+description: vSphere tag categories and tags for classification; looks up the mandatory environment/owner/managed_by tags and creates new categories or tags on request.
 body: |
   # VMware vSphere Tag Category and Tag
 

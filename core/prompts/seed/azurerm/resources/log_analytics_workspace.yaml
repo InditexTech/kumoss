@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Log Analytics workspace default configuration (SKU, retention, daily cap, access control).
+description: Azure Log Analytics workspace for centralized logs (PerGB2018, retention, daily quota, access control); preferably one shared per environment.
 body: |
   # Azure Log Analytics Workspace
 

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure OpenAI Service default configuration (networking, identity, deployments).
+description: 'Azure OpenAI Service (azurerm_cognitive_account kind OpenAI, S0) with managed identity, Entra-only auth and optional model deployments. Always private: also select `private_endpoint` and `private_dns_zone`.'
 body: |
   # Azure OpenAI Service
 

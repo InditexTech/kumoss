@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Logging default configuration (log group and service logs for VCN flow logs, load balancers, Object Storage).
+description: 'OCI Logging log group and service logs: VCN flow logs per subnet, load balancer access/error logs and Object Storage read/write logs, with retention.'
 body: |
   # OCI Logging
 

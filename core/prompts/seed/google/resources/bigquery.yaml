@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP BigQuery default configuration (datasets, access control, partitioning, encryption, cost).
+description: 'BigQuery datasets and tables (tables only when a schema is given): partitioning and clustering, dataset-level IAM, CMEK on request, deletion safeguards, and on-demand cost control with query job permissions.'
 body: |
   # GCP BigQuery
 

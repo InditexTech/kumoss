@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes NetworkPolicy default configuration (ingress/egress rules, default-deny, pod selectors).
+description: 'NetworkPolicy (kubernetes_network_policy_v1) controlling pod ingress and egress: namespace default-deny, DNS egress allow, and per-workload allow rules by pod, namespace or IP block.'
 body: |
   # Kubernetes NetworkPolicy
 

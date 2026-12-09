@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere standalone virtual disk default configuration (provisioning, placement, lifecycle).
+description: vSphere standalone virtual disk (VMDK) that must outlive a VM, attached to a `virtual_machine`; extra VM disks normally go on the VM itself.
 body: |
   # VMware vSphere Virtual Disk
 

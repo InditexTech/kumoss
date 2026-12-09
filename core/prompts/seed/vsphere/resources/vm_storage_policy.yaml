@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere VM storage policy default configuration (tag-based placement, encryption lookup).
+description: vSphere VM storage policy for tag-based datastore placement by tier, plus lookup of the built-in VM encryption policy for encrypted VMs or disks.
 body: |
   # VMware vSphere VM Storage Policy
 

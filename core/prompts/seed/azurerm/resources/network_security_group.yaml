@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Network Security Group default configuration (Zero Trust, rules, association).
+description: Network Security Group with standalone inbound/outbound rules, service tags and its subnet association (one NSG per subnet).
 body: |
   # Azure Network Security Group
 

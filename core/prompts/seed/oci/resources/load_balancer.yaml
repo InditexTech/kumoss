@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Load Balancer default configuration (flexible/network, listeners, backends).
+description: 'OCI Load Balancer: flexible (HTTP/HTTPS, TLS termination, health checks) or Network Load Balancer (TCP/UDP), in a public or private subnet; HTTPS listeners use a certificate, e.g. from `certificate`.'
 body: |
   # OCI Load Balancer
 

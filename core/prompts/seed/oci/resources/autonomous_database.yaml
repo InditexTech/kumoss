@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Autonomous Database default configuration (ATP/ADW, networking, encryption, backups).
+description: OCI Autonomous Database (ATP for OLTP, ADW for analytics/data warehouse), Serverless or Dedicated, with private endpoint, mTLS, backups and a non-production stop schedule. A customer-managed key also needs `vault`, `dynamic_group` and `iam_policy`.
 body: |
   # OCI Autonomous Database
 

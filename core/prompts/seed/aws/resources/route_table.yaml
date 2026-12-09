@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS route table default configuration (per-AZ private tables, explicit associations, standalone routes).
+description: VPC route tables with routes and explicit subnet associations (public table to the Internet Gateway, per-AZ private tables to NAT Gateways). Private tables get S3/DynamoDB gateway endpoints from `vpc_endpoint`.
 body: |
   # AWS Route Table
 
