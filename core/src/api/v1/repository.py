@@ -186,3 +186,58 @@ async def parse_repository(
         },
         status_code=200,
     )
+
+
+@router.post(
+    path="/create",
+    dependencies=[Depends(require_operation_role(OperationRole.DEVOPS))],
+    summary="Create (or adopt) a repository and commit the default layout.",
+    description=(
+        "Creates (or reuses) a repository and leaves it ready for the "
+        "import: one folder per environment (`dev`, `pre`, `pro`), each "
+        "holding a starter `provider.tf` that names the cloud provider and "
+        "version. The repository is created on, or adopted from, the git "
+        "provider configured for the deployment, so the request does not "
+        "choose one. If the repository already exists nothing is created, "
+        "and the answer reports which environment folders it already "
+        "contains so the next step can ask which one to import into and "
+        "whether an existing provider file should be kept, extended or "
+        "replaced. This is the first step of the Cloud to Code flow; after "
+        "the provider file is in place, continue with the import as usual "
+        "against the chosen folder."
+    ),
+    responses={
+        200: {
+            "description": (
+                "The repository is ready for the import, created or reused. "
+                "`created` says which; `existing` lists the folders that "
+                "already had content."
+            )
+        },
+        403: {
+            "description": (
+                "The caller needs the `devops` operation role, or the git "
+                "provider rejected the creation because the deployment's "
+                "access token lacks repository-creation rights."
+            )
+        },
+        422: {
+            "description": (
+                "The request was rejected before anything was touched (a "
+                "host other than the configured one, a malformed name, or "
+                "an embedded credential)."
+            )
+        },
+        500: {
+            "description": (
+                "The repository was created but the layout could not be "
+                "committed; the answer names the repository URL so you can "
+                "retry."
+            )
+        },
+        502: {"description": "The git provider's API failed to create the repository."},
+        504: {"description": "The git provider's API timed out."},
+    },
+)
+async def create_repository():
+    pass
