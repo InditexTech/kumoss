@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Dynamic Routing Gateway default configuration (VCN attachments, DRG route tables, import distributions).
+description: OCI Dynamic Routing Gateway hub for on-premises (IPSec VPN, FastConnect) and inter-VCN connectivity, with VCN attachments, DRG route tables and route distributions.
 body: |
   # OCI Dynamic Routing Gateway (DRG)
 

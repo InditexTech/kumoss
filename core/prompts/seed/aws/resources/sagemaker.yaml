@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS SageMaker default configuration (domain, notebooks, models, endpoints, model registry, monitoring).
+description: 'Amazon SageMaker ML platform: Studio domain, notebook instances, models, inference endpoints, model registry, and model monitoring.'
 body: |
   # AWS SageMaker
 

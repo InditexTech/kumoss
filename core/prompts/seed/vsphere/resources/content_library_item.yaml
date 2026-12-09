@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere content library item default configuration (OVF/OVA and ISO publication from approved sources).
+description: 'vSphere content library item: a versioned OVF/OVA template or ISO published from the approved artifact repository. Also select `content_library` when the library is new.'
 body: |
   # VMware vSphere Content Library Item
 

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes LimitRange default configuration (default container requests and limits, min/max bounds).
+description: LimitRange (kubernetes_limit_range_v1) setting default container CPU and memory requests and limits in a namespace, with optional min/max bounds and PVC storage limits.
 body: |
   # Kubernetes LimitRange
 

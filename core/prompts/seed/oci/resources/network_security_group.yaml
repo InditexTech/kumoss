@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Network Security Group default configuration (rules, VNIC attachment).
+description: OCI Network Security Group with stateful per-tier ingress/egress rules attached to VNICs of instances, load balancers, databases and other resources.
 body: |
   # OCI Network Security Group (NSG)
 

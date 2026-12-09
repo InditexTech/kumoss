@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Container Apps default configuration (environment, scaling, ingress, identity).
+description: 'Azure Container Apps environment and container app: VNet-integrated subnet, HTTPS ingress, replicas and scaling rules, Key Vault secrets. Also select `log_analytics_workspace` and `subnet`; registry pulls or Key Vault secrets also need `user_assigned_identity`.'
 body: |
   # Azure Container App
 

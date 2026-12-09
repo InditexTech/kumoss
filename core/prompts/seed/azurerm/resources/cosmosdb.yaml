@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Cosmos DB default configuration (consistency, networking, backup, encryption).
+description: 'Azure Cosmos DB account (NoSQL by default, or MongoDB, Cassandra, Table, Gremlin) with consistency, serverless or autoscale capacity, geo-replication, continuous backup and Entra RBAC. Always private: also select `private_endpoint` and `private_dns_zone`.'
 body: |
   # Azure Cosmos DB
 

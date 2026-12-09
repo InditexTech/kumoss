@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS VPC endpoint default configuration (gateway for S3/DynamoDB, interface endpoints with private DNS, endpoint policies).
+description: 'VPC endpoints for private access to AWS services: gateway endpoints for S3/DynamoDB and interface endpoints with private DNS, plus endpoint policies.'
 body: |
   # AWS VPC Endpoint
 

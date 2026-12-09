@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Application Insights default configuration (workspace-based, connection string, retention, cost).
+description: Workspace-based Application Insights for application monitoring and telemetry (connection string, daily cap, retention, local auth). Also select `log_analytics_workspace`.
 body: |
   # Azure Application Insights
 

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS WAFv2 web ACL default configuration (AWS managed rule groups, rate-based rule, logging, association).
+description: AWS WAFv2 web ACL with AWS managed rule groups, rate-based rule, logging, and association. Required for an internet-facing Application Load Balancer in production (non-production only on request); cannot attach to NLBs.
 body: |
   # AWS WAF Web ACL
 

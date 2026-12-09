@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS EFS file system default configuration (encryption, mount targets per AZ, access points, backups, TLS policy).
+description: Amazon EFS shared NFS file system with encryption, mount targets per AZ, access points, lifecycle, backups, and TLS-enforcing policy.
 body: |
   # AWS EFS File System
 

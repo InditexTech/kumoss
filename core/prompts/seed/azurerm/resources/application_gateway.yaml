@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Application Gateway default configuration (WAF_v2 or Standard_v2, autoscale, zones, TLS policy, Key Vault certificates).
+description: 'Application Gateway v2 (WAF_v2 or Standard_v2) for HTTP(S) ingress: WAF policy, autoscale, TLS policy, Key Vault certificates, probes, dedicated subnet. Also select `public_ip` and `subnet`; Key Vault certificates also need `user_assigned_identity`.'
 body: |
   # Azure Application Gateway
 

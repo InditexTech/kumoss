@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere VM affinity rule default configuration (keeping tightly coupled VMs on one host).
+description: vSphere VM affinity rule keeping tightly coupled VMs together on the same host (not for replicas of the same tier).
 body: |
   # VMware vSphere VM Affinity Rule
 

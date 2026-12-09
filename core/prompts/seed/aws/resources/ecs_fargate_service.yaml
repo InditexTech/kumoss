@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS ECS on Fargate default configuration (cluster, task definition, service, Container Insights, private networking).
+description: 'Amazon ECS on Fargate for running containers: cluster with Container Insights, task definition, and service in private subnets. Select `load_balancer` when the service sits behind one.'
 body: |
   # AWS ECS Fargate Service
 

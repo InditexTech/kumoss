@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS IAM Role default configuration (trust policy, least-privilege, boundaries).
+description: AWS IAM role with trust policy, least-privilege inline or managed policy attachments, optional instance profile, and permissions boundary.
 body: |
   # AWS IAM Role
 

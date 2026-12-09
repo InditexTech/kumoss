@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Certificates service default configuration (private CA, issued certificates, renewal).
+description: OCI Certificates private CA and internally issued TLS certificates with automatic renewal (or imported certificates), e.g. for load balancer HTTPS listeners. A new private CA also needs `vault` (HSM key), `dynamic_group` and `iam_policy`.
 body: |
   # OCI Certificates
 

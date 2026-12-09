@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes StatefulSet default configuration (stable identity, persistent storage, ordered operations, immutable fields).
+description: StatefulSet (kubernetes_stateful_set_v1) for workloads needing stable network identity, ordered rollout and per-pod persistent storage via volume claim templates. Also select `service` for its headless Service, and `horizontal_pod_autoscaler` when autoscaled.
 body: |
   # Kubernetes StatefulSet
 
