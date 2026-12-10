@@ -91,7 +91,11 @@ class _PromptFetcher:
                 for n in names
             )
         )
-        return {name: _description(version) for name, version in zip(names, versions)}
+        return {
+            name: _description(version)
+            for name, version in zip(names, versions)
+            if version is not None
+        }
 
 
 def _description(version: PromptVersion | None) -> str | None:
