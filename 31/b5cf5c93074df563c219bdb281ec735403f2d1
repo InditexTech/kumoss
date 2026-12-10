@@ -1,0 +1,25 @@
+core/src/api/v1/terraform.py
+  s_184b70617bb095::t_33ce68fc751ad5 253-254,256
+core/tests/api/v1/test_terraform_runner.py
+  s_184b70617bb095::t_74600a2d0bd53c 1-88
+core/tests/application/use_cases/test_terraform_apply_handler.py
+  s_184b70617bb095::t_a3eb4606ea2888 12-14,115-146
+core/src/application/use_cases/terraform_apply_handler.py
+  s_184b70617bb095::t_f5d339fd79bc20 32,57-58,87,89,94-100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "31b5cf5c93074df563c219bdb281ec735403f2d1",
+  "prompts": {},
+  "sessions": {
+    "s_184b70617bb095": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e25bbf78-0319-437e-a559-1aec51e0d524",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Valerio Gonzalez <luisivg@inditex.com>"
+    }
+  }
+}
