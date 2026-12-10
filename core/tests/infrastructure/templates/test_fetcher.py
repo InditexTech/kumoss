@@ -129,3 +129,41 @@ class TestFetcher(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             (text, revision), ("package b", "general/policies/compliance@2")
         )
+
+    async def test_descriptions_list_the_labelled_prompts_of_a_folder(self):
+        self.langfuse.add(
+            "aws/resources/vpc", "b", ("development",), config={"description": "A VPC"}
+        )
+        # Its development version has no description; production's does.
+        self.langfuse.add(
+            "aws/resources/ec2", "b", ("production",), config={"description": "x"}
+        )
+        self.langfuse.add("aws/resources/ec2", "b", ("development",))
+        self.langfuse.add("aws/resources/rds", "b", ("production",))
+        self.langfuse.add("aws/guidelines/networking", "b", ("development",))
+        self.langfuse.add("awsx/resources/vpc", "b", ("development",))
+
+        found = await self.fetcher.descriptions("aws", "resources", "development")
+
+        self.assertEqual(found, {"ec2": None, "vpc": "A VPC"})
+
+    async def test_descriptions_read_every_page_of_the_prompt_list(self):
+        for i in range(150):
+            self.langfuse.add(
+                f"aws/resources/r{i:03}",
+                "b",
+                ("development",),
+                config={"description": f"d{i}"},
+            )
+
+        found = await self.fetcher.descriptions("aws", "resources", "development")
+
+        self.assertEqual(len(found), 150)
+        self.assertEqual(found["r149"], "d149")
+
+    async def test_descriptions_keep_the_status_of_a_refusal(self):
+        self.langfuse.fail = lambda _: httpx.Response(401)
+
+        with self.assertRaises(PromptFetchError) as ctx:
+            _ = await self.fetcher.descriptions("aws", "resources", "development")
+        self.assertEqual(ctx.exception.error_code, 401)

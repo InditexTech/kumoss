@@ -111,6 +111,24 @@ class LangfusePrompts:
         _ = response.raise_for_status()
         return PromptVersion.from_api(response.json())
 
+    async def names(self, label: str) -> list[str]:
+        """The name of every prompt with a version labelled ``label``.
+
+        Raises like ``get``.
+        """
+        found: list[str] = []
+        page = 1
+        while True:
+            response = await self._client.get(
+                "v2/prompts", params={"label": label, "limit": 100, "page": page}
+            )
+            _ = response.raise_for_status()
+            answer = response.json()
+            found.extend(prompt["name"] for prompt in answer["data"])
+            if page >= answer["meta"]["totalPages"]:
+                return found
+            page += 1
+
     async def create(
         self,
         name: str,
