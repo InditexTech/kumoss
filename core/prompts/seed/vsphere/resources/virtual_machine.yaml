@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere virtual machine default configuration (clone, hardware, disks, security, guest setup, lifecycle).
+description: vSphere virtual machine cloned from a hardened template or content library item (or OVF), with placement, sizing, disks, networking, secure boot/vTPM and guest customization; encryption also uses `vm_storage_policy`.
 body: |
   # VMware vSphere Virtual Machine
 

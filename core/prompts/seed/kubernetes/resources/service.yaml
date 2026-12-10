@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes Service default configuration (ClusterIP, selectors, ports, traffic policy).
+description: 'Service (kubernetes_service_v1) exposing pods: ClusterIP by default, headless for StatefulSets, LoadBalancer or NodePort for external access, named ports, traffic policies and session affinity.'
 body: |
   # Kubernetes Service
 

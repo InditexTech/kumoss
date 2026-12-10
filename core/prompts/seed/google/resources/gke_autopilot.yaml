@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP GKE Autopilot default configuration (private networking, identity, upgrades, security).
+description: 'GKE Autopilot cluster (google_container_cluster with enable_autopilot), the default for a GKE cluster: regional, VPC-native with subnetwork secondary ranges for pods and services, Google-managed nodes, node service account. Use `gke_standard` instead when node pools are needed.'
 body: |
   # GCP GKE Autopilot
 

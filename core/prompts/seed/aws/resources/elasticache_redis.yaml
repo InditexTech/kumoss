@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS ElastiCache Redis OSS/Valkey replication group default configuration (encryption, RBAC/IAM auth, Multi-AZ, backups).
+description: Amazon ElastiCache Redis OSS or Valkey replication group (in-memory cache) with encryption, RBAC/IAM auth, Multi-AZ failover, and backups.
 body: |
   # AWS ElastiCache Redis
 

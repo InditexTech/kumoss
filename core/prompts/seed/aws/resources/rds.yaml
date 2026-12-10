@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS RDS Instance default configuration (Multi-AZ, encryption, backups, monitoring).
+description: Amazon RDS DB instance (MySQL, MariaDB, PostgreSQL, or SQL Server) with DB subnet group, Multi-AZ, encryption, backups, monitoring, and a non-production stop/start schedule.
 body: |
   # AWS RDS Instance
 

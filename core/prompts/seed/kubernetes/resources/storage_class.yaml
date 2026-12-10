@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes StorageClass default configuration (CSI provisioner, reclaim policy, binding mode, expansion).
+description: 'StorageClass (kubernetes_storage_class_v1, cluster-scoped) backed by the cluster''s installed CSI driver: provisioner parameters, reclaim policy, WaitForFirstConsumer binding and volume expansion.'
 body: |
   # Kubernetes StorageClass
 

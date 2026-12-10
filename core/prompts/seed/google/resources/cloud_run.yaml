@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Cloud Run default configuration (scaling, ingress, networking, identity, secrets).
+description: 'Cloud Run v2 service (google_cloud_run_v2_service) for containers: scaling, CPU and memory limits, ingress, VPC access, Secret Manager secrets and invoker IAM. When exposed through the shared load balancer, also select `load_balancer`.'
 body: |
   # GCP Cloud Run
 

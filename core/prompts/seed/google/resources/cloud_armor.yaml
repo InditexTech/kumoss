@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Cloud Armor security policy default configuration (WAF rules, rate limiting, adaptive protection).
+description: 'Cloud Armor security policy (google_compute_security_policy) attached to load balancer backend services: preconfigured WAF rules, rate limiting, Layer 7 DDoS adaptive protection, and IP or geographic allow lists.'
 body: |
   # GCP Cloud Armor
 

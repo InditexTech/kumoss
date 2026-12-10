@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Cloud KMS default configuration (key rings, crypto keys, rotation, service agent access).
+description: 'Cloud KMS key rings and crypto keys for CMEK: 90-day rotation, software or HSM protection, key-level encrypter/decrypter grants to consuming service agents, and Autokey key handles.'
 body: |
   # GCP Cloud KMS
 

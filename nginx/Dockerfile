@@ -11,7 +11,7 @@ RUN  npm ci && npm run build
 # Keep the tag next to the digest so the nginx version is visible in reviews
 # and scans (the digest alone is what Docker resolves). 1.31.9 fixes the
 # HTTP/2 CVE-2026-123007 "nginx2root" (affects 1.9.5-1.31.8).
-FROM nginx:1.31.9@sha256:84f7876d21d154885f99554d7ae325d8c2213f9169726ea7ab60642f2573a787
+FROM nginx:1.31.10@sha256:a786635fd3c7b9a57ea089ab1c0713e510f3b548b65fe699ce3d59e4a926b37e
 
 RUN rm /etc/nginx/conf.d/default.conf
 

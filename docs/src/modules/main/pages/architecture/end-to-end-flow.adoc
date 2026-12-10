@@ -106,8 +106,8 @@ reformulate — the session itself stays usable.
 
 |Prompt Compositor
 |Two small-model passes select the relevant resource templates and
-abbreviations from the `resources_list` and `abbreviations` prompts of
-the module's providers in Langfuse, then look for dependencies among them. The result is
+abbreviations from the module's providers in Langfuse (their resource
+prompts, by description, and their `abbreviations` prompts), then look for dependencies among them. The result is
 the round's _conventions_, which every later agent is rendered with.
 |===
 

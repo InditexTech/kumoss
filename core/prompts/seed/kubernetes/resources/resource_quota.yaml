@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes ResourceQuota default configuration (namespace CPU, memory, storage and object caps).
+description: ResourceQuota (kubernetes_resource_quota_v1) capping a namespace's CPU, memory, storage and object counts (pods, LoadBalancer and NodePort Services). When it caps CPU or memory, also select `limit_range`.
 body: |
   # Kubernetes ResourceQuota
 

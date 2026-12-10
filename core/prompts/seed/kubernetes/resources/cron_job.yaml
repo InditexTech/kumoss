@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes CronJob default configuration (schedule, timezone, concurrency, history limits).
+description: 'CronJob (kubernetes_cron_job_v1) for scheduled, recurring tasks: cron schedule, time zone, concurrency policy, history limits, and the Job template''s retries, deadlines and TTL cleanup.'
 body: |
   # Kubernetes CronJob
 

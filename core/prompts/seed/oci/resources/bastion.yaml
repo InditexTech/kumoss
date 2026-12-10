@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Bastion service default configuration (managed SSH sessions, TTL, client CIDR allow list).
+description: OCI Bastion service for managed SSH and port-forwarding sessions to private resources instead of a public jump host. Usually paired with an `iam_policy` granting operators bastion-session access.
 body: |
   # OCI Bastion
 

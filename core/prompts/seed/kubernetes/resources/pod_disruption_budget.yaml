@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes PodDisruptionBudget default configuration (availability during drains, selector, safe thresholds).
+description: PodDisruptionBudget (kubernetes_pod_disruption_budget_v1) keeping a multi-replica workload available during voluntary disruptions such as node drains and cluster upgrades.
 body: |
   # Kubernetes PodDisruptionBudget
 

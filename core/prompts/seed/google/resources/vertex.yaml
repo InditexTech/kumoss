@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Vertex AI default configuration (networking, encryption, service account, endpoints, Workbench).
+description: 'Vertex AI resources: required APIs, a dedicated workload service account, custom training, model endpoints, Feature Store with BigQuery as offline store, and Workbench instances. Also select `storage_bucket` when training data needs a new bucket.'
 body: |
   # GCP Vertex AI
 

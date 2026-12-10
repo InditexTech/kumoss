@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere custom role default configuration (explicit, minimal privileges).
+description: vSphere custom role with an explicit, minimal privilege list (e.g. VM power and console operations), used by `entity_permissions`.
 body: |
   # VMware vSphere Role
 

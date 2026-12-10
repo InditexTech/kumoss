@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Managed Redis default configuration (SKU, Entra authentication, private endpoint, high availability).
+description: 'Azure Managed Redis cache (azurerm_managed_redis; legacy Azure Cache for Redis only on request): SKU family, HA, Entra auth, TLS, eviction, persistence. Always private: also select `private_endpoint` and `private_dns_zone`.'
 body: |
   # Azure Managed Redis
 

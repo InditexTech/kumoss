@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere distributed port group default configuration (VLAN, security policy, binding).
+description: vSphere distributed port group with a workload VLAN and security policy on an existing Distributed Switch.
 body: |
   # VMware vSphere Distributed Port Group
 

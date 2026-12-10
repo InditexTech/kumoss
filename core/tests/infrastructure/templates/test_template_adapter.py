@@ -22,7 +22,6 @@ PROVIDER_TEST_CASES = {
     "aws": {
         "mock_responses": {
             "abbreviations": "mocked_abbreviations",
-            "resources_list": "mocked_resources_list",
             "s3_bucket": "mocked_s3_bucket_content",
         },
         "selected_templates": ["s3_bucket"],
@@ -30,7 +29,6 @@ PROVIDER_TEST_CASES = {
         "expected_present": [
             "mocked_abbreviations",
             "mocked_s3_bucket",
-            "mocked_resources_list",
             "mocked_s3_bucket_content",
         ],
         "expected_absent": ["mocked_lambda_content"],
@@ -38,7 +36,6 @@ PROVIDER_TEST_CASES = {
     "azurerm": {
         "mock_responses": {
             "abbreviations": "mocked_abbreviations",
-            "resources_list": "mocked_resources_list",
             "storage_account": "mocked_storage_account_content",
         },
         "selected_templates": ["storage_account"],
@@ -46,7 +43,6 @@ PROVIDER_TEST_CASES = {
         "expected_present": [
             "mocked_abbreviations",
             "mocked_storage_account",
-            "mocked_resources_list",
             "mocked_storage_account_content",
         ],
         "expected_absent": ["mocked_app_service_content"],
@@ -54,7 +50,6 @@ PROVIDER_TEST_CASES = {
     "google": {
         "mock_responses": {
             "abbreviations": "mocked_abbreviations",
-            "resources_list": "mocked_resources_list",
             "storage_bucket": "mocked_storage_bucket_content",
         },
         "selected_templates": ["storage_bucket"],
@@ -62,7 +57,6 @@ PROVIDER_TEST_CASES = {
         "expected_present": [
             "mocked_abbreviations",
             "mocked_storage_bucket",
-            "mocked_resources_list",
             "mocked_storage_bucket_content",
         ],
         "expected_absent": ["mocked_cloud_run_content"],
@@ -70,7 +64,6 @@ PROVIDER_TEST_CASES = {
     "oci": {
         "mock_responses": {
             "abbreviations": "mocked_abbreviations",
-            "resources_list": "mocked_resources_list",
             "object_storage": "mocked_object_storage_content",
         },
         "selected_templates": ["object_storage"],
@@ -78,7 +71,6 @@ PROVIDER_TEST_CASES = {
         "expected_present": [
             "mocked_abbreviations",
             "mocked_object_storage",
-            "mocked_resources_list",
             "mocked_object_storage_content",
         ],
         "expected_absent": ["mocked_compute_instance_content"],
@@ -86,7 +78,6 @@ PROVIDER_TEST_CASES = {
     "kubernetes": {
         "mock_responses": {
             "abbreviations": "mocked_abbreviations",
-            "resources_list": "mocked_resources_list",
             "deployment": "mocked_deployment_content",
         },
         "selected_templates": ["deployment"],
@@ -94,7 +85,6 @@ PROVIDER_TEST_CASES = {
         "expected_present": [
             "mocked_abbreviations",
             "mocked_deployment",
-            "mocked_resources_list",
             "mocked_deployment_content",
         ],
         "expected_absent": ["mocked_service_content"],
@@ -102,7 +92,6 @@ PROVIDER_TEST_CASES = {
     "vsphere": {
         "mock_responses": {
             "abbreviations": "mocked_abbreviations",
-            "resources_list": "mocked_resources_list",
             "virtual_machine": "mocked_virtual_machine_content",
         },
         "selected_templates": ["virtual_machine"],
@@ -110,7 +99,6 @@ PROVIDER_TEST_CASES = {
         "expected_present": [
             "mocked_abbreviations",
             "mocked_virtual_machine",
-            "mocked_resources_list",
             "mocked_virtual_machine_content",
         ],
         "expected_absent": ["mocked_content_library_content"],
@@ -119,12 +107,17 @@ PROVIDER_TEST_CASES = {
 
 
 class TestTemplateAdapter(unittest.IsolatedAsyncioTestCase):
+    @patch.object(remote_fetcher, "descriptions", new_callable=AsyncMock)
     @patch.object(remote_fetcher, "fetch", new_callable=AsyncMock)
-    async def _run_prompt_compositor_test(self, provider: str, mock_fetch: AsyncMock):
+    async def _run_prompt_compositor_test(
+        self, provider: str, mock_fetch: AsyncMock, mock_descriptions: AsyncMock
+    ):
         case = PROVIDER_TEST_CASES[provider]
         mock_fetch.side_effect = lambda prompt_name, **_: case["mock_responses"].get(
             prompt_name, f"default_{prompt_name}_mocked_response"
         )
+        [template] = case["selected_templates"]
+        mock_descriptions.return_value = {template: "mocked_description"}
 
         adapter = TemplateAdapter(providers=(provider,), cwd="/test/project")
         prompt = await adapter.render_prompt_compositor(
@@ -133,6 +126,10 @@ class TestTemplateAdapter(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertIsInstance(prompt, str)
+        self.assertIn(f"- `{template}` — mocked_description", prompt)
+        mock_descriptions.assert_awaited_once_with(
+            scope=provider, type="resources", tag=system_config.environment
+        )
         for expected in case["expected_present"]:
             self.assertIn(expected, prompt)
         for absent in case["expected_absent"]:
@@ -545,16 +542,19 @@ class TestTemplateAdapterProviders(unittest.IsolatedAsyncioTestCase):
             await adapter.render_import_exceptions()
         self.assertEqual(ctx.exception.error_code, 502)
 
+    @patch.object(remote_fetcher, "descriptions", new_callable=AsyncMock)
     @patch.object(remote_fetcher, "fetch", new_callable=AsyncMock)
     async def test_resource_template_comes_from_the_first_provider_that_has_it(
-        self, mock_fetch: AsyncMock
+        self, mock_fetch: AsyncMock, mock_descriptions: AsyncMock
     ):
+        mock_descriptions.side_effect = lambda scope, **_: {
+            "google": {"storage_bucket": "A bucket"},
+            "kubernetes": {"deployment": "A deployment"},
+        }[scope]
         mock_fetch.side_effect = self._langfuse(
             {
                 ("google", "abbreviations"): "google_abbreviations",
-                ("google", "resources_list"): "google_resources_list",
                 ("kubernetes", "abbreviations"): "k8s_abbreviations",
-                ("kubernetes", "resources_list"): "k8s_resources_list",
                 ("kubernetes", "deployment"): "k8s_deployment_content",
                 ("google", "storage_bucket"): "google_storage_bucket_content",
             }
@@ -571,8 +571,8 @@ class TestTemplateAdapterProviders(unittest.IsolatedAsyncioTestCase):
         for expected in (
             "## google\ngoogle_abbreviations",
             "## kubernetes\nk8s_abbreviations",
-            "google_resources_list",
-            "k8s_resources_list",
+            "## google\n- `storage_bucket` — A bucket",
+            "## kubernetes\n- `deployment` — A deployment",
             "k8s_deployment_content",
             "google_storage_bucket_content",
         ):
@@ -587,6 +587,36 @@ class TestTemplateAdapterProviders(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             resource_scopes,
             ["google", "kubernetes", "google", "google", "kubernetes"],
+        )
+
+    @patch.object(remote_fetcher, "descriptions", new_callable=AsyncMock)
+    @patch.object(remote_fetcher, "fetch", new_callable=AsyncMock)
+    async def test_the_template_list_comes_from_the_resource_prompts(
+        self, mock_fetch: AsyncMock, mock_descriptions: AsyncMock
+    ):
+        # random has no resource prompts: no section; a template without a
+        # description is still listed, by name.
+        mock_descriptions.side_effect = lambda scope, **_: {
+            "aws": {"ec2": None, "vpc": "A VPC. Also select `subnet`."},
+            "random": {},
+        }[scope]
+        mock_fetch.side_effect = self._langfuse({})
+        adapter = TemplateAdapter(providers=("aws", "random"), cwd="/test/project")
+
+        with self.assertLogs("src.shared.logger._logger", level="WARNING") as logs:
+            prompt = await adapter.render_prompt_compositor()
+
+        self.assertIn(
+            "<available_templates>\n## aws\n- `ec2`\n"
+            + "- `vpc` — A VPC. Also select `subnet`.\n</available_templates>",
+            prompt,
+        )
+        self.assertNotIn("## random", prompt)
+        self.assertIn("aws/resources/ec2 has no description", logs.output[0])
+        # resources_list is no longer read.
+        self.assertNotIn(
+            "resources_list",
+            [c.kwargs["prompt_name"] for c in mock_fetch.await_args_list],
         )
 
 

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Compute Instance default configuration (shape, networking, boot volume).
+description: OCI Compute instance (flexible x86/Arm shape) with boot volume, VNIC networking, NSG and placement, plus a non-production stop/start schedule that needs `dynamic_group` and `iam_policy`.
 body: |
   # OCI Compute Instance
 

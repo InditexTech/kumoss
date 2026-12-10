@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Compute Engine instance default configuration (identity, Shielded VM, OS Login, disks, scheduling).
+description: 'Standalone Compute Engine VM (google_compute_instance) for singleton workloads: machine type, image, boot disk, no external IP, service account, OS Login and Shielded VM. Also select `persistent_disk` for a separate data disk; scalable fleets use `managed_instance_group` instead.'
 body: |
   # GCP Compute Engine Instance
 

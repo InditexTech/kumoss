@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Virtual Cloud Network default configuration (CIDR, DNS, gateways).
+description: OCI Virtual Cloud Network with CIDR blocks and DNS label; gateways, subnets and route tables are separate templates, and flow logs come from `logging`.
 body: |
   # OCI Virtual Cloud Network (VCN)
 

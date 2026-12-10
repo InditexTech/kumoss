@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Service Gateway default configuration (Oracle Services Network access from private subnets).
+description: OCI Service Gateway giving private subnets access to the Oracle Services Network (Object Storage, Autonomous Database, OCI APIs) without the internet.
 body: |
   # OCI Service Gateway
 

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure NAT Gateway default configuration (public IP, subnet association, idle timeout, zones).
+description: Azure NAT Gateway for outbound internet access from private subnets, with its public IP and subnet associations, idle timeout and zones. Also select `public_ip`.
 body: |
   # Azure NAT Gateway
 

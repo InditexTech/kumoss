@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Cloud Run functions default configuration (2nd gen, ingress, identity, VPC egress, triggers).
+description: 'Cloud Run functions / Cloud Functions 2nd gen (google_cloudfunctions2_function, e.g. Python or Java): source from a Cloud Storage bucket, Direct VPC egress, Secret Manager secrets, event triggers and invoker IAM. When exposed through the shared load balancer, also select `load_balancer`.'
 body: |
   # GCP Cloud Run Functions
 

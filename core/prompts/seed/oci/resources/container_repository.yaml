@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Container Registry (OCIR) repository default configuration (private, immutable, scanning, access).
+description: 'OCI Container Registry (OCIR) repository for container images: private, immutable tags in production, optional vulnerability scanning and image signing, with pull/push access for workloads and CI.'
 body: |
   # OCI Container Registry Repository
 

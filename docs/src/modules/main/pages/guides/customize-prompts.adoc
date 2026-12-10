@@ -74,8 +74,8 @@ patterns. Followed by the generator.
 |Short prefixes for resource names.
 
 |`resources_list`
-|The catalog of resource prompts the session may use; see
-<<add-a-resource-prompt>>.
+|No longer read: the compositor lists the resource prompts themselves;
+see <<add-a-resource-prompt>>.
 
 |`drift_exceptions`
 |What drift remediation must never touch; see
@@ -93,7 +93,7 @@ patterns. Followed by the generator.
 resource type, such as `aws/resources/s3_bucket` or
 `azurerm/resources/storage_account`, used unless the request asks for
 something else. A session uses only the resource prompts its request
-needs, chosen from `resources_list`.
+needs, chosen by the `description` in each prompt's config.
 
 [#compliance-prompts]
 === Compliance prompts
@@ -167,28 +167,28 @@ shipped changes into your version is up to you.
 [#add-a-resource-prompt]
 == Add a resource prompt
 
-A resource prompt is only used if `resources_list` names it. Add both
-in Langfuse:
+The compositor lists every resource prompt with your environment's
+label, by name and by the `description` in its config. In Langfuse:
 
 . Create a *text* prompt named `<provider>/resources/<name>`, for
   example `aws/resources/cloudfront_distribution`, with the default
-  configuration as its body. Set your environment's label on it.
-. Open `<provider>/guidelines/resources_list`, create a new version with
-  one more line, and set your environment's label on it:
+  configuration as its body.
+. Set its config to its description, and your environment's label on
+  it:
 +
-[source,markdown]
+[source,json]
 ----
-- `cloudfront_distribution` — CloudFront distribution with HTTPS only and an origin access control.
+{"description": "CloudFront distribution with HTTPS only and an origin access control. Also select `s3_bucket` for an S3 origin."}
 ----
 +
-The name must equal the `<name>` part of the prompt exactly. Follow the
-style of the existing lines; the Kubernetes list uses plain bullets
-without backticks.
+The description is what the compositor selects by: say what the
+resource is and when to select it, and name in backticks any other
+template it needs.
 . Run a session that asks for the new resource.
 
-Both prompts must exist: a resource prompt missing from
-`resources_list` is never selected, and a `resources_list` entry
-without a prompt contributes nothing.
+A version's config cannot be edited: to change a description, save a
+new version with the same text and the new config, and move your label
+to it.
 
 === Ship it with the image instead
 
@@ -197,9 +197,10 @@ To make the prompt part of every new deployment, add it as seed files:
 . Create `core/prompts/seed/<provider>/resources/<name>.yaml` with
   `description` and `body`; see
   xref:main:reference/prompt-registry.adoc#seed-files[Seed file
-  conventions].
+  conventions]. The seeder stores the description in the config.
 . Add the `<name>` entry to
-  `core/prompts/seed/<provider>/guidelines/resources_list.yaml`.
+  `core/prompts/seed/<provider>/guidelines/resources_list.yaml`. The
+  core no longer reads it, but a test still checks it lists every seed.
 . Rebuild the core image (`docker compose build core`) and start the
   stack. The seeder creates the new prompt, labeled with every
   environment.
@@ -390,9 +391,10 @@ or its label.
 
 === A resource prompt is never used
 
-Its name is not in `<provider>/guidelines/resources_list`, or does not
-match the `<name>` part of the prompt exactly. See
-<<add-a-resource-prompt>>.
+It has no version with your environment's label, or its description
+does not tell the compositor when to select it: a prompt without a
+`description` in its config is listed by name only, with a warning in
+the core's log. See <<add-a-resource-prompt>>.
 
 [#checklist]
 == Checklist for operators

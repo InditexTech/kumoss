@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI OKE cluster default configuration (networking, node pools, autoscaling, encryption).
+description: OCI OKE (Kubernetes) cluster with node pools, private API endpoint, VCN-native pod networking, autoscaler add-on and workload identity. Its private worker subnet needs `nat_gateway` and `service_gateway`.
 body: |
   # OCI OKE (Kubernetes) Cluster
 

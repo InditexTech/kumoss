@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Cloud Storage Bucket default configuration (access control, soft delete, versioning, lifecycle, encryption).
+description: 'Cloud Storage (GCS) bucket (google_storage_bucket): location, uniform bucket-level access, public access prevention, versioning, soft delete, retention policy, CMEK on request, and bucket-level IAM.'
 body: |
   # GCP Storage Bucket
 

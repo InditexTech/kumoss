@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI DNS Zone default configuration (zone type, record sets, views).
+description: OCI DNS public or private zone with record sets (A, CNAME via rrsets), private views for VCN resolution, DNSSEC and steering policies for failover or geolocation.
 body: |
   # OCI DNS Zone
 

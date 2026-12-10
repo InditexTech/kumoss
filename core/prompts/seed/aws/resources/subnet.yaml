@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS Subnet default configuration (AZ placement, public IP, routing).
+description: VPC subnets (public and private tiers, one per AZ) with /24 CIDRs carved from the VPC and no auto-assigned public IPs.
 body: |
   # AWS Subnet
 

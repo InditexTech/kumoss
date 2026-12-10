@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure RBAC role assignment default configuration (least privilege, resource scope, principal type).
+description: Azure RBAC role assignment granting a managed identity, group or user a least-privileged built-in role at the narrowest resource scope.
 body: |
   # Azure Role Assignment
 

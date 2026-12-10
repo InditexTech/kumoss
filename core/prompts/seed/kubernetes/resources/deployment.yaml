@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes Deployment default configuration (replicas, probes, security context, topology, resources).
+description: 'Deployment (kubernetes_deployment_v1) for stateless workloads: replicas, rolling updates, probes, security context, resources, zone spread. Also select `service_account`; `service` when exposed by a Service; `horizontal_pod_autoscaler` when autoscaled; `pod_disruption_budget` if new in production.'
 body: |
   # Kubernetes Deployment
 

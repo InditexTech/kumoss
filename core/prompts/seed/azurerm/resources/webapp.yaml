@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Web App (App Service) default configuration (plan, networking, identity, TLS).
+description: 'Azure Web App (App Service) with its Linux or Windows plan: SKU, runtime, TLS, VNet integration, access restrictions, health check, Key Vault secrets. Also select `application_insights`; a private endpoint also needs `private_endpoint` and `private_dns_zone`.'
 body: |
   # Azure Web App (App Service)
 

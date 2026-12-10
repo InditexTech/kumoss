@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS KMS customer-managed key default configuration (key policy, rotation, alias, deletion window).
+description: AWS KMS customer-managed encryption key with key policy, automatic rotation, alias, and deletion window.
 body: |
   # AWS KMS Key
 

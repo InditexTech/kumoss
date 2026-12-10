@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Security List default configuration (ingress, egress, stateful rules).
+description: OCI Security List with stateful subnet-level ingress and egress rules (NSGs are preferred for resource-level control).
 body: |
   # OCI Security List
 

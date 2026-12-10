@@ -2,11 +2,15 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import asyncio
+from collections.abc import Awaitable
+
 import httpx
 
 from src.infrastructure.exceptions import PromptFetchError
 from src.infrastructure.templates._langfuse_prompts import (
     LangfusePrompts,
+    PromptVersion,
     default_client,
 )
 from src.infrastructure.templates._seed_loader import PromptType
@@ -49,18 +53,9 @@ class _PromptFetcher:
         """The text of the version labelled ``tag`` and that version as
         ``<prompt name>@<version>``. Raises like ``fetch``."""
         qualified_name = langfuse_name(scope, type, prompt_name)
-        try:
-            version = await self.__prompts.get(qualified_name, label=tag)
-        except httpx.HTTPStatusError as e:
-            raise PromptFetchError(
-                message=f"prompt_name={qualified_name}. {e}",
-                error_code=e.response.status_code,
-            ) from e
-        except httpx.HTTPError as e:
-            raise PromptFetchError(
-                message=f"prompt_name={qualified_name}. {e}",
-                error_code=500,
-            ) from e
+        version = await _reading(
+            qualified_name, self.__prompts.get(qualified_name, label=tag)
+        )
         if version is None:
             raise PromptFetchError(
                 message=f"prompt_name={qualified_name}. No version labelled '{tag}'",
@@ -75,6 +70,56 @@ class _PromptFetcher:
                 error_code=502,
             )
         return version.text, f"{version.name}@{version.version}"
+
+    async def descriptions(
+        self, scope: str, type: PromptType, tag: Environment
+    ) -> dict[str, str | None]:
+        """Each ``<scope>/<type>/*`` prompt with a version labelled ``tag``,
+        by name, and the ``description`` of that version's config (None
+        when it has none), sorted by name.
+
+        Raises:
+            PromptFetchError: as ``fetch``, for Langfuse refusing or not
+                answering.
+        """
+        folder = langfuse_name(scope, type, "")
+        names = await _reading(f"{folder}*", self.__prompts.names(label=tag))
+        names = sorted(n.removeprefix(folder) for n in names if n.startswith(folder))
+        versions = await asyncio.gather(
+            *(
+                _reading(folder + n, self.__prompts.get(folder + n, label=tag))
+                for n in names
+            )
+        )
+        return {
+            name: _description(version)
+            for name, version in zip(names, versions)
+            if version is not None
+        }
+
+
+def _description(version: PromptVersion | None) -> str | None:
+    """The description in a version's config, when it is a non-empty text."""
+    description = version.config.get("description") if version else None
+    if isinstance(description, str) and description.strip():
+        return description.strip()
+    return None
+
+
+async def _reading[T](qualified_name: str, request: Awaitable[T]) -> T:
+    """The answer of a Langfuse read, its failures as PromptFetchError."""
+    try:
+        return await request
+    except httpx.HTTPStatusError as e:
+        raise PromptFetchError(
+            message=f"prompt_name={qualified_name}. {e}",
+            error_code=e.response.status_code,
+        ) from e
+    except httpx.HTTPError as e:
+        raise PromptFetchError(
+            message=f"prompt_name={qualified_name}. {e}",
+            error_code=500,
+        ) from e
 
 
 # singleton shared by every session

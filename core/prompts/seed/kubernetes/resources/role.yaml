@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes Role default configuration (namespace-scoped RBAC rules, subresources).
+description: Role (kubernetes_role_v1) with namespace-scoped RBAC rules (API groups, resources, verbs), e.g. reading ConfigMaps or Secrets or managing Deployments. Also select `role_binding` to bind it to subjects.
 body: |
   # Kubernetes Role
 

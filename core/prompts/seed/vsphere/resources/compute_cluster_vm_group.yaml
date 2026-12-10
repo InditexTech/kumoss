@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere cluster VM group default configuration (membership for VM-host rules).
+description: vSphere cluster VM group of virtual machines, used only by VM-host rules. Select together with `compute_cluster_vm_host_rule`.
 body: |
   # VMware vSphere Cluster VM Group
 

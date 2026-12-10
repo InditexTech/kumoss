@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Subnetwork default configuration (private Google access, flow logs, secondary ranges).
+description: 'VPC subnetwork (google_compute_subnetwork): CIDR range and in-place expansion, IPv4 or dual stack, named secondary ranges for GKE pods and services, and proxy-only subnetworks for internal or regional load balancers.'
 body: |
   # GCP Subnetwork
 

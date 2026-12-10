@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Service Bus default configuration (namespace SKU, queues, topics, Entra auth, private endpoint).
+description: 'Azure Service Bus namespace (Standard or Premium) with queues, topics and subscriptions, dead-lettering and Entra-only access. Premium reached privately: also select `private_endpoint` and `private_dns_zone`.'
 body: |
   # Azure Service Bus
 

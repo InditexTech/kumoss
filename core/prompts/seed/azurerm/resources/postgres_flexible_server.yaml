@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Database for PostgreSQL Flexible Server default configuration (HA, networking, backups, monitoring).
+description: 'Azure Database for PostgreSQL Flexible Server: SKU, HA, delegated-subnet VNet integration or private endpoint, Entra auth, backups, server parameters. Also select `subnet` and `private_dns_zone`; with a private endpoint also `private_endpoint`.'
 body: |
   # Azure Database for PostgreSQL — Flexible Server
 

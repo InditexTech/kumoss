@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Cloud SQL for PostgreSQL default configuration (edition, HA, private networking, backups, maintenance).
+description: 'Cloud SQL database instance (google_sql_database_instance, PostgreSQL by default): database version, edition and tier, deletion protection, backups, network access, and the built-in admin password kept in Secret Manager.'
 body: |
   # GCP Cloud SQL for PostgreSQL
 

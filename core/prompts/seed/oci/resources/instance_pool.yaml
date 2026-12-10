@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI instance pool default configuration (AD and fault-domain placement, load balancer attachment, autoscaling).
+description: OCI instance pool spread across ADs/fault domains, attached to a `load_balancer` backend set, with threshold or scheduled autoscaling. Also select `instance_configuration`.
 body: |
   # OCI Instance Pool
 

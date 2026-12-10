@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere resource pool default configuration (shares, reservations, limits).
+description: vSphere resource pool under a compute cluster with CPU/memory shares, reservations and limits for workload priority.
 body: |
   # VMware vSphere Resource Pool
 

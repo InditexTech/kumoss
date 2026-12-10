@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes RoleBinding default configuration (namespace-scoped subject-to-role mapping, immutability).
+description: RoleBinding (kubernetes_role_binding_v1) granting a Role, or a ClusterRole scoped to one namespace, to ServiceAccounts, users or groups.
 body: |
   # Kubernetes RoleBinding
 

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Public IP address default configuration (Standard SKU, static, zone-redundant).
+description: Azure Standard static public IP address for internet-facing components (Application Gateway, public load balancer, NAT Gateway, Bastion, firewall).
 body: |
   # Azure Public IP
 

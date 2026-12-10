@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI HeatWave MySQL DB system default configuration (private networking, HA, backups, deletion protection).
+description: OCI HeatWave MySQL DB system (optional HeatWave cluster) in a private subnet with high availability, backups, point-in-time recovery and deletion protection; the admin password is stored in a `vault` secret.
 body: |
   # OCI HeatWave MySQL DB System
 

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes PriorityClass default configuration (priority value, preemption policy, global default).
+description: 'PriorityClass (kubernetes_priority_class_v1, cluster-scoped) for pod scheduling priority and preemption: priority value, preemption policy and global default.'
 body: |
   # Kubernetes PriorityClass
 

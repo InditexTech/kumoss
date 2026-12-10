@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS SNS topic default configuration (KMS encryption, topic policy, subscriptions, delivery retries).
+description: Amazon SNS pub/sub topic with KMS encryption, topic policy for publishing services, SQS, Lambda, and email subscriptions with optional dead-letter redrive.
 body: |
   # AWS SNS Topic
 

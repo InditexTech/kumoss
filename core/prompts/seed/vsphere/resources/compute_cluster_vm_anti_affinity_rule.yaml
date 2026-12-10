@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere VM anti-affinity rule default configuration (spreading replicas across hosts).
+description: vSphere VM anti-affinity rule spreading replicas (database nodes, web tier members) across hosts so one host failure takes down at most one.
 body: |
   # VMware vSphere VM Anti-Affinity Rule
 

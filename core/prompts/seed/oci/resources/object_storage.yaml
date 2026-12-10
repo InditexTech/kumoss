@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Object Storage bucket default configuration (encryption, versioning, access).
+description: OCI Object Storage bucket with versioning, lifecycle rules, auto-tiering, events and pre-authenticated requests; a customer-managed key uses `vault` and an `iam_policy` service policy.
 body: |
   # OCI Object Storage Bucket
 

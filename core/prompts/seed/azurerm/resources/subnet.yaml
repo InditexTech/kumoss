@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Subnet default configuration (standalone resources, addressing, private endpoints, delegation).
+description: Standalone virtual network subnet (azurerm_subnet) with NSG and NAT Gateway associations, delegations, service endpoints, and special subnets such as snet-pe, AzureBastionSubnet and the Application Gateway subnet.
 body: |
   # Azure Subnet
 

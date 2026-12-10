@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI instance configuration default (launch template for instance pools with shape, image, networking, cloud-init).
+description: 'OCI instance configuration: the launch template (shape, image, VNIC, cloud agent plugins) that an `instance_pool` launches instances from.'
 body: |
   # OCI Instance Configuration
 

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS DynamoDB Table default configuration (on-demand, encryption, PITR, deletion protection).
+description: Amazon DynamoDB NoSQL table with on-demand or provisioned capacity, encryption, point-in-time recovery, and deletion protection.
 body: |
   # AWS DynamoDB Table
 

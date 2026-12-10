@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere Distributed Switch default configuration (uplinks, teaming, security).
+description: vSphere Distributed Switch with uplinks, teaming and security policy. Switches are platform-owned and normally looked up; select only when the user explicitly asks for a new switch.
 body: |
   # VMware vSphere Distributed Switch
 

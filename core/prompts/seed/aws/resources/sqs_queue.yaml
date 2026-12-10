@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS SQS queue default configuration (encryption, dead-letter queue redrive, long polling, queue policy).
+description: Amazon SQS message queue with encryption, dead-letter queue redrive, long polling, and queue policy; FIFO on request.
 body: |
   # AWS SQS Queue
 

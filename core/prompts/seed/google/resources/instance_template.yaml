@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Compute Engine instance template default configuration (immutable replacement, identity, hardening, disks).
+description: 'Compute Engine instance template (google_compute_instance_template, regional on request) for managed instance groups: replacement via name_prefix and create_before_destroy, machine type, image, boot disk, no external IP, service account, OS Login.'
 body: |
   # GCP Instance Template
 

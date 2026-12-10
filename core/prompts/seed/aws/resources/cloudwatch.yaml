@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS CloudWatch default configuration (log groups, metric alarms, dashboards).
+description: Amazon CloudWatch log groups with retention, metric alarms, and dashboards for monitoring and alerting.
 body: |
   # AWS CloudWatch
 

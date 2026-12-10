@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP VPC Network default configuration (custom mode, routing, Shared VPC).
+description: 'Custom-mode VPC network (google_compute_network): regional or global routing, default routes, MTU, and Shared VPC host and service projects with per-subnetwork network user grants; subnetworks, firewall rules and routers are defined separately.'
 body: |
   # GCP VPC Network
 

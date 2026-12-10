@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere compute cluster default configuration (HA, DRS, admission control).
+description: vSphere compute cluster with HA, DRS and admission control. Clusters are platform-owned and normally looked up; select only when the user explicitly asks for a new cluster.
 body: |
   # VMware vSphere Compute Cluster
 

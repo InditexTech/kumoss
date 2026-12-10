@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS EKS cluster default configuration (restricted endpoint access, access entries, secrets encryption, logging, managed node groups, Pod Identity).
+description: Amazon EKS Kubernetes cluster with endpoint access control, access entries, secrets encryption, control-plane logging, managed node groups, add-ons, and Pod Identity.
 body: |
   # AWS EKS Cluster
 

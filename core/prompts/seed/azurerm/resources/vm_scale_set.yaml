@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Virtual Machine Scale Set default configuration (Flexible orchestration, zones, repairs, upgrades, autoscale).
+description: 'Virtual Machine Scale Set with Flexible orchestration: zones, health and automatic repair, rolling upgrades, CPU autoscale and off-hours profiles. Serving traffic: also select `load_balancer`.'
 body: |
   # Azure Virtual Machine Scale Set
 

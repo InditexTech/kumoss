@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes ClusterRoleBinding default configuration (subjects, role references, immutability).
+description: ClusterRoleBinding (kubernetes_cluster_role_binding_v1) granting an existing ClusterRole cluster-wide to ServiceAccounts, users or groups.
 body: |
   # Kubernetes ClusterRoleBinding
 

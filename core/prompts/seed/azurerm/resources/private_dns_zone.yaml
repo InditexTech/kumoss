@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Private DNS zone default configuration (privatelink zones, VNet links, hub-and-spoke placement).
+description: Azure Private DNS zone (privatelink.* or custom internal zone) with VNet links, used for private endpoint name resolution.
 body: |
   # Azure Private DNS Zone
 

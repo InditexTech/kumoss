@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS Lambda Function default configuration (Graviton, tracing, DLQ, logging, VPC).
+description: AWS Lambda serverless function with execution role, Graviton architecture, tracing, dead-letter/failure handling, log group, and optional VPC access.
 body: |
   # AWS Lambda Function
 

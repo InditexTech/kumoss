@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Resource Group default configuration (naming, tagging, region).
+description: 'Azure resource group: the container every configuration starts with (naming, location).'
 body: |
   # Azure Resource Group
 

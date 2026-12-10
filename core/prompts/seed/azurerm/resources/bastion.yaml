@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Bastion default configuration (SKU choice, AzureBastionSubnet, public IP, NSG rules).
+description: Azure Bastion host for browser or native-client RDP/SSH to private VMs (SKU choice, AzureBastionSubnet, required NSG rules). Also select `subnet` and `public_ip`.
 body: |
   # Azure Bastion
 

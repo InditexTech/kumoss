@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Cloud DNS default configuration (private and public zones, DNSSEC, record sets, logging).
+description: Cloud DNS managed zones (private by default, public on request) and record sets, including private zones for private access to Google APIs.
 body: |
   # GCP Cloud DNS
 

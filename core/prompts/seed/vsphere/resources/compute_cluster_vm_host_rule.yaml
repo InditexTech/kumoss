@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere VM-host rule default configuration (should vs must, licensing and zone pinning).
+description: vSphere VM-host rule pinning a VM group to (or away from) a host group, e.g. for licensed hosts or stretched-cluster zones. Also select `compute_cluster_vm_group` and `compute_cluster_host_group`.
 body: |
   # VMware vSphere VM-Host Rule
 

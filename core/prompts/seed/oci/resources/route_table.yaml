@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI route table default configuration (public and private subnet tiers, gateways, DRG).
+description: 'OCI route table per subnet tier: public to the `internet_gateway`, private to the `nat_gateway` plus the `service_gateway`, and on-premises or peered CIDRs to the `drg`.'
 body: |
   # OCI Route Table
 

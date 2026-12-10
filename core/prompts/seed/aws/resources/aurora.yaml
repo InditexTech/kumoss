@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS Aurora Cluster default configuration (Multi-AZ, encryption, backups, monitoring).
+description: Amazon Aurora DB cluster (MySQL or PostgreSQL compatible) with instances, DB subnet group, KMS encryption, backups, monitoring, optional Serverless v2, and a non-production stop/start schedule.
 body: |
   # AWS Aurora Cluster
 

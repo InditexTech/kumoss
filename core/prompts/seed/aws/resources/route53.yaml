@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS Route 53 default configuration (hosted zones, records, health checks, routing).
+description: 'Amazon Route 53 DNS: public or private hosted zones, records and aliases, health checks, routing policies, and optional DNSSEC.'
 body: |
   # AWS Route 53
 

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP managed instance group default configuration (regional distribution, autohealing, rolling updates, autoscaling).
+description: 'Managed instance group (zonal or regional) of identical VMs: template versions, autohealing health check, rolling updates, CPU autoscaler, and named ports for load balancer backends. Also select `instance_template`, and `firewall` for the health-check rule.'
 body: |
   # GCP Managed Instance Group
 

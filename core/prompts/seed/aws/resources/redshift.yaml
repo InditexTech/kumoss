@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS Redshift default configuration (Serverless or provisioned, encryption, networking, logging).
+description: Amazon Redshift data warehouse, Serverless (namespace and workgroup) or provisioned cluster, with encryption, private networking, and logging.
 body: |
   # AWS Redshift
 

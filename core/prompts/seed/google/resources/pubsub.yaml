@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Pub/Sub default configuration (topics, subscriptions, dead lettering, retry, residency).
+description: 'Pub/Sub topics and subscriptions: pull or push delivery, message retention, storage regions, schemas, dead-letter topics with Pub/Sub service agent roles, ordering, and publisher/subscriber IAM.'
 body: |
   # GCP Pub/Sub
 

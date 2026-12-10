@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS EC2 Auto Scaling group default configuration (multi-AZ, launch template, instance refresh, health checks, scaling).
+description: EC2 Auto Scaling group across private subnets in multiple AZs with health checks, instance refresh, and scaling policies. Also select `launch_template`.
 body: |
   # AWS Auto Scaling Group
 

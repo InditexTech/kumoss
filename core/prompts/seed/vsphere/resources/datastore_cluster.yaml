@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere datastore cluster default configuration (Storage DRS thresholds).
+description: vSphere datastore cluster with Storage DRS (space and I/O balancing); datastores themselves are platform-owned and moved in by the platform team.
 body: |
   # VMware vSphere Datastore Cluster
 

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere VM folder default configuration (hierarchy, access boundary).
+description: vSphere VM folder hierarchy per application and environment, serving as the workload's organization and access boundary (permissions via `entity_permissions`).
 body: |
   # VMware vSphere Folder
 

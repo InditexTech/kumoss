@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP persistent disk default configuration (disk type, regional replication, snapshot schedules, encryption).
+description: 'Compute Engine persistent disk or Hyperdisk volume (zonal or regional): disk type, size growth only, CMEK, daily snapshot schedules, and attachment to a VM instance.'
 body: |
   # GCP Persistent Disk
 

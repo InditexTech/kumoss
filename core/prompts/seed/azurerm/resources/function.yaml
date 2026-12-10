@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Function App default configuration (Flex Consumption, networking, identity, monitoring).
+description: Azure Function App on the Flex Consumption plan (or Premium/dedicated on request) with VNet integration, managed identity, Key Vault references and monitoring. Also select `storage_account` and `application_insights`.
 body: |
   # Azure Function App
 

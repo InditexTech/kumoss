@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: VMware vSphere HA per-VM override default configuration (restart priority, isolation response).
+description: vSphere per-VM HA override for restart priority and host isolation response, e.g. databases or DNS that must restart first.
 body: |
   # VMware vSphere HA VM Override
 

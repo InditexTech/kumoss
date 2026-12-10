@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Monitor diagnostic setting default configuration (log categories, metrics, destination).
+description: Azure Monitor diagnostic setting sending a resource's logs and metrics to Log Analytics (categories, AllMetrics, dedicated tables). Also select `log_analytics_workspace`.
 body: |
   # Azure Monitor Diagnostic Setting
 

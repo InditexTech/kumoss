@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS VPC default configuration (DNS, flow logs, default SG lockdown).
+description: Amazon VPC network with CIDR block, DNS support and hostnames, flow logs to CloudWatch Logs, and locked-down default security group.
 body: |
   # AWS VPC
 

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Cloud Router default configuration (BGP, NAT pairing, VPN).
+description: 'Cloud Router (google_compute_router) per VPC network and region: anchor for Cloud NAT, and BGP dynamic routing (ASN, route advertisement, BGP sessions) for HA VPN or Interconnect hybrid connectivity.'
 body: |
   # GCP Cloud Router
 

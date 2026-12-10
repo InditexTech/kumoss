@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI File Storage default configuration (file system, mount target, export).
+description: OCI File Storage (NFS) file system with mount target in a private subnet, export with access options and snapshot policy; a customer-managed key uses `vault` and an `iam_policy` service policy.
 body: |
   # OCI File Storage
 

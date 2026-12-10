@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes ClusterRole default configuration (rules, aggregation, subresources, least privilege).
+description: ClusterRole (kubernetes_cluster_role_v1) with cluster-wide RBAC rules for access across namespaces or to cluster-scoped resources (nodes, PVs, namespaces), including aggregated roles. Also select `cluster_role_binding` or `role_binding` to bind it.
 body: |
   # Kubernetes ClusterRole
 

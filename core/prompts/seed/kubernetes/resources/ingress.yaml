@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes Ingress default configuration (ingress class, TLS, routing rules, controller annotations).
+description: Ingress (kubernetes_ingress_v1) for HTTP/HTTPS host and path routing to Services through an existing ingress controller, with TLS termination. Also select `service` for backends not yet defined, and `secret` for the TLS certificate unless cert-manager issues it.
 body: |
   # Kubernetes Ingress
 
