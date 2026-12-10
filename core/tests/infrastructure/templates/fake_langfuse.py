@@ -110,7 +110,7 @@ class FakeLangfuse:
         parts = [unquote(p) for p in path[len(prefix) :].split("/") if p]
 
         if request.method == "GET" and not parts:
-            return httpx.Response(200, json={"data": [], "meta": {}})
+            return self._list(request.url.params)
         if request.method == "GET" and len(parts) == 1:
             return self._get(parts[0], request.url.params.get("label") or "production")
         if request.method == "POST" and not parts:
@@ -118,6 +118,24 @@ class FakeLangfuse:
         if request.method == "PATCH" and len(parts) == 3 and parts[1] == "versions":
             return self._patch(parts[0], int(parts[2]), json.loads(request.content))
         return httpx.Response(405)
+
+    def _list(self, params: httpx.QueryParams) -> httpx.Response:
+        label = params.get("label")
+        names = [n for n in self.prompts if label is None or label in self.labels(n)]
+        limit = int(params.get("limit") or 50)
+        page = int(params.get("page") or 1)
+        return httpx.Response(
+            200,
+            json={
+                "data": [{"name": n} for n in names[(page - 1) * limit : page * limit]],
+                "meta": {
+                    "page": page,
+                    "limit": limit,
+                    "totalPages": max(1, -(-len(names) // limit)),
+                    "totalItems": len(names),
+                },
+            },
+        )
 
     def _get(self, name: str, label: str) -> httpx.Response:
         versions = self.prompts.get(name)
