@@ -9,9 +9,9 @@ sequencing (next_round → status update → apply → report), the pinned
 plan lifecycle (no pin → fail before any apply; the slot is always
 discarded when the round ends), the hard-fail path (apply-failure
 notification sent with the report summary, which is also recorded in the
-history; the round ends normally and no regeneration collaborators exist
-to retry with), and that the
-session is saved either way.
+history; the round is saved and the session then marked FAILED, and no
+regeneration collaborators exist to retry with), and that the session is
+saved either way.
 """
 
 import unittest
@@ -111,6 +111,38 @@ class TestTerraformApplyHandler(unittest.IsolatedAsyncioTestCase):
         self.terraform_svc.apply.assert_awaited_once_with()
         self.workspace_svc.discard_pinned.assert_called_once_with(self.ctx.id)
         self.session_svc.save.assert_awaited_once()
+
+    async def test_failure_marks_session_failed_after_saving_the_round(self):
+        order: list[str] = []
+        self.terraform_svc.apply.return_value = _dto(False)
+        self.report_svc.generate_report.return_value = MagicMock(
+            execution_summary="apply failed: boom"
+        )
+        self.session_svc.save.side_effect = lambda _q: order.append("save")
+        self.session_svc.update_status.side_effect = lambda **kwargs: order.append(
+            kwargs["status"].name
+        )
+
+        task = await self.handler.handle()
+        await task()
+
+        # FAILED is terminal and closes the SSE stream, so it is the last
+        # thing the round writes: the history is already persisted.
+        self.assertEqual(order, ["APPLY", "save", "FAILED"])
+        failed_kwargs = self.session_svc.update_status.await_args.kwargs
+        self.assertEqual(failed_kwargs["msg"], "apply failed: boom")
+        self.assertIsNone(failed_kwargs.get("prompt"))
+
+    async def test_success_does_not_mark_session_failed(self):
+        self.terraform_svc.apply.return_value = _dto(True)
+
+        task = await self.handler.handle()
+        await task()
+
+        statuses = [
+            c.kwargs["status"] for c in self.session_svc.update_status.await_args_list
+        ]
+        self.assertEqual(statuses, [SessionStatus.APPLY])
 
     async def test_pin_is_consumed_even_when_apply_raises(self):
         self.terraform_svc.apply.side_effect = RuntimeError("service exploded")

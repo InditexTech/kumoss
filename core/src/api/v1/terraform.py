@@ -250,8 +250,10 @@ def _make_runner(
                 )
             run_handler = await build_handler(ctx)
             await run_handler()
+            # A handler that returns normally may still have recorded its own
+            # end state (UNCOMPLETED, or FAILED for a failed apply): keep it.
             last = await DatabaseService.get_last_status(ctx.id)
-            if last.status is not SessionStatus.UNCOMPLETED:
+            if last.status not in (SessionStatus.UNCOMPLETED, SessionStatus.FAILED):
                 await DatabaseService.mark_completed(ctx.id, ctx.operation.name)
         except RequestFilterException:
             await DatabaseService.mark_uncompleted(

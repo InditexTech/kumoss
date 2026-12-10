@@ -29,6 +29,7 @@ class TerraformApplyHandler:
     The plan was validated and reviewed by the generate/drift round that
     pinned its workspace; this handler executes exactly that artifact.
     Only a new generate/drift round can produce the next appliable plan.
+    A failed apply ends the session as FAILED (terminal).
     """
 
     def __init__(
@@ -53,8 +54,9 @@ class TerraformApplyHandler:
         ctx = self.__ctx
 
         async def background_task():
+            failure_summary: str | None = None
+            round_query = "Terraform apply."
             try:
-                round_query = "Terraform apply."
                 q = "Apply the IaC session changes"
                 await self.__session_svc.next_round(round_query)
                 _ = await self.__session_svc.update_status(
@@ -82,11 +84,19 @@ class TerraformApplyHandler:
                 )
                 ctx.history.append_turn(q, report.execution_summary)
                 if not apply_result.ok:
+                    failure_summary = report.execution_summary
                     await NotificationServiceClient.notify_apply_failure(
-                        ctx, report.execution_summary
+                        ctx, failure_summary
                     )
             finally:
                 self.__workspace_svc.discard_pinned(ctx.id)
                 await self.__session_svc.save(round_query)
+            if failure_summary is not None:
+                # Last write of the round: FAILED is terminal and closes the
+                # SSE stream, so the history must already be saved. The
+                # runner leaves a FAILED status in place.
+                _ = await self.__session_svc.update_status(
+                    msg=failure_summary, status=SessionStatus.FAILED
+                )
 
         return background_task
