@@ -117,24 +117,22 @@ body: |
     subnet associations, firewall rules, and APIs that must be enabled
     first (`google_project_service`).
   - Deletion locks: a lock blocks deleting every resource under its
-    scope, so the destroy must remove it first. Give the lock a
+    scope, so when a destroy removes the lock too (for example with the
+    locked resource), the lock must go first. Give the lock a
     `depends_on` listing every resource in the configuration whose
     `scope`, `target_resource_id` or parent is the locked resource (role
     assignments, diagnostic settings, private endpoints, child
     resources), never the other way round. This covers
     `azurerm_management_lock` (`CanNotDelete` or `ReadOnly`) and any
-    equivalent protection that blocks deleting child resources:
+    equivalent protection that blocks deleting child resources. It only
+    orders the destroy: a child cannot be deleted while its lock stays,
+    whatever its dependencies.
 
     ```hcl
     # Children of the locked account can only be deleted after this lock.
     depends_on = [azurerm_role_assignment.sta_teamc_contributor]
     ```
 
-  - Deleting a locked resource whose lock lacks that `depends_on`: the
-    destroy order comes from the state, so it cannot be fixed in the
-    same request. Delete nothing; add the `depends_on` to the lock, and
-    say in the summary that this is step 1 of 2: apply it (the plan
-    shows no changes), then request the deletion again.
   - Avoid cycles: before adding `depends_on = [X]`, confirm X does not
     reference this resource, directly or through other resources. If it
     does, put `depends_on` on the child or consumer instead.
@@ -145,10 +143,14 @@ body: |
     depends_on = [azurerm_role_assignment.deployer_kv_secrets_officer]
     ```
 
-  - Never put `depends_on` on `module` blocks or data sources: it defers
-    their reads to apply time and causes changes on every plan. Pass the
-    prerequisite's attribute as a module input, or reference it in a
-    data source argument.
+  - Never put `depends_on` on `module` blocks: it makes every data
+    source inside wait for the listed resources, deferring their reads
+    to apply time. Pass the prerequisite's attribute as a module input.
+  - Data sources: prefer referencing the prerequisite in an argument.
+    Add `depends_on` only when the read needs a grant created in the
+    same configuration and no argument can express it (reading a Key
+    Vault secret right after granting access to it). The read is then
+    deferred to apply time whenever the grant has pending changes.
   - Propagation: grants can take minutes to take effect, and most
     providers retry. Only when the deploying identity manages data-plane
     resources right after its grant in the same apply, add a
@@ -157,8 +159,9 @@ body: |
     from the `hashicorp/time` provider: when the workspace does not
     declare it yet, add it and say so in the summary.
   - Existing code: keep every `depends_on` unless it now creates a cycle
-    (then remove it and say why), and add missing ones for new or
-    changed resources.
+    or points at a resource the task removes or renames: remove or
+    retarget it then, and say why. Add missing ones only on the
+    resources the task creates or changes.
   - List the dependencies you added, and why, in the summary.
 
   ## Style
