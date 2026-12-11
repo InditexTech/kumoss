@@ -51,10 +51,13 @@ class ComplianceCheckService:
         ctx: SessionContext,
         plan: str,
         plan_json: dict[str, Any] | None,
+        resources: list[str],
     ) -> ComplianceCheckReport:
         """``plan`` is the plan text the intent check reads; ``plan_json`` the same
         plan's ``show -json``, which the policy evaluates (None when it
-        could not be read, which blocks like any policy failure)."""
+        could not be read, which blocks like any policy failure).
+        ``resources`` are the round's selected resource templates: the intent
+        check counts their prompts as part of the user's request."""
         if not system_config.orchestration.enable_compliance_checker:
             return ComplianceCheckReport.empty()
 
@@ -70,7 +73,9 @@ class ComplianceCheckService:
             tools=self.__tool_svc.get_available_tools(
                 contexts=[ToolContext.INTENT_CHECK]
             ),
-            prompt=await self.__template_svc.render(PromptsLibrary.INTENT_CHECKER),
+            prompt=await self.__template_svc.render(
+                PromptsLibrary.INTENT_CHECKER, resources=resources
+            ),
         )
 
         intent: IntentCheck = result.result
