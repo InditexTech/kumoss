@@ -6,7 +6,7 @@ This page gathers what does not fit under Guides or Reference: licensing of the 
 
 ## Licensing of the default stack
 
-Every component that runs by default in the checked-in Compose stack is open source, with one source-available exception that is disclosed rather than hidden (the bundled but inactive Terraform binary is a second, opt-in exception). Identity has no licensing footprint at all: Kumoss speaks standard OpenID Connect and trusts any spec-faithful issuer, so a fully open-source deployment can pair it with Keycloak (Apache-2.0, CNCF Incubating) while an enterprise can point it at Entra ID, Auth0, or Okta without changing a line of code.
+Every component that runs by default in the checked-in Compose stack is open source. The only source-available component, the HashiCorp Terraform binary bundled next to OpenTofu, stays inactive unless you select it. Identity has no licensing footprint at all: Kumoss speaks standard OpenID Connect and trusts any spec-faithful issuer, so a fully open-source deployment can pair it with Keycloak (Apache-2.0, CNCF Incubating) while an enterprise can point it at Entra ID, Auth0, or Okta without changing a line of code.
 
 | Component | Role | License | Notes |
 | --- | --- | --- | --- |

@@ -8,7 +8,7 @@ This page lists what the local Docker Compose deployment is for and what you nee
 
 Use the Compose stack to evaluate Kumoss, develop on it, run demos, or test changes on a workstation or a throwaway virtual machine that only trusted people can reach.
 
-Do **not** use it for shared or production environments. As shipped it has no TLS, well-known default credentials for PostgreSQL, RustFS and the Langfuse console, and, unless you enable OIDC, **no authentication at all**: every request runs as a built-in local identity that holds the `devops` operation role and the panel `admin` role. It publishes ports 80 and 9000 on every interface of the host. For anything shared, read [Deploy to production](guides/deploy-to-production.md).
+Do **not** use it for shared or production environments. As shipped it has no TLS, well-known default credentials for PostgreSQL, RustFS and the Langfuse console, and, unless you enable OIDC, **no authentication at all**: every request runs as a built-in local identity that holds the `devops` operation role and the panel `admin` role. It publishes ports 80, 9000 and 3000 (the Langfuse console) on every interface of the host. For anything shared, read [Deploy to production](guides/deploy-to-production.md).
 
 ## Requirements
 

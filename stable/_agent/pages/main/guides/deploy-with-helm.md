@@ -181,7 +181,7 @@ Keys for components you disabled can be omitted. Pods do not restart when this S
 
 ## Try it on kind
 
-[kind](https://kind.sigs.k8s.io/) runs a Kubernetes cluster as Docker containers on your workstation. The steps below give a single-node cluster whose host ports 80 and 9000 reach the proxy, so the browser uses the same URLs as with Compose and the default `publicUrl` / `storagePublicUrl` work unchanged. Run them from the repository root.
+[kind](https://kind.sigs.k8s.io/) runs a Kubernetes cluster as Docker containers on your workstation. The steps below give a single-node cluster whose host ports 80, 9000 and 3000 reach the proxy, so the browser uses the same URLs as with Compose and the default `publicUrl` / `storagePublicUrl` work unchanged. Run them from the repository root.
 
 `charts/kind-up.sh` runs all of them in one idempotent command; re-run it to upgrade. It reads the credentials from a Compose-style `.env` (stripping the quotes `kubectl --from-env-file` would keep), and with `CA_DIR` set it also does the [TLS-inspecting proxy](#tls-inspecting-proxy) steps:
 

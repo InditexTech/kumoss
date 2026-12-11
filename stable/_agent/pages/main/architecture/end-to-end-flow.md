@@ -362,7 +362,7 @@ Messages 1 to 13; the diagram also covers phases 3 and 4.
 | Step | What happens |
 | --- | --- |
 | Request Filter Agent (`filtering`) | The small model, with read-only workspace tools, classifies the request against the `general/guidelines/requests` prompt. A change request proceeds; a question is answered in the conversation; an out-of-scope or ambiguous request is declined with a rationale. In the last two cases the round ends `uncompleted` and the user is invited to reformulate — the session itself stays usable. |
-| Prompt Compositor | Two small-model passes select the relevant resource templates and abbreviations from the `resources_list` and `abbreviations` prompts of the module’s providers in Langfuse, then look for dependencies among them. The result is the round’s *conventions*, which every later agent is rendered with. |
+| Prompt Compositor | Two small-model passes select the relevant resource templates and abbreviations from the module’s providers in Langfuse (their resource prompts, by description, and their `abbreviations` prompts), then look for dependencies among them. The result is the round’s *conventions*, which every later agent is rendered with. |
 
 ## Phase 5: generate, validate, correct
 

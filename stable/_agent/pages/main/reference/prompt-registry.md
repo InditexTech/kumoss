@@ -62,7 +62,7 @@ Two files that would produce the same qualified name abort the boot with `Duplic
 | Key | Required | Type | Meaning |
 | --- | --- | --- | --- |
 | `body` | Yes | Non-empty string | The prompt text, usually Markdown. Stored as a Langfuse **text** prompt. |
-| `description` | No | String | The commit message of each version the seeder creates, shown in the Langfuse version history. |
+| `description` | For resource prompts | String | The commit message of each version the seeder creates, shown in the Langfuse version history. For a resource prompt it is also stored as `description` in the version’s config: say what the resource is and when to select it, naming in backticks any other template it needs. |
 
 Every shipped seed provides both keys and starts with the repository’s SPDX comment header. The loader reads `body` and `description` and ignores every other key.
 
@@ -78,10 +78,10 @@ At every core startup, after the database, Redis, and object storage have been i
 2. Makes an authenticated read against Langfuse at `telemetry.langfuse_url`, retrying for about 90 seconds while Langfuse does not answer. If it stays unreachable, the boot fails with `Langfuse unreachable after 15 attempts`; if it rejects the key pair, with `Langfuse refused the API key pair (401)`. Langfuse must therefore be available whenever the core starts.
 3. For each seed, reads the prompt’s version labeled `seed`, the one the seeder last pushed. A prompt without that label gets it on its latest version first.
 4. If the prompt does not exist, creates it as a text prompt whose first version carries every `environment` value as a label (`development`, `staging`, and `production`) plus `seed`.
-5. If the text of the `seed` version differs from the seed file, creates a new version with the seed’s text and moves to it, in one request, every environment label that is still on the `seed` version, together with `seed`. A label on any other version, or a label you removed, is left alone. If the latest version already holds the seed’s text because you saved it by hand, the labels move to it instead of to a copy.
+5. If the text or config of the `seed` version differs from the seed file, creates a new version with the seed’s text and config and moves to it, in one request, every environment label that is still on the `seed` version, together with `seed`. A label on any other version, or a label you removed, is left alone. If the latest version already holds the seed’s text and config because you saved it by hand, the labels move to it instead of to a copy.
 6. Logs `Prompt seeding complete: N created, M updated, K unchanged`.
 
-Only the text counts: the seeder compares the `seed` version’s text with the seed file and ignores its config and commit message.
+Only the text and config count: the seeder compares the `seed` version’s text and config with the seed file and ignores its commit message. A seed’s config is empty except for a resource prompt’s `description`.
 
 What this means in practice:
 
@@ -105,13 +105,13 @@ Which provider prompts a session uses depends on its root module: the core asks 
 
 For a generate or drift round, the core builds the round’s conventions in two model passes and then gives each agent its prompts:
 
-1. **First compositor pass.** The prompt compositor receives the `resources_list` and `abbreviations` of every provider of the root module that has them. The small model reads the request and calls the `construct_information` tool with the resource names and abbreviations it considers relevant. Names must match the `resources_list` entries exactly.
+1. **First compositor pass.** The prompt compositor receives the list of resource prompts and the `abbreviations` of every provider of the root module that has them; see [How the compositor finds resource prompts](#resource-discovery). The small model reads the request and calls the `construct_information` tool with the resource names and abbreviations it considers relevant. Names must match the listed resource prompt names exactly.
 2. **Second compositor pass.** The compositor runs again with the full text of the resource prompts selected in the first pass, looks for dependencies (a subnet needs a network, a function needs a storage account), and returns more resources and abbreviations. Both passes are merged into the round’s conventions.
 3. **Prompts for each agent**, as in the table below.
 
 | Agent | Prompts it receives |
 | --- | --- |
-| Prompt compositor (every generate and drift round) | `<provider>/guidelines/abbreviations`, `<provider>/guidelines/resources_list`, and the selected `<provider>/resources/*` |
+| Prompt compositor (every generate and drift round) | `<provider>/guidelines/abbreviations`, the name and description of every `<provider>/resources/*`, and the full text of the selected ones |
 | IaC generator | `general/guidelines/terraform`; each provider’s `resource_creation`, `networking`, and `permissions`; the selected `<provider>/resources/*` and abbreviations |
 | Intent checker (generate rounds, when `orchestration.enable_compliance_checker` is `true`) | `general/intent/rules` only; none of the conventions, which guide generation and are not checked by any agent |
 | Compliance policies (same condition; evaluated by OPA, not a model) | `general/policies/compliance`, and `<provider>/policies/compliance` for each provider the root module declares that has one |
@@ -121,14 +121,19 @@ For a generate or drift round, the core builds the round’s conventions in two 
 | Drift exception filter (every drift round and every generate round’s drift pre-check) | Each provider’s `drift_exceptions` |
 | Import scope diff (import rounds that find unmanaged resources; parsed by the core, not a model) | Each provider’s `import_exceptions` |
 
-### Discovery depends on `resources_list`
+### How the compositor finds resource prompts
 
-Nothing enumerates the `<provider>/resources/*` prompts that exist in Langfuse. The compositor can only pick names that appear in `resources_list`:
+Each time it builds the compositor prompt, the core lists the `<provider>/resources/*` prompts that have a version labeled with the environment, and reads the `description` in that version’s config. The compositor receives one line per prompt, a section per provider when the module has several:
 
-- A name listed in `resources_list` without a matching resource prompt is logged as a warning, and its conventions are missing from the round.
-- A resource prompt that exists but is not named in its provider’s `resources_list` is never selected. The loader does not cross-check the seed files against `resources_list` at startup.
+```markdown
+- `auto_scaling_group` — EC2 Auto Scaling group across private subnets in multiple AZs with health checks, instance refresh, and scaling policies. Also select `launch_template`.
+```
 
-Every shipped `resources_list` names all of its provider’s resource seeds. The name only needs to appear in the body: the AWS, Azure, GCP, OCI, and vSphere lists name entries in backticks with a description, while the Kubernetes list uses plain bullets (`- namespace`). Follow the style of the file you edit.
+- A resource prompt is listed as soon as it exists in Langfuse with your environment’s label: no list to edit.
+- The description is all the compositor knows about a prompt before selecting it. Say what the resource is and when to select it, and name in backticks any other template it needs.
+- A prompt without a description in its config is listed by name only, and a warning is logged.
+
+`<provider>/guidelines/resources_list` is still shipped and seeded, but the core no longer reads it.
 
 ## Shipped seed inventory
 
@@ -176,7 +181,7 @@ A resource prompt, `core/prompts/seed/aws/resources/s3_bucket.yaml` (shipped; bo
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS S3 Bucket default configuration (encryption, versioning, public access, lifecycle, logging).
+description: Amazon S3 bucket (object storage) with encryption, versioning, public access block, lifecycle rules, access logging, and optional replication.
 body: |
   # AWS S3 Bucket
 

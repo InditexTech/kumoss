@@ -31,13 +31,13 @@ One set per provider, at `<provider>/guidelines/<name>`:
 | `networking` | Networking conventions: address plans, exposure rules, and private endpoints. Followed by the generator. |
 | `permissions` | Identity and access conventions: least privilege and role assignment patterns. Followed by the generator. |
 | `abbreviations` | Short prefixes for resource names. |
-| `resources_list` | The catalog of resource prompts the session may use; see [Add a resource prompt](#add-a-resource-prompt). |
+| `resources_list` | No longer read: the compositor lists the resource prompts themselves; see [Add a resource prompt](#add-a-resource-prompt). |
 | `drift_exceptions` | What drift remediation must never touch; see [Write drift exception rules](#drift-exception-rules). |
 | `import_exceptions` | Resource IDs an import must never bring under Terraform; see [Write the import exception list](#import-exception-list). |
 
 ### Resource prompts
 
-`<provider>/resources/<name>` holds the default configuration of one resource type, such as `aws/resources/s3_bucket` or `azurerm/resources/storage_account`, used unless the request asks for something else. A session uses only the resource prompts its request needs, chosen from `resources_list`.
+`<provider>/resources/<name>` holds the default configuration of one resource type, such as `aws/resources/s3_bucket` or `azurerm/resources/storage_account`, used unless the request asks for something else. A session uses only the resource prompts its request needs, chosen by the `description` in each prompt’s config.
 
 ### Compliance prompts
 
@@ -75,20 +75,20 @@ A Kumoss release that changes a shipped prompt only moves the environment labels
 
 ## Add a resource prompt
 
-A resource prompt is only used if `resources_list` names it. Add both in Langfuse:
+The compositor lists every resource prompt with your environment’s label, by name and by the `description` in its config. In Langfuse:
 
-1. Create a **text** prompt named `<provider>/resources/<name>`, for example `aws/resources/cloudfront_distribution`, with the default configuration as its body. Set your environment’s label on it.
-2. Open `<provider>/guidelines/resources_list`, create a new version with one more line, and set your environment’s label on it: ```markdown - `cloudfront_distribution` — CloudFront distribution with HTTPS only and an origin access control. ``` The name must equal the `<name>` part of the prompt exactly. Follow the style of the existing lines; the Kubernetes list uses plain bullets without backticks.
+1. Create a **text** prompt named `<provider>/resources/<name>`, for example `aws/resources/cloudfront_distribution`, with the default configuration as its body.
+2. Set its config to its description, and your environment’s label on it: ```json {"description": "CloudFront distribution with HTTPS only and an origin access control. Also select `s3_bucket` for an S3 origin."} ``` The description is what the compositor selects by: say what the resource is and when to select it, and name in backticks any other template it needs.
 3. Run a session that asks for the new resource.
 
-Both prompts must exist: a resource prompt missing from `resources_list` is never selected, and a `resources_list` entry without a prompt contributes nothing.
+A version’s config cannot be edited: to change a description, save a new version with the same text and the new config, and move your label to it.
 
 ### Ship it with the image instead
 
 To make the prompt part of every new deployment, add it as seed files:
 
-1. Create `core/prompts/seed/<provider>/resources/<name>.yaml` with `description` and `body`; see [Seed file conventions](../reference/prompt-registry.md#seed-files).
-2. Add the `<name>` entry to `core/prompts/seed/<provider>/guidelines/resources_list.yaml`.
+1. Create `core/prompts/seed/<provider>/resources/<name>.yaml` with `description` and `body`; see [Seed file conventions](../reference/prompt-registry.md#seed-files). The seeder stores the description in the config.
+2. Add the `<name>` entry to `core/prompts/seed/<provider>/guidelines/resources_list.yaml`. The core no longer reads it, but a test still checks it lists every seed.
 3. Rebuild the core image (`docker compose build core`) and start the stack. The seeder creates the new prompt, labeled with every environment.
 
 ## Write drift exception rules
@@ -179,7 +179,7 @@ A provider prompt that is deleted, or has no version with your environment’s l
 
 ### A resource prompt is never used
 
-Its name is not in `<provider>/guidelines/resources_list`, or does not match the `<name>` part of the prompt exactly. See [Add a resource prompt](#add-a-resource-prompt).
+It has no version with your environment’s label, or its description does not tell the compositor when to select it: a prompt without a `description` in its config is listed by name only, with a warning in the core’s log. See [Add a resource prompt](#add-a-resource-prompt).
 
 ## Checklist for operators
 

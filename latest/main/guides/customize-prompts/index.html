@@ -1092,8 +1092,8 @@ patterns. Followed by the generator.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>resources_list</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The catalog of resource prompts the session may use; see
-<a href="#add-a-resource-prompt">Add a resource prompt</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">No longer read: the compositor lists the resource prompts themselves;
+see <a href="#add-a-resource-prompt">Add a resource prompt</a>.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>drift_exceptions</code></p></td>
@@ -1115,7 +1115,7 @@ patterns. Followed by the generator.</p></td>
 resource type, such as <code>aws/resources/s3_bucket</code> or
 <code>azurerm/resources/storage_account</code>, used unless the request asks for
 something else. A session uses only the resource prompts its request
-needs, chosen from <code>resources_list</code>.</p>
+needs, chosen by the <code>description</code> in each prompt&#8217;s config.</p>
 </div>
 </div>
 <div class="sect2">
@@ -1235,28 +1235,28 @@ shipped changes into your version is up to you.</p>
 <h2 id="add-a-resource-prompt"><a class="anchor" href="#add-a-resource-prompt"></a>Add a resource prompt</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>A resource prompt is only used if <code>resources_list</code> names it. Add both
-in Langfuse:</p>
+<p>The compositor lists every resource prompt with your environment&#8217;s
+label, by name and by the <code>description</code> in its config. In Langfuse:</p>
 </div>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
 <p>Create a <strong>text</strong> prompt named <code>&lt;provider&gt;/resources/&lt;name&gt;</code>, for
 example <code>aws/resources/cloudfront_distribution</code>, with the default
-configuration as its body. Set your environment&#8217;s label on it.</p>
+configuration as its body.</p>
 </li>
 <li>
-<p>Open <code>&lt;provider&gt;/guidelines/resources_list</code>, create a new version with
-one more line, and set your environment&#8217;s label on it:</p>
+<p>Set its config to its description, and your environment&#8217;s label on
+it:</p>
 <div class="listingblock">
 <div class="content">
-<pre class="shiki highlight"><code data-lang="markdown"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span style="--shiki-light:#6796E6;--shiki-dark:#6796E6">-</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> `cloudfront_distribution`</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4"> — CloudFront distribution with HTTPS only and an origin access control.</span></span></span></code></pre>
+<pre class="shiki highlight"><code data-lang="json"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">{</span><span style="--shiki-light:#9CDCFE;--shiki-dark:#9CDCFE">"description"</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">: </span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">"CloudFront distribution with HTTPS only and an origin access control. Also select `s3_bucket` for an S3 origin."</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">}</span></span></span></code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>The name must equal the <code>&lt;name&gt;</code> part of the prompt exactly. Follow the
-style of the existing lines; the Kubernetes list uses plain bullets
-without backticks.</p>
+<p>The description is what the compositor selects by: say what the
+resource is and when to select it, and name in backticks any other
+template it needs.</p>
 </div>
 </li>
 <li>
@@ -1265,9 +1265,9 @@ without backticks.</p>
 </ol>
 </div>
 <div class="paragraph">
-<p>Both prompts must exist: a resource prompt missing from
-<code>resources_list</code> is never selected, and a <code>resources_list</code> entry
-without a prompt contributes nothing.</p>
+<p>A version&#8217;s config cannot be edited: to change a description, save a
+new version with the same text and the new config, and move your label
+to it.</p>
 </div>
 <div class="sect2">
 <h3 id="ship-it-with-the-image-instead"><a class="anchor" href="#ship-it-with-the-image-instead"></a>Ship it with the image instead</h3>
@@ -1280,11 +1280,12 @@ without a prompt contributes nothing.</p>
 <p>Create <code>core/prompts/seed/&lt;provider&gt;/resources/&lt;name&gt;.yaml</code> with
 <code>description</code> and <code>body</code>; see
 <a href="../../reference/prompt-registry/#seed-files" class="xref page">Seed file
-conventions</a>.</p>
+conventions</a>. The seeder stores the description in the config.</p>
 </li>
 <li>
 <p>Add the <code>&lt;name&gt;</code> entry to
-<code>core/prompts/seed/&lt;provider&gt;/guidelines/resources_list.yaml</code>.</p>
+<code>core/prompts/seed/&lt;provider&gt;/guidelines/resources_list.yaml</code>. The
+core no longer reads it, but a test still checks it lists every seed.</p>
 </li>
 <li>
 <p>Rebuild the core image (<code>docker compose build core</code>) and start the
@@ -1538,9 +1539,10 @@ or its label.</p>
 <div class="sect2">
 <h3 id="a-resource-prompt-is-never-used"><a class="anchor" href="#a-resource-prompt-is-never-used"></a>A resource prompt is never used</h3>
 <div class="paragraph">
-<p>Its name is not in <code>&lt;provider&gt;/guidelines/resources_list</code>, or does not
-match the <code>&lt;name&gt;</code> part of the prompt exactly. See
-<a href="#add-a-resource-prompt">Add a resource prompt</a>.</p>
+<p>It has no version with your environment&#8217;s label, or its description
+does not tell the compositor when to select it: a prompt without a
+<code>description</code> in its config is listed by name only, with a warning in
+the core&#8217;s log. See <a href="#add-a-resource-prompt">Add a resource prompt</a>.</p>
 </div>
 </div>
 </div>

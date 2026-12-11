@@ -1171,10 +1171,12 @@ with <code>Duplicate qualified name &#8230;&#8203;</code>.</p>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>description</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">No</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">For resource prompts</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">String</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The commit message of each version the seeder creates, shown in the
-Langfuse version history.</p></td>
+Langfuse version history. For a resource prompt it is also stored as
+<code>description</code> in the version&#8217;s config: say what the resource is and
+when to select it, naming in backticks any other template it needs.</p></td>
 </tr>
 </tbody>
 </table></div></div>
@@ -1230,12 +1232,13 @@ version carries every <code>environment</code> value as a label (<code>developme
 <code>staging</code>, and <code>production</code>) plus <code>seed</code>.</p>
 </li>
 <li>
-<p>If the text of the <code>seed</code> version differs from the seed file, creates
-a new version with the seed&#8217;s text and moves to it, in one request,
+<p>If the text or config of the <code>seed</code> version differs from the seed
+file, creates a new version with the seed&#8217;s text and config and moves
+to it, in one request,
 every environment label that is still on the <code>seed</code> version, together
 with <code>seed</code>. A label on any other version, or a label you removed, is
-left alone. If the latest version already holds the seed&#8217;s text
-because you saved it by hand, the labels move to it instead of to a
+left alone. If the latest version already holds the seed&#8217;s text and
+config because you saved it by hand, the labels move to it instead of to a
 copy.</p>
 </li>
 <li>
@@ -1244,8 +1247,10 @@ copy.</p>
 </ol>
 </div>
 <div class="paragraph">
-<p>Only the text counts: the seeder compares the <code>seed</code> version&#8217;s text
-with the seed file and ignores its config and commit message.</p>
+<p>Only the text and config count: the seeder compares the <code>seed</code>
+version&#8217;s text and config with the seed file and ignores its commit
+message. A seed&#8217;s config is empty except for a resource prompt&#8217;s
+<code>description</code>.</p>
 </div>
 <div class="paragraph">
 <p>What this means in practice:</p>
@@ -1337,12 +1342,12 @@ in two model passes and then gives each agent its prompts:</p>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p><strong>First compositor pass.</strong> The prompt compositor receives the
-<code>resources_list</code> and <code>abbreviations</code> of every provider of the root
-module that has them. The small model reads the request and calls the
-<code>construct_information</code> tool with the resource names and
-abbreviations it considers relevant. Names must match the
-<code>resources_list</code> entries exactly.</p>
+<p><strong>First compositor pass.</strong> The prompt compositor receives the list of
+resource prompts and the <code>abbreviations</code> of every provider of the root
+module that has them; see <a href="#resource-discovery">How the compositor finds resource prompts</a>. The small model
+reads the request and calls the <code>construct_information</code> tool with the
+resource names and abbreviations it considers relevant. Names must
+match the listed resource prompt names exactly.</p>
 </li>
 <li>
 <p><strong>Second compositor pass.</strong> The compositor runs again with the full text
@@ -1370,9 +1375,8 @@ are merged into the round&#8217;s conventions.</p>
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Prompt compositor (every generate and drift round)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>&lt;provider&gt;/guidelines/abbreviations</code>,
-<code>&lt;provider&gt;/guidelines/resources_list</code>, and the selected
-<code>&lt;provider&gt;/resources/*</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>&lt;provider&gt;/guidelines/abbreviations</code>, the name and description of
+every <code>&lt;provider&gt;/resources/*</code>, and the full text of the selected ones</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">IaC generator</p></td>
@@ -1416,32 +1420,39 @@ by the core, not a model)</p></td>
 </tbody>
 </table></div></div>
 <div class="sect2">
-<h3 id="resources-list-discovery"><a class="anchor" href="#resources-list-discovery"></a>Discovery depends on <code>resources_list</code></h3>
+<h3 id="resource-discovery"><a class="anchor" href="#resource-discovery"></a>How the compositor finds resource prompts</h3>
 <div class="paragraph">
-<p>Nothing enumerates the <code>&lt;provider&gt;/resources/*</code> prompts that exist in
-Langfuse. The compositor can only pick names that appear in
-<code>resources_list</code>:</p>
+<p>Each time it builds the compositor prompt, the core lists the
+<code>&lt;provider&gt;/resources/*</code> prompts that have a version labeled with the
+environment, and reads the <code>description</code> in that version&#8217;s config. The
+compositor receives one line per prompt, a section per provider when
+the module has several:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="shiki highlight"><code data-lang="markdown"><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4;--shiki-light-bg:#1E1E1E;--shiki-dark-bg:#1E1E1E"><span class="line"><span style="--shiki-light:#6796E6;--shiki-dark:#6796E6">-</span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178"> `auto_scaling_group`</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4"> — EC2 Auto Scaling group across private subnets in multiple AZs with health checks, instance refresh, and scaling policies. Also select </span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">`launch_template`</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">.</span></span></span></code></pre>
+</div>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p>A name listed in <code>resources_list</code> without a matching resource prompt
-is logged as a warning, and its conventions are missing from the
-round.</p>
+<p>A resource prompt is listed as soon as it exists in Langfuse with your
+environment&#8217;s label: no list to edit.</p>
 </li>
 <li>
-<p>A resource prompt that exists but is not named in its provider&#8217;s
-<code>resources_list</code> is never selected. The loader does not cross-check
-the seed files against <code>resources_list</code> at startup.</p>
+<p>The description is all the compositor knows about a prompt before
+selecting it. Say what the resource is and when to select it, and
+name in backticks any other template it needs.</p>
+</li>
+<li>
+<p>A prompt without a description in its config is listed by name only,
+and a warning is logged.</p>
 </li>
 </ul>
 </div>
 <div class="paragraph">
-<p>Every shipped <code>resources_list</code> names all of its provider&#8217;s resource
-seeds. The name only needs to appear in the body: the AWS, Azure, GCP,
-OCI, and vSphere lists name entries in backticks with a description,
-while the Kubernetes list uses plain bullets (<code>- namespace</code>). Follow the
-style of the file you edit.</p>
+<p><code>&lt;provider&gt;/guidelines/resources_list</code> is still shipped and seeded, but
+the core no longer reads it.</p>
 </div>
 </div>
 </div>
@@ -1615,7 +1626,7 @@ and AWS scopes can be listed for import.</p>
 <span class="line"><span style="--shiki-light:#6A9955;--shiki-dark:#6A9955">#</span></span>
 <span class="line"><span style="--shiki-light:#6A9955;--shiki-dark:#6A9955"># SPDX-License-Identifier: Apache-2.0</span></span>
 <span class="line"></span>
-<span class="line"><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6">description</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">: </span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">AWS S3 Bucket default configuration (encryption, versioning, public access, lifecycle, logging).</span></span>
+<span class="line"><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6">description</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">: </span><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">Amazon S3 bucket (object storage) with encryption, versioning, public access block, lifecycle rules, access logging, and optional replication.</span></span>
 <span class="line"><span style="--shiki-light:#569CD6;--shiki-dark:#569CD6">body</span><span style="--shiki-light:#D4D4D4;--shiki-dark:#D4D4D4">: </span><span style="--shiki-light:#C586C0;--shiki-dark:#C586C0">|</span></span>
 <span class="line"><span style="--shiki-light:#CE9178;--shiki-dark:#CE9178">  # AWS S3 Bucket</span></span>
 <span class="line"></span>
