@@ -16,6 +16,8 @@ writes it, ``inspect_providers`` parses an existing folder back from the
 same shape, so what Kumoss writes is exactly what it can read.
 """
 
+import re
+
 import hcl2
 from hcl2.formatter import FormatterOptions
 from lark.exceptions import LarkError
@@ -49,14 +51,39 @@ DEFAULT_VERSIONS: dict[str, str] = {
 # is a handful of lines, so empty blocks collapse to `features {}` on one.
 _FORMATTER = FormatterOptions(open_empty_blocks=False)
 
+# The one non-version input: `latest` renders the floating major. Every
+# other input is an exact `X.Y.Z`.
+LATEST = "latest"
+_VERSION = re.compile(r"\d+\.\d+\.\d+")
+
 
 def _constraint(provider: str, version: str | None, floating: bool) -> str:
-    """The version constraint written into ``required_providers``."""
-    if floating and version in (None, "latest"):
-        # Floating major of the provider's guideline in
-        # core/prompts/seed/<provider>/guidelines/resource_creation.yaml.
+    """The version constraint written into ``required_providers``.
+
+    Omitted means the pinned default, ``latest`` the floating major, and
+    anything else is written verbatim: ``_validate_version`` has already
+    refused whatever is not a version.
+    """
+    if version in (None, ""):
+        if floating:
+            return f"~> {DEFAULT_VERSIONS[provider].split('.')[0]}.0"
+        return f"= {DEFAULT_VERSIONS[provider]}"
+    if version == LATEST:
         return f"~> {DEFAULT_VERSIONS[provider].split('.')[0]}.0"
-    return f"= {version or DEFAULT_VERSIONS[provider]}"
+    return f"= {version}"
+
+
+def _validate_version(version: str | None) -> None:
+    """Refuse anything but omitted, ``latest`` or ``X.Y.Z``."""
+    if version in (None, "", LATEST) or _VERSION.fullmatch(version):
+        return
+    raise ExceptionHandler(
+        message=(
+            f"Invalid provider version '{version}'. Use 'latest' or an exact "
+            "version such as 5.16.0."
+        ),
+        error_code=422,
+    )
 
 
 def render_provider(
@@ -65,11 +92,15 @@ def render_provider(
     """Return the whole content of one environment's ``versions.tf``.
 
     The file is a single ``terraform { required_providers {} }`` block
-    naming ``hashicorp/<provider>``. ``version`` is what the user typed,
-    written verbatim, or ``None`` for the pinned default
-    (``DEFAULT_VERSIONS``); ``floating`` (the deployment's choice) turns
-    ``None``/``"latest"`` into ``~> <major>.0`` instead. The version is
-    not checked against the registry.
+    naming ``hashicorp/<provider>``. ``version`` decides the constraint:
+    omitted (or ``None``) is the pinned default (``DEFAULT_VERSIONS``),
+    ``"latest"`` is the floating major (``~> <major>.0``), and an exact
+    ``X.Y.Z`` is pinned as given. Anything else is a 422. The version is
+    not checked against the registry: an unpublished one fails at the
+    import's first ``terraform init``.
+
+    ``floating`` is the deployment's old override and is kept for callers
+    that predate the ``latest`` input: it floats an omitted version too.
     """
     if provider not in CLOUD_PROVIDERS:
         raise ExceptionHandler(
@@ -79,6 +110,7 @@ def render_provider(
             ),
             error_code=422,
         )
+    _validate_version(version)
     # hcl2 keeps the quotes of values it was given when reading, and writes
     # them back as strings; quoted here so both sides agree. It also strips
     # a leading `=` unless the value is quoted, which _constraint relies on.

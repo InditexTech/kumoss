@@ -104,11 +104,28 @@ class RenderProviderTest(unittest.TestCase):
             with self.assertRaises(ExceptionHandler):
                 render_provider(provider)
 
-    def test_typed_version_is_taken_verbatim(self):
-        # No existence check and no format policing: a typo is the import's
-        # problem, not the scaffolder's, as the requester asked.
-        content = render_provider("azurerm", "5.16")
-        self.assertIn('version = "= 5.16"', content)
+    def test_an_exact_version_is_pinned_verbatim(self):
+        # The format is checked, the existence is not: an unpublished
+        # 9.9.9 is the import's problem, not the scaffolder's.
+        content = render_provider("azurerm", "9.9.9")
+        self.assertIn('version = "= 9.9.9"', content)
+
+    def test_latest_floats_the_major(self):
+        for provider, major in (("azurerm", 5), ("aws", 6), ("google", 8)):
+            content = render_provider(provider, "latest")
+            self.assertIn(f'version = "~> {major}.0"', content)
+
+    def test_an_omitted_version_pins_the_default(self):
+        # `latest` floats; nothing at all is the pinned default.
+        self.assertIn('version = "= 5.16.0"', render_provider("azurerm"))
+        self.assertIn('version = "= 5.16.0"', render_provider("azurerm", ""))
+
+    def test_a_version_that_is_not_exact_is_refused(self):
+        for bad in ("5.16", "~> 5.0", "5.x", "v5.16.0", "5.16.0.1", " latest"):
+            with self.assertRaises(ExceptionHandler) as ctx:
+                render_provider("azurerm", bad)
+            self.assertEqual(ctx.exception.error_code, 422)
+            self.assertIn(bad, ctx.exception.message)
 
     def test_output_is_hcl2_readable_and_declares_one_provider(self):
         for provider in ("azurerm", "aws", "google"):
