@@ -382,8 +382,8 @@ objectStorage:
   persistence: { size: 10Gi, storageClass: "" }
 
 # Langfuse: the core's traces and prompts. The core seeds its prompts
-# into it at startup. When disabled, point config.telemetry.langfuse_url
-# and publicUrl at your own Langfuse and give the core that project's key
+# into it at startup. When disabled, point config.telemetry.langfuse_url,
+# config.telemetry.langfuse_public_url and publicUrl at your own Langfuse and give the core that project's key
 # pair as LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY in core.secretEnv or
 # core.existingSecret.
 langfuse:
