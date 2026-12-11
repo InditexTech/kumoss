@@ -619,6 +619,38 @@ class TestTemplateAdapterProviders(unittest.IsolatedAsyncioTestCase):
             [c.kwargs["prompt_name"] for c in mock_fetch.await_args_list],
         )
 
+    @patch.object(remote_fetcher, "fetch", new_callable=AsyncMock)
+    async def test_intent_checker_counts_the_selected_resource_prompts_as_requested(
+        self, mock_fetch: AsyncMock
+    ):
+        mock_fetch.side_effect = self._langfuse(
+            {
+                ("general", "rules"): "intent_rules_content",
+                ("azurerm", "bastion"): "bastion_content",
+            }
+        )
+        adapter = TemplateAdapter(providers=("azurerm",), cwd="/test/project")
+
+        prompt = await adapter.render_intent_checker(resources=["bastion", "unknown"])
+
+        self.assertIn("<intent_rules>\nintent_rules_content\n</intent_rules>", prompt)
+        self.assertIn("bastion:\nbastion_content\n</resource_prompts>", prompt)
+        self.assertIn("`resource_prompts` ask for", prompt)
+
+    @patch.object(remote_fetcher, "fetch", new_callable=AsyncMock)
+    async def test_intent_checker_without_resources_has_no_resource_prompts(
+        self, mock_fetch: AsyncMock
+    ):
+        mock_fetch.return_value = "intent_rules_content"
+        adapter = TemplateAdapter(providers=("azurerm",), cwd="/test/project")
+
+        prompt = await adapter.render_intent_checker(resources=[])
+
+        self.assertIn("intent_rules_content", prompt)
+        self.assertNotIn("resource_prompts", prompt)
+        self.assertNotIn("resource prompt", prompt)
+        mock_fetch.assert_awaited_once()
+
 
 if __name__ == "__main__":
     unittest.main()
