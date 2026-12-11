@@ -90,6 +90,80 @@ body: |
   - Do not embed credentials in code; rely on environment configuration
     or workload identity.
 
+  ## Explicit dependencies (`depends_on`)
+  Does not apply to import tasks: bare import blocks carry no `depends_on`.
+
+  The engine orders resources only by references, and destroys them in
+  reverse order. A resource that needs another one it does not reference
+  can lose it first, and the apply or destroy fails (for example with a
+  403). Prefer a reference when an argument can express the link. Add
+  `depends_on` only for a hidden dependency you can name, never just in
+  case. Examples below are illustrative: use the equivalent resources of
+  the workspace's provider.
+
+  - Grants: a resource depends on the role assignment, IAM binding or
+    policy attachment it needs but does not reference:
+    - data-plane resources the deploying identity manages (Key Vault
+      secrets, storage containers, S3 objects with KMS, database users)
+      depend on the grant to that identity;
+    - workloads depend on the grant to their identity (an Azure function
+      app on its role assignment, a Lambda or ECS service on its
+      `aws_iam_role_policy_attachment`, a Cloud Run service on its
+      `google_project_iam_member`, a Kubernetes deployment on its
+      `RoleBinding`), but only when that identity is a separate resource.
+      A system-assigned identity belongs to the workload, so its grant
+      references the workload: depending on it creates a cycle.
+  - Other prerequisites: private endpoints, private DNS zone links,
+    subnet associations, firewall rules, and APIs that must be enabled
+    first (`google_project_service`).
+  - Deletion locks: a lock blocks deleting every resource under its
+    scope, so when a destroy removes the lock too (for example with the
+    locked resource), the lock must go first. Give the lock a
+    `depends_on` listing every resource in the configuration whose
+    `scope`, `target_resource_id` or parent is the locked resource (role
+    assignments, diagnostic settings, private endpoints, child
+    resources), never the other way round. This covers
+    `azurerm_management_lock` (`CanNotDelete` or `ReadOnly`) and any
+    equivalent protection that blocks deleting child resources. It only
+    orders the destroy: a child cannot be deleted while its lock stays,
+    whatever its dependencies.
+
+    ```hcl
+    # Children of the locked account can only be deleted after this lock.
+    depends_on = [azurerm_role_assignment.sta_teamc_contributor]
+    ```
+
+  - Avoid cycles: before adding `depends_on = [X]`, confirm X does not
+    reference this resource, directly or through other resources. If it
+    does, put `depends_on` on the child or consumer instead.
+  - Use specific resource addresses, with a one-line comment above:
+
+    ```hcl
+    # Deployer needs Key Vault Secrets Officer to manage this secret.
+    depends_on = [azurerm_role_assignment.deployer_kv_secrets_officer]
+    ```
+
+  - Never put `depends_on` on `module` blocks: it makes every data
+    source inside wait for the listed resources, deferring their reads
+    to apply time. Pass the prerequisite's attribute as a module input.
+  - Data sources: prefer referencing the prerequisite in an argument.
+    Add `depends_on` only when the read needs a grant created in the
+    same configuration and no argument can express it (reading a Key
+    Vault secret right after granting access to it). The read is then
+    deferred to apply time whenever the grant has pending changes.
+  - Propagation: grants can take minutes to take effect, and most
+    providers retry. Only when the deploying identity manages data-plane
+    resources right after its grant in the same apply, add a
+    `time_sleep` (`create_duration = "60s"`, `triggers` referencing the
+    grant's ID) and make the resource depend on it. `time_sleep` comes
+    from the `hashicorp/time` provider: when the workspace does not
+    declare it yet, add it and say so in the summary.
+  - Existing code: keep every `depends_on` unless it now creates a cycle
+    or points at a resource the task removes or renames: remove or
+    retarget it then, and say why. Add missing ones only on the
+    resources the task creates or changes.
+  - List the dependencies you added, and why, in the summary.
+
   ## Style
   - Run `terraform fmt` mentally before emitting code.
   - Two-space indentation, no tabs.

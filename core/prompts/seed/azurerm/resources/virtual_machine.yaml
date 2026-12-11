@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Virtual Machine default configuration (managed disks, identity, networking, monitoring).
+description: 'Single Linux or Windows virtual machine: size, managed OS disk, zone, SSH/password handling, managed identity, Azure Monitor Agent, auto-shutdown, no public IP.'
 body: |
   # Azure Virtual Machine
 

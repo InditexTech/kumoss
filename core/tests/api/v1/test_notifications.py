@@ -42,7 +42,7 @@ _LOAD_SESSION = (
 _SESSION_ID = UUID("0f3c1a52-6c1e-4a8e-9a43-3d1f0a4b8c21")
 _SESSION = {"uuid": str(_SESSION_ID), "current_status": "FAILED"}
 _SESSION_LINKS = [
-    ("Open session", f"https://kumoss.example/home/results/{_SESSION_ID}")
+    ("User session", f"https://kumoss.example/user/sessions?session={_SESSION_ID}")
 ]
 _DELIVERY_ID = UUID("8b5df7d0-c3dd-4db4-a93e-fdd5973be524")
 _RECIPIENT_LIST = ["ops@example.com", "someone@example.com"]
@@ -132,19 +132,19 @@ class TestSubmitNotification(unittest.TestCase):
         kwargs = _kwargs(notify)
         self.assertEqual(kwargs["kind"], "support.user_question")
         self.assertEqual(kwargs["severity"], NotificationRequestSeverity.INFO)
-        self.assertEqual(
-            kwargs["subject"], "support.user_question from someone@example.com"
-        )
+        self.assertEqual(kwargs["subject"], "User Question")
         self.assertEqual(kwargs["body"], "How do I import an existing resource group?")
         self.assertIsNone(kwargs.get("links"))
-        self.assertEqual(kwargs["context"], {"trigger": "manual"})
+        self.assertEqual(
+            kwargs["context"], {"trigger": "manual", "user_id": "someone@example.com"}
+        )
         self.access.assert_not_awaited()
         self.load_session.assert_not_awaited()
         self.session_context.assert_not_awaited()
 
-    def test_raw_notification_without_extras_sends_no_context(self):
+    def test_raw_notification_without_extras_sends_the_caller(self):
         _, notify, _ = self._post()
-        self.assertIsNone(_kwargs(notify)["context"])
+        self.assertEqual(_kwargs(notify)["context"], {"user_id": "someone@example.com"})
 
     def test_user_notifications_are_info(self):
         _, notify, _ = self._post()
@@ -161,12 +161,12 @@ class TestSubmitNotification(unittest.TestCase):
         recipients.assert_awaited_once_with("someone@example.com")
         kwargs = _kwargs(notify)
         self.assertEqual(kwargs["severity"], NotificationRequestSeverity.INFO)
-        self.assertEqual(
-            kwargs["subject"],
-            f"support.user_question from someone@example.com – session {_SESSION_ID}",
-        )
+        self.assertEqual(kwargs["subject"], "User Question")
         self.assertEqual(kwargs["links"], _SESSION_LINKS)
-        self.assertEqual(kwargs["context"], {"trigger": "automatic", **_SESSION})
+        self.assertEqual(
+            kwargs["context"],
+            {"trigger": "automatic", **_SESSION, "user_id": "someone@example.com"},
+        )
 
     def test_session_fields_override_client_extras(self):
         _, notify, _ = self._post(
@@ -182,23 +182,17 @@ class TestSubmitNotification(unittest.TestCase):
         self.assertEqual(context["current_status"], "FAILED")
         self.assertEqual(context["trigger"], "manual")
 
-    def test_caller_without_email_is_named_unknown(self):
+    def test_caller_without_email_has_a_null_user_id(self):
         app.dependency_overrides[get_current_user] = lambda: replace(
             _CALLER, email=None
         )
         _, notify, recipients = self._post()
-        self.assertEqual(
-            _kwargs(notify)["subject"], "support.user_question from unknown user"
-        )
+        self.assertEqual(_kwargs(notify)["context"], {"user_id": None})
         recipients.assert_awaited_once_with(None)
 
-    def test_subject_is_capped_at_the_contract_limit(self):
-        long_email = f"{'a' * 200}@example.com"
-        app.dependency_overrides[get_current_user] = lambda: replace(
-            _CALLER, email=long_email
-        )
+    def test_unknown_kind_is_its_own_title(self):
         _, notify, _ = self._post(kind="k" * 128, session_id=str(_SESSION_ID))
-        self.assertEqual(len(_kwargs(notify)["subject"]), 256)
+        self.assertEqual(_kwargs(notify)["subject"], "k" * 128)
 
     def test_session_without_read_access_is_refused(self):
         resp, notify, _ = self._post(

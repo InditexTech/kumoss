@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS Bedrock default configuration (model use, guardrails, invocation logging, VPC).
+description: 'Amazon Bedrock generative AI setup: model use, guardrails, invocation logging, VPC interface endpoint, and optional fine-tuning, knowledge bases, and agents.'
 body: |
   # AWS Bedrock
 

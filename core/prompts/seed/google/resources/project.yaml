@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Project default configuration (naming, APIs, billing, organization, deletion policy).
+description: 'GCP project (google_project): globally unique project ID, folder placement, billing account, no default network, deletion policy, and enabling the required APIs.'
 body: |
   # GCP Project
 

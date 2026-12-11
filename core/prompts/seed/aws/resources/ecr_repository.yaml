@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS ECR repository default configuration (immutable tags, scanning, encryption, lifecycle policy).
+description: Amazon ECR container image repository with immutable tags, image scanning, encryption, and lifecycle policy. Private workloads pulling images also need `vpc_endpoint`.
 body: |
   # AWS ECR Repository
 

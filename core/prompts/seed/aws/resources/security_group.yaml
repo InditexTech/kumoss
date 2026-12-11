@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS Security Group default configuration (least-privilege, explicit egress, rule resources).
+description: VPC security group (firewall) with least-privilege ingress and explicit egress rules defined as separate rule resources.
 body: |
   # AWS Security Group
 

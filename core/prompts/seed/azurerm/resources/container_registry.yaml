@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Container Registry default configuration (SKU, admin user, private endpoint, identity-based pulls).
+description: 'Azure Container Registry (ACR) for container images: Standard or Premium SKU, no admin user, AcrPull/AcrPush identity access, retention. Premium reached privately: also select `private_endpoint` and `private_dns_zone`.'
 body: |
   # Azure Container Registry
 

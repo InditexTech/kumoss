@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS S3 Bucket default configuration (encryption, versioning, public access, lifecycle, logging).
+description: Amazon S3 bucket (object storage) with encryption, versioning, public access block, lifecycle rules, access logging, and optional replication.
 body: |
   # AWS S3 Bucket
 

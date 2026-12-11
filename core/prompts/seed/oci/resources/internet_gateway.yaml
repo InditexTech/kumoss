@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Internet Gateway default configuration (VCN attachment, routing).
+description: OCI Internet Gateway attached to a VCN for public subnets with direct internet access, routed via the public route table.
 body: |
   # OCI Internet Gateway
 

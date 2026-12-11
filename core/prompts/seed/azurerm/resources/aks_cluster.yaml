@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Kubernetes Service cluster default configuration (restricted API, CNI overlay, workload identity, Entra RBAC, node pools, upgrades).
+description: 'Azure Kubernetes Service cluster (azurerm_kubernetes_cluster) with system and autoscaled user node pools, restricted API server, Cilium overlay networking, Entra RBAC and upgrade channels. Workload identity: also select `user_assigned_identity`.'
 body: |
   # Azure Kubernetes Service (AKS) Cluster
 

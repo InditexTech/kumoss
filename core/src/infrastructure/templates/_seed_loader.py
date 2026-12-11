@@ -8,8 +8,9 @@ Each seed lives at ``<seed_dir>/<scope>/<type>/<name>.<ext>``. ``scope``,
 ``type``, and ``name`` are derived from the file path, not declared in the
 file — that way a misfiled prompt can't lie about its identity.
 
-Prompts are YAML files carrying the prompt body plus an optional
-description. Policies (type ``policies``) are plain Rego files whose whole
+Prompts are YAML files carrying the prompt body plus a description,
+optional except for resource templates: theirs is also stored in the
+version's config, where the compositor reads it to choose templates. Policies (type ``policies``) are plain Rego files whose whole
 text is the body, so ``opa test`` and ``opa fmt`` run on the very file that
 is seeded.
 
@@ -23,7 +24,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import yaml
 
@@ -52,6 +53,14 @@ class SeedEntry:
     @property
     def qualified_name(self) -> str:
         return prompt_name(self.scope, self.type, self.name)
+
+    @property
+    def config(self) -> dict[str, Any]:
+        """The config of the version seeded: a resource template's
+        description, so the compositor can list it; empty otherwise."""
+        if self.type == "resources" and self.description:
+            return {"description": self.description}
+        return {}
 
 
 def prompt_name(scope: str, type: str, name: str) -> str:
@@ -180,6 +189,11 @@ class SeedLoader:
         if description is not None and not isinstance(description, str):
             raise PromptSeedLoadError(
                 message=f"'description' in {path} must be a string when present",
+                error_code=500,
+            )
+        if type_ == "resources" and not (description and description.strip()):
+            raise PromptSeedLoadError(
+                message=f"'description' in {path} is required for a resource template",
                 error_code=500,
             )
 

@@ -47,6 +47,20 @@ class TestSeedLoader(unittest.TestCase):
         entries = SeedLoader(self.root).load()
         self.assertIsNone(entries[0].description)
 
+    def test_a_resource_template_requires_a_description(self):
+        _write(self.root, "aws/resources/vpc.yaml", "body: anything\n")
+        with self.assertRaises(PromptSeedLoadError) as ctx:
+            SeedLoader(self.root).load()
+        self.assertIn("required for a resource template", ctx.exception.message)
+
+    def test_only_a_resource_template_carries_its_description_in_config(self):
+        _write(self.root, "aws/resources/vpc.yaml", "description: A VPC\nbody: v\n")
+        _write(self.root, "aws/guidelines/networking.yaml", "description: N\nbody: n\n")
+        configs = {e.type: e.config for e in SeedLoader(self.root).load()}
+        self.assertEqual(
+            configs, {"resources": {"description": "A VPC"}, "guidelines": {}}
+        )
+
     def test_missing_seed_dir_raises(self):
         with self.assertRaises(PromptSeedLoadError) as ctx:
             SeedLoader(self.root / "nope").load()

@@ -5,8 +5,8 @@
 """Bootstraps Langfuse with the example prompts needed for Kumoss's IaC flows.
 
 Runs at application startup. A missing prompt is created. The version the
-seeder last pushed carries the `seed` label; when its text differs from the
-seed on disk, the seeder pushes the seed again and moves the environment
+seeder last pushed carries the `seed` label; when its text or config differs
+from the seed on disk, the seeder pushes the seed again and moves the environment
 labels still on that version, so a seed improved in a release reaches
 upgraded installs while an environment label an operator points at their
 own version is never moved.
@@ -73,7 +73,7 @@ class PromptSeeder:
 
     async def ensure_seeded(self) -> None:
         """Load YAML seeds, create the ones missing from Langfuse and update
-        the ones whose `seed` version differs from disk.
+        the ones whose `seed` version's text or config differs from disk.
 
         Raises:
             PromptSeedLoadError: a seed file is malformed or the seed dir is missing.
@@ -96,7 +96,7 @@ class PromptSeeder:
             if seed is None:
                 await self._create(entry, (*self._LABELS, self._SEED_LABEL))
                 created += 1
-            elif seed.text != entry.body:
+            elif not _matches(seed, entry):
                 owned = tuple(label for label in self._LABELS if label in seed.labels)
                 labels = (*owned, self._SEED_LABEL)
                 current = await self._current_version(entry, seed)
@@ -183,7 +183,7 @@ class PromptSeeder:
     async def _current_version(
         self, entry: SeedEntry, seed: PromptVersion
     ) -> PromptVersion | None:
-        """The latest version when it already holds the text on disk.
+        """The latest version when it already holds the text and config on disk.
 
         It does when an operator, or a migration from another prompt store,
         saved the new seed text before this boot: the labels join it rather
@@ -193,7 +193,7 @@ class PromptSeeder:
         if (
             latest is not None
             and latest.version != seed.version
-            and latest.text == entry.body
+            and _matches(latest, entry)
         ):
             return latest
         return None
@@ -211,6 +211,7 @@ class PromptSeeder:
                 labels=labels,
                 commit_message=entry.description,
                 chat_role=chat_role,
+                config=entry.config,
             )
         except httpx.HTTPError as e:
             raise PromptSeedPushError(
@@ -241,6 +242,10 @@ class PromptSeeder:
             f"Labelled {entry.qualified_name} v{version.version} "
             + f"(labels={', '.join(labels)})"
         )
+
+
+def _matches(version: PromptVersion, entry: SeedEntry) -> bool:
+    return version.text == entry.body and dict(version.config) == entry.config
 
 
 def _refusal(e: httpx.HTTPStatusError) -> str:

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI NAT Gateway default configuration (VCN attachment, routing).
+description: OCI NAT Gateway giving private subnets outbound internet access (with a stable public IP), routed from the private route table.
 body: |
   # OCI NAT Gateway
 

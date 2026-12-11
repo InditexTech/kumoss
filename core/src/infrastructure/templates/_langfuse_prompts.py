@@ -18,7 +18,7 @@ version.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import quote
 
@@ -41,6 +41,8 @@ class PromptVersion:
     # message. A prompt keeps its type across versions: Langfuse refuses a
     # version of the other type.
     chat_role: str | None = None
+    # The version's config object; {} when it has none.
+    config: Mapping[str, Any] = field(default_factory=dict)
 
     @classmethod
     def from_api(cls, data: Mapping[str, Any]) -> PromptVersion:
@@ -50,6 +52,7 @@ class PromptVersion:
             labels=tuple(data.get("labels") or ()),
             text=_text(data),
             chat_role=_chat_role(data),
+            config=_config(data),
         )
 
 
@@ -62,6 +65,11 @@ def _text(data: Mapping[str, Any]) -> str | None:
     message: object = prompt[0]
     content = message.get("content") if isinstance(message, dict) else None
     return content if isinstance(content, str) else None
+
+
+def _config(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    config = data.get("config")
+    return config if isinstance(config, dict) else {}  # pyright: ignore[reportUnknownVariableType]
 
 
 def _chat_role(data: Mapping[str, Any]) -> str | None:
@@ -103,6 +111,24 @@ class LangfusePrompts:
         _ = response.raise_for_status()
         return PromptVersion.from_api(response.json())
 
+    async def names(self, label: str) -> list[str]:
+        """The name of every prompt with a version labelled ``label``.
+
+        Raises like ``get``.
+        """
+        found: list[str] = []
+        page = 1
+        while True:
+            response = await self._client.get(
+                "v2/prompts", params={"label": label, "limit": 100, "page": page}
+            )
+            _ = response.raise_for_status()
+            answer = response.json()
+            found.extend(prompt["name"] for prompt in answer["data"])
+            if page >= answer["meta"]["totalPages"]:
+                return found
+            page += 1
+
     async def create(
         self,
         name: str,
@@ -110,10 +136,12 @@ class LangfusePrompts:
         labels: Sequence[str],
         commit_message: str | None = None,
         chat_role: str | None = None,
+        config: Mapping[str, Any] | None = None,
     ) -> PromptVersion:
         """A new version of prompt ``name`` (the prompt itself when
-        missing), carrying ``labels`` from the start: a text prompt, or with
-        ``chat_role`` a chat prompt of one message with that role."""
+        missing), carrying ``labels`` and ``config`` from the start: a text
+        prompt, or with ``chat_role`` a chat prompt of one message with
+        that role."""
         body: dict[str, Any] = {
             "type": "text",
             "name": name,
@@ -125,6 +153,8 @@ class LangfusePrompts:
             body["prompt"] = [{"role": chat_role, "content": text}]
         if commit_message:
             body["commitMessage"] = commit_message
+        if config:
+            body["config"] = dict(config)
         response = await self._client.post("v2/prompts", json=body)
         _ = response.raise_for_status()
         return PromptVersion.from_api(response.json())

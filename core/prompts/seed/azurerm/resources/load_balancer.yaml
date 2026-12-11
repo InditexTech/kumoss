@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure Load Balancer default configuration (Standard SKU, zone-redundant frontend, probes, rules, outbound).
+description: 'Azure Standard Load Balancer (internal by default or public) with frontend, backend pool, health probes, rules and optional outbound rules. Public frontend: also select `public_ip`.'
 body: |
   # Azure Load Balancer
 

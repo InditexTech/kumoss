@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Azure user-assigned managed identity default configuration (naming, federation, role assignments).
+description: User-assigned managed identity, with federated identity credentials for AKS or external workloads; used when an identity must be shared or exist before its resource. Grant its access with `role_assignment`.
 body: |
   # Azure User-Assigned Managed Identity
 

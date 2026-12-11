@@ -7,9 +7,11 @@
 Covers the context built from the `SessionContext` entity (its facts,
 never its inference or chat history) plus the live state read from the
 database (status, lock, pull requests), the tolerance to live state that
-cannot be read, the deep links (the "Open session" one only with
-`http.public_url` set), the system helpers attaching that context, and
-the user requests loading the entity by id.
+cannot be read, the deep links (user and admin session with
+`http.public_url` set, Langfuse traces with
+`telemetry.langfuse_public_url` set), the titled subjects, the
+`user_id` always in the context, the system helpers attaching that
+context, and the user requests loading the entity by id.
 """
 
 import unittest
@@ -23,12 +25,22 @@ from src.domains.dto import PullRequestRef
 from src.domains.entities import SessionContext
 from src.domains.exceptions import LastStatusError, SessionTerminal
 from src.domains.value_objects.provider_scope import ProviderScope
-from src.infrastructure.external.notification_service import NotificationServiceClient
+from src.infrastructure.external.notification_service import (
+    NotificationServiceClient,
+    session_links,
+)
 from src.shared.config import system_config
 from src.shared.constants import OperationType, SessionStatus
 
 _DB = "src.infrastructure.external.notification_service.DatabaseService"
 _SESSION_ID = UUID("0f3c1a52-6c1e-4a8e-9a43-3d1f0a4b8c21")
+_USER_LINK = f"https://kumoss.example/user/sessions?session={_SESSION_ID}"
+_ADMIN_LINK = f"https://kumoss.example/admin?session={_SESSION_ID}"
+_TRACES_LINK = (
+    "https://langfuse.example/project/kumoss/traces?filter="
+    + "isRootObservation%3Bboolean%3B%3B%3D%3Btrue%2C"
+    + f"sessionId%3Bstring%3B%3Bcontains%3B{_SESSION_ID}&traceTab=attributes"
+)
 _PRS = [
     PullRequestRef(provider="GITHUB", url="https://pr/1", number=1),
     PullRequestRef(provider="GITHUB", url="https://pr/2", number=2),
@@ -76,13 +88,47 @@ def _db(
     return db
 
 
+def _patch_urls(test: unittest.TestCase) -> None:
+    for target, attr, value in (
+        (system_config.http, "public_url", "https://kumoss.example/"),
+        (system_config.telemetry, "langfuse_public_url", "https://langfuse.example/"),
+        (system_config.telemetry, "langfuse_project_id", "kumoss"),
+    ):
+        patcher = patch.object(target, attr, value)
+        patcher.start()
+        test.addCleanup(patcher.stop)
+
+
+class TestSessionLinks(unittest.TestCase):
+    def setUp(self):
+        _patch_urls(self)
+
+    def test_user_admin_and_traces_links(self):
+        self.assertEqual(
+            session_links(_SESSION_ID),
+            [
+                ("User session", _USER_LINK),
+                ("Admin session", _ADMIN_LINK),
+                ("Langfuse traces", _TRACES_LINK),
+            ],
+        )
+
+    def test_each_link_needs_its_base_url(self):
+        with patch.object(system_config.http, "public_url", None):
+            self.assertEqual(
+                [label for label, _ in session_links(_SESSION_ID)],
+                ["Langfuse traces"],
+            )
+        with patch.object(system_config.telemetry, "langfuse_public_url", None):
+            self.assertEqual(
+                [label for label, _ in session_links(_SESSION_ID)],
+                ["User session", "Admin session"],
+            )
+
+
 class TestSessionContext(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        patcher = patch.object(
-            system_config.http, "public_url", "https://kumoss.example/"
-        )
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        _patch_urls(self)
 
     async def _context(self, db: MagicMock):
         with patch(_DB, db):
@@ -125,14 +171,19 @@ class TestSessionContext(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             links,
             [
-                ("Open session", f"https://kumoss.example/home/results/{_SESSION_ID}"),
+                ("User session", _USER_LINK),
+                ("Admin session", _ADMIN_LINK),
+                ("Langfuse traces", _TRACES_LINK),
                 ("Pull request #1", "https://pr/1"),
                 ("Pull request #2", "https://pr/2"),
             ],
         )
 
-    async def test_no_session_link_without_public_url(self):
-        with patch.object(system_config.http, "public_url", None):
+    async def test_no_session_links_without_base_urls(self):
+        with (
+            patch.object(system_config.http, "public_url", None),
+            patch.object(system_config.telemetry, "langfuse_public_url", None),
+        ):
             _, links = await self._context(_db())
         self.assertEqual(
             [label for label, _ in links], ["Pull request #1", "Pull request #2"]
@@ -151,7 +202,10 @@ class TestSessionContext(unittest.IsolatedAsyncioTestCase):
             _db(prs=SessionTerminal("no pull requests", 404))
         )
         self.assertEqual(context["pull_requests"], [])
-        self.assertEqual([label for label, _ in links], ["Open session"])
+        self.assertEqual(
+            [label for label, _ in links],
+            ["User session", "Admin session", "Langfuse traces"],
+        )
 
     async def test_unreadable_live_state_is_sent_as_null(self):
         context, _ = await self._context(
@@ -183,24 +237,28 @@ class TestSystemHelpers(unittest.IsolatedAsyncioTestCase):
                 "notify_compliance_failure",
                 "iac.compliance.failed",
                 NotificationRequestSeverity.WARNING,
+                "Compliance Review",
             ),
             (
                 "notify_high_impact",
                 "iac.impact.high",
                 NotificationRequestSeverity.WARNING,
+                "High Impact Change",
             ),
             (
                 "notify_exception_failure",
                 "system.exception.failure",
                 NotificationRequestSeverity.ERROR,
+                "System Failure",
             ),
             (
                 "notify_apply_failure",
                 "iac.apply.failure",
                 NotificationRequestSeverity.ERROR,
+                "Deployment Failure",
             ),
         ]
-        for helper, kind, severity in cases:
+        for helper, kind, severity, subject in cases:
             with self.subTest(helper=helper):
                 ctx = _ctx()
                 notify = AsyncMock(return_value=None)
@@ -224,14 +282,19 @@ class TestSystemHelpers(unittest.IsolatedAsyncioTestCase):
                 kwargs = notify.await_args.kwargs
                 self.assertEqual(kwargs["kind"], kind)
                 self.assertEqual(kwargs["severity"], severity)
-                self.assertIn(str(_SESSION_ID), kwargs["subject"])
+                self.assertEqual(kwargs["subject"], subject)
                 self.assertEqual(kwargs["body"], "summary")
                 self.assertEqual(kwargs["audience"], ["owner@example.com"])
                 self.assertEqual(kwargs["links"], links)
-                self.assertEqual(kwargs["context"], context)
+                self.assertEqual(
+                    kwargs["context"], {**context, "user_id": "owner@example.com"}
+                )
 
 
 class TestUserRequest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        _patch_urls(self)
+
     async def _send(self, db: MagicMock, **kwargs):
         notify = AsyncMock(return_value=None)
         with (
@@ -261,7 +324,10 @@ class TestUserRequest(unittest.IsolatedAsyncioTestCase):
         db.get_session_context.assert_awaited_once_with(_SESSION_ID)
         self.assertEqual(kwargs["context"]["project_identifier"], "acme-infra")
         self.assertEqual(kwargs["context"]["trigger"], "manual")
+        self.assertEqual(kwargs["context"]["owner"], "owner@example.com")
+        self.assertEqual(kwargs["context"]["user_id"], "caller@example.com")
         self.assertEqual(kwargs["audience"], ["caller@example.com"])
+        self.assertEqual(kwargs["subject"], "Contact Request")
 
     async def test_unloadable_session_still_notifies_with_its_id(self):
         db = _db()
@@ -272,14 +338,44 @@ class TestUserRequest(unittest.IsolatedAsyncioTestCase):
             db, session_id=_SESSION_ID, context={"trigger": "manual"}
         )
         self.assertEqual(
-            kwargs["context"], {"trigger": "manual", "uuid": str(_SESSION_ID)}
+            kwargs["context"],
+            {
+                "trigger": "manual",
+                "uuid": str(_SESSION_ID),
+                "user_id": "caller@example.com",
+            },
         )
-        self.assertIsNone(kwargs.get("links"))
-        self.assertIn(str(_SESSION_ID), kwargs["subject"])
+        self.assertEqual(
+            kwargs["links"],
+            [
+                ("User session", _USER_LINK),
+                ("Admin session", _ADMIN_LINK),
+                ("Langfuse traces", _TRACES_LINK),
+            ],
+        )
+        self.assertEqual(kwargs["subject"], "Contact Request")
 
     async def test_raw_request_touches_no_session(self):
         db = _db()
         db.get_session_context = AsyncMock()
         kwargs = await self._send(db, session_id=None)
         db.get_session_context.assert_not_awaited()
-        self.assertIsNone(kwargs["context"])
+        self.assertEqual(kwargs["context"], {"user_id": "caller@example.com"})
+        self.assertIsNone(kwargs["links"])
+        self.assertEqual(kwargs["subject"], "Contact Request")
+
+    async def test_unknown_kind_is_its_own_title(self):
+        db = _db()
+        notify = AsyncMock(return_value=None)
+        with (
+            patch(_DB, db),
+            patch.object(
+                NotificationServiceClient, "recipients", AsyncMock(return_value=[])
+            ),
+            patch.object(NotificationServiceClient, "notify", notify),
+        ):
+            await NotificationServiceClient.notify_user_request(
+                session_id=None, kind="custom.event", owner_email=None, summary="x"
+            )
+        assert notify.await_args is not None
+        self.assertEqual(notify.await_args.kwargs["subject"], "custom.event")

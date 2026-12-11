@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes HorizontalPodAutoscaler default configuration (metrics, scaling behavior, custom metrics).
+description: HorizontalPodAutoscaler (kubernetes_horizontal_pod_autoscaler_v2, autoscaling/v2) scaling a Deployment or StatefulSet on CPU, memory, custom or external metrics, with scale-up and scale-down behavior.
 body: |
   # Kubernetes HorizontalPodAutoscaler
 

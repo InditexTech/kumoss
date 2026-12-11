@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: OCI Subnet default configuration (CIDR, access type, route table).
+description: OCI subnet (regional, private by default or public) within a VCN with CIDR, DNS label, route table and security list or NSG. A private subnet also needs `route_table`, `service_gateway` and `nat_gateway`.
 body: |
   # OCI Subnet
 

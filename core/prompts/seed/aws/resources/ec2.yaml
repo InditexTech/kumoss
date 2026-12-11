@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: AWS EC2 Instance default configuration (IMDSv2, encryption, monitoring, SSM, non-production schedule).
+description: Standalone EC2 instance (VM) with AMI lookup, IMDSv2, encrypted root volume, SSM access, monitoring, and a non-production stop/start schedule. For production fleets prefer `auto_scaling_group` with `launch_template`.
 body: |
   # AWS EC2 Instance
 

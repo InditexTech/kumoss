@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: GCP Cloud NAT default configuration (logging, IP allocation, port allocation, timeouts).
+description: 'Cloud NAT gateway (google_compute_router_nat) giving private VMs and subnetworks outbound internet access: automatic or static egress IPs, dynamic port allocation. Also select `cloud_router` when the network and region have no Cloud Router yet.'
 body: |
   # GCP Cloud NAT
 

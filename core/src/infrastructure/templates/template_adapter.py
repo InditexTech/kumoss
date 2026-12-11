@@ -190,7 +190,7 @@ class TemplateAdapter(ITemplate):
         already_selected_abbreviations: list[str] | None = None,
     ) -> str:
         abbr = await self._fetch_guidelines("abbreviations")
-        resources = await self._fetch_guidelines("resources_list")
+        resources = await self._resource_catalog()
 
         templates: dict[str, str] | None = await self._get_resources_templates(
             already_selected_templates
@@ -205,15 +205,26 @@ class TemplateAdapter(ITemplate):
         )
 
     @override
-    async def render_intent_checker(self) -> str:
+    async def render_intent_checker(self, resources: list[str]) -> str:
+        """``resources`` are the round's selected resource templates; their
+        prompts count as part of the user's request, so the changes they
+        ask for are not reported as out of scope."""
         rules = await remote_fetcher.fetch(
             prompt_name="rules",
             scope="general",
             type="intent",
             tag=system_config.environment,
         )
+        resources_content = await self._get_resources_templates(resources)
         t = self._get_template(self._core + "intent_checker.jinja")
-        return t.render(INTENT_RULES=rules)
+        return t.render(
+            INTENT_RULES=rules,
+            RESOURCE_PROMPTS="\n".join(
+                f"{r}:\n{c}" for r, c in resources_content.items()
+            )
+            if resources_content
+            else None,
+        )
 
     async def _compose_conventions_context(
         self,
@@ -261,6 +272,38 @@ class TemplateAdapter(ITemplate):
                     if len(self._providers) == 1
                     else f"## {provider}\n{content}"
                 )
+        return "\n\n".join(sections)
+
+    async def _resource_catalog(self) -> str:
+        """The resource templates of every provider that has some, one
+        ``- `name` — description`` line each, a section per provider.
+
+        Built from the ``<provider>/resources/*`` prompts labelled with the
+        environment and the description in their config, so a template is
+        listed as soon as it exists in Langfuse."""
+        sections: list[str] = []
+        for provider in self._providers:
+            descriptions = await remote_fetcher.descriptions(
+                scope=provider,
+                type="resources",
+                tag=system_config.environment,
+            )
+            if not descriptions:
+                continue
+            lines: list[str] = []
+            for name, description in descriptions.items():
+                if description is None:
+                    logging.warning(
+                        f"Resource template {provider}/resources/{name} has no "
+                        + "description in its config; listed by name only"
+                    )
+                    lines.append(f"- `{name}`")
+                else:
+                    lines.append(f"- `{name}` — {description}")
+            body = "\n".join(lines)
+            sections.append(
+                body if len(self._providers) == 1 else f"## {provider}\n{body}"
+            )
         return "\n\n".join(sections)
 
     async def _fetch_optional(

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-description: Kubernetes PersistentVolumeClaim default configuration (storage class, access modes, size, immutability, lifecycle).
+description: 'PersistentVolumeClaim (kubernetes_persistent_volume_claim_v1) for standalone pod storage: storage class, access modes, size growth and volume mode. StatefulSet storage uses its volume claim templates instead.'
 body: |
   # Kubernetes PersistentVolumeClaim
 
