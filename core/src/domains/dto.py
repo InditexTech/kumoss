@@ -122,14 +122,14 @@ class TerraformPlanDTO:
     feedback: str
     stdout: str
     targets: list[str]
-    plan: "PlanRef | None"
+    plan: PlanRef | None
 
     @property
     def summary(self) -> str:
         return self.stdout if self.ok else self.feedback
 
     @classmethod
-    def empty(cls) -> "TerraformPlanDTO":
+    def empty(cls) -> TerraformPlanDTO:
         """A result for a loop that never ran: ``max_drift_reports`` can be 0."""
         return cls(
             ok=True,
@@ -169,7 +169,7 @@ class TerraformDriftDTO:
     drift: str
     feedback: str
     stdout: str
-    plan: "PlanRef | None"
+    plan: PlanRef | None
     excluded: list[str] = field(default_factory=list)
     plan_json: dict[str, Any] | None = field(default=None, repr=False)
 
@@ -182,7 +182,7 @@ class TerraformDriftDTO:
         return self.stdout if self.in_sync else self.feedback or self.drift
 
     @classmethod
-    def empty(cls) -> "TerraformDriftDTO":
+    def empty(cls) -> TerraformDriftDTO:
         """A result for a loop that never ran: ``max_drift_reports`` can be 0."""
         return cls(
             in_sync=False,
@@ -293,7 +293,7 @@ class TerraformImportDTO:
         return []
 
     @classmethod
-    def empty(cls) -> "TerraformImportDTO":
+    def empty(cls) -> TerraformImportDTO:
         return cls(
             imported=set(),
             failed=set(),
@@ -336,6 +336,18 @@ class PullRequestDTO:
     id: int
     url: str
     status: str
+
+
+@dataclass
+class RepositoryDTO:
+    """A repository the git provider created, or one that already existed.
+
+    ``url`` is the browsable HTTPS URL (the shape the pull-request adapters
+    parse back), ``default_branch`` the branch the scaffold is pushed to.
+    """
+
+    url: str
+    default_branch: str
 
 
 @dataclass
@@ -650,7 +662,7 @@ class ComplianceCheckReport(BaseModel):
     @classmethod
     def merge(
         cls, intent: IntentCheck, policy: PolicyDecision
-    ) -> "ComplianceCheckReport":
+    ) -> ComplianceCheckReport:
         """One report out of the intent check and the policy decision. It
         passes only when neither has a blocking finding.
 
