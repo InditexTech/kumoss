@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "components": {
+    "ROOT": {
+      "title": "Kumoss",
+      "latest": "stable",
+      "versions": [
+        {
+          "version": "prerelease",
+          "prerelease": true,
+          "latest": false,
+          "url": "https://inditextech.github.io/kumoss/prerelease/",
+          "llms": "https://inditextech.github.io/kumoss/prerelease/llms.txt",
+          "manifest": "https://inditextech.github.io/kumoss/prerelease/_agent/manifest.json"
+        },
+        {
+          "version": "stable",
+          "prerelease": false,
+          "latest": true,
+          "url": "https://inditextech.github.io/kumoss/stable/",
+          "llms": "https://inditextech.github.io/kumoss/stable/llms.txt",
+          "manifest": "https://inditextech.github.io/kumoss/stable/_agent/manifest.json",
+          "alias": "https://inditextech.github.io/kumoss/latest/"
+        }
+      ]
+    }
+  }
+}
