@@ -1,5 +1,34 @@
 # Changelog
 
+## [1.1.2](https://github.com/InditexTech/kumoss/compare/v1.1.1...v1.1.2) (2026-12-11)
+
+
+### Features
+
+* **core:** list resource templates for the compositor from their descriptions ([9ac70ef](https://github.com/InditexTech/kumoss/commit/9ac70efdf4601ca49a64373b937b3c36c09b7226))
+* **core:** store resource prompt descriptions in their Langfuse config ([9a90074](https://github.com/InditexTech/kumoss/commit/9a9007437afb60e69b2981c34ee80fb37478653c))
+* promote develop to main (resource catalog from descriptions, depends_on guidance, notification links, intent check resource prompts) ([0bbfcd0](https://github.com/InditexTech/kumoss/commit/0bbfcd03767c801ba88af4509a3c17457e3c0d1a))
+* **prompts:** add explicit dependency guidance to the general Terraform guidelines ([35a6f9d](https://github.com/InditexTech/kumoss/commit/35a6f9d6af5d7affe60d1de13548d4ae6476f837))
+
+
+### Bug Fixes
+
+* **core:** count selected resource prompts as requested in the intent check ([239139d](https://github.com/InditexTech/kumoss/commit/239139db3c1ebd789c6e61bad8c3f489e71aa5b3))
+* **core:** select cloud_armor for a public GCP load balancer ([1c8a6e3](https://github.com/InditexTech/kumoss/commit/1c8a6e3a07f70a846c883d5fdeae583191de707c))
+* **notifications:** title subjects, always send user_id, session deep links ([073d3ff](https://github.com/InditexTech/kumoss/commit/073d3ffe55f1be1ad1158091814f948a071ce2a9))
+* **prompts:** keep the depends_on guidance within the IaC generator's task ([#653](https://github.com/InditexTech/kumoss/issues/653)) ([9f0b658](https://github.com/InditexTech/kumoss/commit/9f0b65861c1a18d0c8036b9ab2381f08ab60e4ba))
+* **templates:** exclude None versions from fetcher return value ([7c52c0c](https://github.com/InditexTech/kumoss/commit/7c52c0cd5c31f0addbc8d01fce6c56544b1e6910))
+
+
+### Documentation
+
+* list the Langfuse port and drop the stale source-available exception ([3225777](https://github.com/InditexTech/kumoss/commit/32257778e8f4910af409d94a12f406ce382e93b9))
+
+
+### Miscellaneous Chores
+
+* release 1.1.2 ([#655](https://github.com/InditexTech/kumoss/issues/655)) ([b6b9786](https://github.com/InditexTech/kumoss/commit/b6b9786ca63c993dd42dc3fc0b4086685cf92217))
+
 ## [1.1.1](https://github.com/InditexTech/kumoss/compare/v1.1.0...v1.1.1) (2026-12-02)
 
 ### Highlights
