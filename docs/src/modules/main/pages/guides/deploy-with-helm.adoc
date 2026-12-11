@@ -322,7 +322,7 @@ when this Secret changes; restart them after rotating it.
 
 https://kind.sigs.k8s.io/[kind] runs a Kubernetes cluster as Docker
 containers on your workstation. The steps below give a single-node
-cluster whose host ports 80 and 9000 reach the proxy, so the browser
+cluster whose host ports 80, 9000 and 3000 reach the proxy, so the browser
 uses the same URLs as with Compose and the default `publicUrl` /
 `storagePublicUrl` work unchanged. Run them from the repository root.
 
