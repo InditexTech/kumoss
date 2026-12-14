@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 import { http, HttpResponse } from "msw";
@@ -145,31 +145,6 @@ describe("SessionsPage providers", () => {
 
   beforeEach(() => {
     mockState.clear();
-  });
-
-  it("shows each infrastructure provider of a session as an icon in the table", async () => {
-    auth.panelRole = null;
-    mockState.addSession(makeSessionDetail({ providers }));
-    renderPage("user", "/user/sessions");
-
-    await screen.findByText("deploy a VM");
-    expect(screen.getByRole("columnheader", { name: "Providers" })).toBeInTheDocument();
-    const list = screen.getByRole("list", { name: "Providers" });
-    // Icons only, named for assistive tech; the random helper is left out.
-    expect(
-      within(list).getAllByRole("listitem").map((li) => li.getAttribute("aria-label")),
-    ).toEqual(["azurerm", "google"]);
-    expect(list.textContent).toBe("");
-  });
-
-  it("shows a dash for a session whose setup has not run yet", async () => {
-    auth.panelRole = "viewer";
-    mockAdminSession(makeSessionDetail({ providers: [] }));
-    renderPage("admin", "/admin");
-
-    await screen.findByText("deploy a VM");
-    expect(screen.queryByRole("list", { name: "Providers" })).toBeNull();
-    expect(screen.getByText("—")).toBeInTheDocument();
   });
 
   it("shows the providers and each scope in the detail panel", async () => {

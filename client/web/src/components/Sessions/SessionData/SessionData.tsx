@@ -223,6 +223,24 @@ export default function SessionData({
           component="span"
           className={styles.fieldLabel}
         >
+          Providers
+        </Typography>
+        <Typography
+          variant="body1"
+          component="div"
+          className={styles.fieldValue}
+        >
+          <ProviderList
+            providers={(session.providers ?? []).map((p) => p.name)}
+          />
+        </Typography>
+      </div>
+      <div className={styles.fieldRow}>
+        <Typography
+          variant="overline"
+          component="span"
+          className={styles.fieldLabel}
+        >
           Status
         </Typography>
         <div className={styles.fieldValue}>
