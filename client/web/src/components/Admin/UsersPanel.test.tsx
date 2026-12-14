@@ -13,7 +13,7 @@ import { useBreakpoint } from "@/hooks/useBreakpoint";
 import UsersPanel from "./UsersPanel";
 
 vi.mock("@/hooks/useBreakpoint", () => ({
-  useBreakpoint: vi.fn(() => ({ isMobile: false, isTablet: false, isDesktop: true })),
+  useBreakpoint: vi.fn(() => ({ isMobile: false, isTablet: false, isDesktop: true, isCompactDesktop: false })),
 }));
 
 const mockUseBreakpoint = vi.mocked(useBreakpoint);
@@ -84,7 +84,7 @@ async function rowFor(name: string) {
 
 describe("UsersPanel responsive", () => {
   it("hides 'Created' column on mobile viewports", async () => {
-    mockUseBreakpoint.mockReturnValue({ isMobile: true, isTablet: false, isDesktop: false });
+    mockUseBreakpoint.mockReturnValue({ isMobile: true, isTablet: false, isDesktop: false, isCompactDesktop: false });
     mockUsers();
     renderWithProviders(<UsersPanel />, { withNotifications: true });
 

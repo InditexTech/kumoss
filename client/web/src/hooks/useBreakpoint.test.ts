@@ -42,6 +42,7 @@ describe("useBreakpoint", () => {
     expect(result.current.isMobile).toBe(true);
     expect(result.current.isTablet).toBe(false);
     expect(result.current.isDesktop).toBe(false);
+    expect(result.current.isCompactDesktop).toBe(false);
   });
 
   it("returns isTablet=true for viewport between 600-899px", () => {
@@ -50,13 +51,24 @@ describe("useBreakpoint", () => {
     expect(result.current.isMobile).toBe(false);
     expect(result.current.isTablet).toBe(true);
     expect(result.current.isDesktop).toBe(false);
+    expect(result.current.isCompactDesktop).toBe(false);
   });
 
-  it("returns isDesktop=true for viewport >= 900px", () => {
+  it("returns isCompactDesktop=true for viewport between 900-1399px", () => {
+    mockMatchMedia(1200);
+    const { result } = renderHook(() => useBreakpoint());
+    expect(result.current.isMobile).toBe(false);
+    expect(result.current.isTablet).toBe(false);
+    expect(result.current.isDesktop).toBe(true);
+    expect(result.current.isCompactDesktop).toBe(true);
+  });
+
+  it("returns isDesktop=true for viewport >= 1400px", () => {
     mockMatchMedia(1440);
     const { result } = renderHook(() => useBreakpoint());
     expect(result.current.isMobile).toBe(false);
     expect(result.current.isTablet).toBe(false);
     expect(result.current.isDesktop).toBe(true);
+    expect(result.current.isCompactDesktop).toBe(false);
   });
 });

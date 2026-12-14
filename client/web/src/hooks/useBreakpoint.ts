@@ -10,5 +10,6 @@ export function useBreakpoint() {
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const isTablet = useMediaQuery(theme.breakpoints.between("sm", "md"));
   const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
-  return { isMobile, isTablet, isDesktop } as const;
+  const isCompactDesktop = useMediaQuery("(min-width:900px) and (max-width:1399px)");
+  return { isMobile, isTablet, isDesktop, isCompactDesktop } as const;
 }
