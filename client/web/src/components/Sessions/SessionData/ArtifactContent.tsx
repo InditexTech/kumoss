@@ -74,10 +74,24 @@ const LABELS_TARGETS = STRINGS.sessions.artifactTargets;
  * its own: one line for the toggle, plus the list's bounded height when
  * it is open. Constant either way — the list scrolls rather than growing
  * with the target count.
+ *
+ * Mobile offsets are smaller because the PageOverlay chrome (padding,
+ * header, margins) shrinks at the 599px breakpoint.
  */
-const EDITOR_HEIGHT = "calc(100dvh - 200px)";
-const EDITOR_HEIGHT_TARGETS_CLOSED = "calc(100dvh - 248px)";
-const EDITOR_HEIGHT_TARGETS_OPEN = "calc(100dvh - 376px)";
+const narrow =
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(max-width: 599px)").matches;
+
+const EDITOR_HEIGHT = narrow
+  ? "calc(100dvh - 120px)"
+  : "calc(100dvh - 200px)";
+const EDITOR_HEIGHT_TARGETS_CLOSED = narrow
+  ? "calc(100dvh - 164px)"
+  : "calc(100dvh - 248px)";
+const EDITOR_HEIGHT_TARGETS_OPEN = narrow
+  ? "calc(100dvh - 240px)"
+  : "calc(100dvh - 376px)";
 
 const REPORT_LABELS: Partial<Record<ReportType, string>> = {
   apply: LABELS.applyReport,
@@ -359,7 +373,7 @@ export default function ArtifactContent({
         newFiles={newFiles}
         activeFile={changeFileName}
         showLineNumbers
-        height="calc(100dvh - 200px)"
+        height={EDITOR_HEIGHT}
       />
     );
   }
