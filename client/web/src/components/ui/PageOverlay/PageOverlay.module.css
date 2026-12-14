@@ -57,3 +57,13 @@
 .close:hover {
   color: light-dark(rgba(0, 0, 0, 0.9), rgba(255, 255, 255, 1)) !important;
 }
+
+@media screen and (max-width: 599px) {
+  .content {
+    padding: 16px 12px;
+  }
+
+  .header {
+    margin-bottom: 12px;
+  }
+}

@@ -62,16 +62,42 @@
   color: light-dark(var(--text-color-light), var(--text-color-dark)) !important;
 }
 
-@media screen and (max-width: 768px) {
+/* ─── Mobile drawer ─── */
+
+.menuButton {
+  color: light-dark(var(--text-color-light), var(--text-color-dark)) !important;
+}
+
+.drawerHeader {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 8px 8px;
+}
+
+.drawerContent {
+  padding: 8px 0 !important;
+}
+
+.drawerItem {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  min-height: var(--touch-target-min, 44px) !important;
+  padding: 8px 16px !important;
+  cursor: pointer;
+}
+
+.drawerLabel {
+  font-size: 14px;
+  font-weight: 300;
+  color: light-dark(var(--text-color-light), var(--text-color-dark));
+}
+
+/* ─── Responsive ─── */
+
+@media screen and (max-width: 599px) {
   .header {
     padding: 1rem;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .rightSection {
-    gap: 4px;
-    flex-wrap: wrap;
   }
 
   .logo > a {

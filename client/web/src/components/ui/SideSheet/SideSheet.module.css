@@ -9,7 +9,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: 50%;
+  width: clamp(50%, calc(50% + (1400px - 100vw)), 100%);
   z-index: var(--z-raised);
   background: var(--color-surface);
   border-left: 1px solid var(--color-border);
@@ -64,13 +64,7 @@
   color: light-dark(rgba(0, 0, 0, 0.9), rgba(255, 255, 255, 1)) !important;
 }
 
-@media screen and (max-width: 1200px) {
-  .overlay {
-    width: 70%;
-  }
-}
-
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 899px) {
   .overlay {
     width: 100%;
     border-left: none;
@@ -83,5 +77,20 @@
   .title {
     font-size: 32px;
     line-height: 36px;
+  }
+}
+
+@media screen and (max-width: 599px) {
+  .content {
+    padding: 16px 8px;
+  }
+
+  .header {
+    margin-bottom: 12px;
+  }
+
+  .title {
+    font-size: 24px;
+    line-height: 28px;
   }
 }

@@ -36,3 +36,16 @@
   white-space: pre-wrap;
   word-break: break-all;
 }
+
+/* ─── Responsive ─── */
+
+@media screen and (max-width: 599px) {
+  .row {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .label {
+    width: auto;
+  }
+}

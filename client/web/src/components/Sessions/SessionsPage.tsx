@@ -10,6 +10,7 @@ import LockOpenOutlinedIcon from "@mui/icons-material/LockOpenOutlined";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { useAuth } from "@/contexts/AuthContext";
+import { useBreakpoint } from "@/hooks/useBreakpoint";
 import { useSession } from "@/contexts/SessionContext";
 import { useMode } from "@/contexts/ModeContext";
 import { useNotification } from "@/contexts/NotificationContext";
@@ -76,6 +77,9 @@ const adminSearches: SearchFieldConfig[] = [
   { key: "userSearch", label: "User email", placeholder: "Search by user email" },
   sessionSearch,
 ];
+
+const MOBILE_HIDDEN_COLS = new Set(["created", "providers", "apply"]);
+const ADMIN_MOBILE_HIDDEN_COLS = new Set(["created", "providers", "apply", "id"]);
 
 const baseColumns: ColumnDef<SessionSummary>[] = [
   {
@@ -252,6 +256,7 @@ interface SessionsPageProps {
 export default function SessionsPage({ variant = "user" }: SessionsPageProps) {
   const isAdminView = variant === "admin";
   const { panelRole } = useAuth();
+  const { isMobile } = useBreakpoint();
   const navigate = useNavigate();
   const { updateSession, prDetails, updatePrDetails } = useSession();
   const { setMode } = useMode();
@@ -397,6 +402,14 @@ export default function SessionsPage({ variant = "user" }: SessionsPageProps) {
     [lockOverrides, canToggleLock, handleToggleLock],
   );
 
+  const visibleColumns = useMemo(() => {
+    if (!isMobile) return isAdminView ? adminColumns : baseColumns;
+    const hidden = isAdminView ? ADMIN_MOBILE_HIDDEN_COLS : MOBILE_HIDDEN_COLS;
+    return (isAdminView ? adminColumns : baseColumns).filter(
+      (col) => !hidden.has(col.key),
+    );
+  }, [isMobile, isAdminView, adminColumns]);
+
   function handleRowClick(row: SessionSummary) {
     setSessionParam(row.uuid);
   }
@@ -464,15 +477,35 @@ export default function SessionsPage({ variant = "user" }: SessionsPageProps) {
     setSessionParam(null);
   }
 
+  const renderMobileCard = useCallback(
+    (s: SessionSummary) => (
+      <div className={styles.sessionCard}>
+        <span className={styles.cardLabel}>Query</span>
+        <span className={styles.cardQuery}>{s.first_query || "-"}</span>
+        <span className={styles.cardLabel}>Project</span>
+        <span className={styles.cardProject}>{extractProjectName(s.workspace.uri)}</span>
+        <div className={styles.cardFooter}>
+          <span className={styles.cardOperation}>{s.operation || "-"}</span>
+          <StatusBadge variant={s.current_status} />
+          {s.is_blocked && (
+            <LockOutlinedIcon className={styles.cardLockIcon} />
+          )}
+        </div>
+      </div>
+    ),
+    [],
+  );
+
   return (
     <div className={styles.wrapper}>
       <SessionsTable<SessionSummary>
-        columns={isAdminView ? adminColumns : baseColumns}
+        columns={visibleColumns}
         fetchData={fetchSessions}
         filters={filters}
         rowKey={(s) => s.uuid}
         searches={isAdminView ? adminSearches : userSearches}
         onRowClick={handleRowClick}
+        renderMobileCard={renderMobileCard}
         extraToolbarContent={
           isAdminView ? (
             <a

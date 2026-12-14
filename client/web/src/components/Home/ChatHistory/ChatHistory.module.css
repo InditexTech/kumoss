@@ -32,7 +32,7 @@
   --msg-max-width: 70%;
 }
 
-@media screen and (max-width: 1200px) {
+@media screen and (max-width: 899px) {
   .messageListSplit {
     --msg-max-width: 100%;
   }
@@ -87,5 +87,25 @@
 .sendBtn:disabled {
   opacity: 0.3;
   cursor: default;
+}
+
+@media screen and (max-width: 599px) {
+  .sendBtn {
+    width: var(--touch-target-min, 44px);
+    height: var(--touch-target-min, 44px);
+  }
+
+  .messageList {
+    padding: 16px 8px 16px 0;
+    gap: 14px;
+  }
+
+  .inputBar {
+    padding: 8px 0;
+  }
+
+  .input {
+    font-size: 16px;
+  }
 }
 

@@ -160,3 +160,18 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media screen and (max-width: 599px) {
+  .costSummaryRow {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .costTotalAmount {
+    font-size: 24px;
+  }
+
+  .costsInline {
+    gap: 16px;
+  }
+}

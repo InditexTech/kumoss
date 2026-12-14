@@ -8,9 +8,10 @@
   min-width: 220px;
 }
 
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 599px) {
   .dropdown {
     min-width: 0;
+    width: 100%;
   }
 }
 

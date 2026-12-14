@@ -95,28 +95,9 @@
   }
 }
 
-@media screen and (max-width: 768px) {
-  .timelineContainer {
-    max-height: 280px;
-  }
-
-  /* Stack the session details; side by side they crush each other
-     into ellipsis slivers on phone widths. */
+@media screen and (max-width: 599px) {
+  .timelineContainer,
   .footerContainer {
-    flex-wrap: wrap;
-    row-gap: 2px;
-    padding: 0 12px;
-    margin-bottom: 8px;
-    box-sizing: border-box;
-  }
-
-  .containerUnit {
-    flex: 1 1 100%;
-    justify-content: flex-start;
-    padding: 0;
-  }
-
-  .containerUnitIcon {
-    flex: 0 0 auto;
+    display: none;
   }
 }

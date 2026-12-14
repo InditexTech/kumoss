@@ -9,7 +9,14 @@ import { http, HttpResponse } from "msw";
 import { server } from "@/test/server";
 import { renderWithProviders } from "@/test/render";
 import type { AdminUserEntry, UpdateUserRolesRequest } from "@/types/api";
+import { useBreakpoint } from "@/hooks/useBreakpoint";
 import UsersPanel from "./UsersPanel";
+
+vi.mock("@/hooks/useBreakpoint", () => ({
+  useBreakpoint: vi.fn(() => ({ isMobile: false, isTablet: false, isDesktop: true })),
+}));
+
+const mockUseBreakpoint = vi.mocked(useBreakpoint);
 
 const me: AdminUserEntry = {
   id: 1,
@@ -74,6 +81,20 @@ async function rowFor(name: string) {
   if (!row) throw new Error(`no row for ${name}`);
   return row;
 }
+
+describe("UsersPanel responsive", () => {
+  it("hides 'Created' column on mobile viewports", async () => {
+    mockUseBreakpoint.mockReturnValue({ isMobile: true, isTablet: false, isDesktop: false });
+    mockUsers();
+    renderWithProviders(<UsersPanel />, { withNotifications: true });
+
+    await screen.findByText("Bob Stone");
+    const headers = screen.getAllByRole("columnheader");
+    const headerTexts = headers.map((h) => h.textContent);
+    expect(headerTexts).not.toContain("Created");
+    expect(headerTexts).toContain("User");
+  });
+});
 
 describe("UsersPanel role management", () => {
   it("sends the full role state on each change and reflects the update", async () => {

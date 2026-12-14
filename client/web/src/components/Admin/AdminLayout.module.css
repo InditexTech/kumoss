@@ -47,8 +47,14 @@
   flex-direction: column;
 }
 
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 599px) {
   .container {
     padding: 0 16px;
+  }
+
+  .tab {
+    font-size: 18px !important;
+    padding: 0 10px 10px !important;
+    min-height: var(--touch-target-min, 44px) !important;
   }
 }

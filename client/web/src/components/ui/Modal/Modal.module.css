@@ -27,7 +27,7 @@
   animation: slideIn 0.25s ease-out;
 }
 
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 599px) {
   .card {
     width: 94vw;
     padding: 24px 16px;

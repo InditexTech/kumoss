@@ -85,3 +85,15 @@
     opacity: 0;
   }
 }
+
+@media screen and (max-width: 899px) {
+  .track {
+    width: 60%;
+  }
+}
+
+@media screen and (max-width: 599px) {
+  .track {
+    width: 80%;
+  }
+}

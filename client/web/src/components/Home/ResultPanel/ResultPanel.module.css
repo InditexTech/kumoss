@@ -205,20 +205,29 @@
 
 /* ─── Responsive ─── */
 
-@media screen and (max-width: 1200px) {
+@media screen and (max-width: 899px) {
   .panel {
-    height: auto;
-    overflow: initial;
     padding: 24px 0;
   }
 
-  /* In stacked mode the panel is auto-height, so the editors'
-     height: 100% has nothing to resolve against — give the views a
-     definite height or Monaco collapses to 0. */
   .planView,
   .codeView {
-    flex: none;
-    height: 60dvh;
     min-height: 320px;
+  }
+}
+
+@media screen and (max-width: 599px) {
+  .panel {
+    padding: 8px 0;
+  }
+
+  .tabBar {
+    gap: 16px;
+    margin-bottom: 8px;
+  }
+
+  .planView,
+  .codeView {
+    min-height: 240px;
   }
 }

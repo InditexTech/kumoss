@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useCallback, useMemo, useState } from "react";
+import { useBreakpoint } from "@/hooks/useBreakpoint";
 import { MenuItem, Select } from "@mui/material";
 import type { SelectChangeEvent } from "@mui/material";
 import { useAuth } from "@/contexts/AuthContext";
@@ -48,9 +49,12 @@ const searches: SearchFieldConfig[] = [
   { key: "search", placeholder: "Search by email or name" },
 ];
 
+const MOBILE_HIDDEN_COLS = new Set(["created"]);
+
 export default function UsersPanel() {
   const { user: me } = useAuth();
   const { showNotification } = useNotification();
+  const { isMobile } = useBreakpoint();
   const [overrides, setOverrides] = useState<Record<number, AdminUserEntry>>(
     {},
   );
@@ -185,10 +189,15 @@ export default function UsersPanel() {
     [overrides, savingId, me?.id, applyRoles],
   );
 
+  const visibleColumns = useMemo(
+    () => (isMobile ? columns.filter((c) => !MOBILE_HIDDEN_COLS.has(c.key)) : columns),
+    [isMobile, columns],
+  );
+
   return (
     <div className={styles.wrapper}>
       <SessionsTable<AdminUserEntry>
-        columns={columns}
+        columns={visibleColumns}
         fetchData={fetchUsers}
         filters={filters}
         rowKey={(u) => String(u.id)}

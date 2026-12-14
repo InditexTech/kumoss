@@ -75,9 +75,9 @@ const LABELS_TARGETS = STRINGS.sessions.artifactTargets;
  * it is open. Constant either way — the list scrolls rather than growing
  * with the target count.
  */
-const EDITOR_HEIGHT = "calc(100vh - 200px)";
-const EDITOR_HEIGHT_TARGETS_CLOSED = "calc(100vh - 248px)";
-const EDITOR_HEIGHT_TARGETS_OPEN = "calc(100vh - 376px)";
+const EDITOR_HEIGHT = "calc(100dvh - 200px)";
+const EDITOR_HEIGHT_TARGETS_CLOSED = "calc(100dvh - 248px)";
+const EDITOR_HEIGHT_TARGETS_OPEN = "calc(100dvh - 376px)";
 
 const REPORT_LABELS: Partial<Record<ReportType, string>> = {
   apply: LABELS.applyReport,
@@ -359,7 +359,7 @@ export default function ArtifactContent({
         newFiles={newFiles}
         activeFile={changeFileName}
         showLineNumbers
-        height="calc(100vh - 200px)"
+        height="calc(100dvh - 200px)"
       />
     );
   }

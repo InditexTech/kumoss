@@ -143,8 +143,6 @@
   display: table;
   border-left: 1px solid var(--color-border);
   padding-left: 24px;
-  margin-left: 10rem;
-  width: 70%;
 }
 
 /* Rows are grids of name | chip | date. Only plan rows carry a chip; with
@@ -482,15 +480,54 @@
 
 /* ─── Responsive ─────────────────────── */
 
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 899px) {
+  .timelineOps {
+    padding-left: 16px;
+  }
+}
+
+@media screen and (max-width: 599px) {
+  /* Field rows: stack label above value instead of side-by-side */
+  .fieldRow {
+    grid-template-columns: 1fr;
+    gap: 2px;
+    padding: 12px 0;
+  }
+
+  .infoRow {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  /* Timeline: stack phase info above ops table */
+  .timelineContentWithOps {
+    grid-template-columns: 1fr;
+  }
+
+  .timelinePhaseCol {
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+    padding-right: 0;
+    padding-bottom: 12px;
+    min-width: 0;
+  }
+
   .timelineOps {
     margin-left: 0;
     width: 100%;
-    padding-left: 16px;
+    padding-left: 0;
+    border-left: none;
+    padding-top: 8px;
   }
 
   .timelineOpName,
   .timelineOpDate {
     white-space: normal;
+  }
+
+  /* Actions: stack buttons on narrow screens */
+  .actions {
+    flex-direction: column;
+    padding: 24px 0 8px;
   }
 }

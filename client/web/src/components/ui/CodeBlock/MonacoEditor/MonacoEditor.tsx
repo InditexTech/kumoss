@@ -28,7 +28,7 @@ import styles from "./MonacoEditor.module.css";
 const narrowViewport =
   typeof window !== "undefined" &&
   typeof window.matchMedia === "function" &&
-  window.matchMedia("(max-width: 768px)").matches;
+  window.matchMedia("(max-width: 599px)").matches;
 
 let monacoConfigured = false;
 

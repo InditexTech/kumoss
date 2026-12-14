@@ -53,6 +53,7 @@ const menuPropsSx = {
   slotProps: {
     paper: {
       sx: {
+        maxWidth: "calc(100vw - 32px)",
         borderRadius: 0,
         border: "1px solid",
         borderColor: "light-dark(var(--color-border), rgba(255, 255, 255, 0.18))",

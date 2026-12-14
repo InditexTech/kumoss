@@ -25,6 +25,7 @@ import { getApiErrorMessage } from "@/services/api";
 import { getLocalItem, setLocalItem } from "@/services";
 import { STORAGE_KEYS } from "@/constants";
 import { useNotification } from "@/contexts/NotificationContext";
+import { useBreakpoint } from "@/hooks/useBreakpoint";
 import styles from "./SessionsTable.module.css";
 
 const PAGE_SIZE_OPTIONS = [10, 15, 25, 50];
@@ -98,6 +99,10 @@ interface SessionsTableProps<T> {
   emptyText?: string;
   /** Shown instead of `emptyText` while a search or filter is applied. */
   filteredEmptyText?: string;
+  /** Renders a card for each row on mobile viewports. When provided and
+   *  the viewport is mobile-width, the table body is replaced with a
+   *  stacked card list. */
+  renderMobileCard?: (row: T) => React.ReactNode;
 }
 
 export function truncate(text: string | null, max = 60): string {
@@ -118,7 +123,11 @@ function SessionsTableInner<T>(props: SessionsTableProps<T>) {
     pageSize: defaultPageSize = 15,
     emptyText = "No sessions found",
     filteredEmptyText = "No sessions match your search and filters",
+    renderMobileCard,
   } = props;
+
+  const { isMobile, isTablet } = useBreakpoint();
+  const showCards = (isMobile || isTablet) && !!renderMobileCard;
 
   const searchFields = useMemo(
     () => searchesProp ?? [{ key: "search", placeholder: searchPlaceholder }],
@@ -294,6 +303,53 @@ function SessionsTableInner<T>(props: SessionsTableProps<T>) {
 
   const startItem = (page - 1) * pageSize + 1;
 
+  const paginationControls = (
+    <div className={styles.inlinePagination}>
+      <FormControl variant="standard" size="small">
+        <Select
+          name="page-size"
+          value={String(pageSize)}
+          onChange={(e: SelectChangeEvent) => {
+            setLocalItem(STORAGE_KEYS.SESSIONS_PAGE_SIZE, e.target.value);
+            flushSearches({ pageSize: e.target.value });
+          }}
+          disableUnderline
+          sx={{ fontSize: 14, fontWeight: 300 }}
+        >
+          {PAGE_SIZE_OPTIONS.map((n) => (
+            <MenuItem key={n} value={String(n)}>
+              {n}
+            </MenuItem>
+          ))}
+        </Select>
+      </FormControl>
+      <Typography
+        variant="body2"
+        sx={{ mr: 0.5, fontWeight: 300, color: "var(--tbl-ink-soft)" }}
+      >
+        {total === 0 ? "0" : `${startItem} - ${total}`}
+      </Typography>
+      <IconButton
+        size="small"
+        onClick={() =>
+          flushSearches({ page: String(Math.max(1, page - 1)) })
+        }
+        disabled={page === 1}
+      >
+        <NavigateBeforeIcon fontSize="small" />
+      </IconButton>
+      <IconButton
+        size="small"
+        onClick={() =>
+          flushSearches({ page: String(Math.min(totalPages, page + 1)) })
+        }
+        disabled={page >= totalPages}
+      >
+        <NavigateNextIcon fontSize="small" />
+      </IconButton>
+    </div>
+  );
+
   return (
     <div className={styles.container}>
       <div className={styles.filters} role="search">
@@ -418,106 +474,104 @@ function SessionsTableInner<T>(props: SessionsTableProps<T>) {
           <div className={styles.extraContent}>{extraToolbarContent}</div>
         )}
 
-        <div className={styles.inlinePagination}>
-          <FormControl variant="standard" size="small">
-            <Select
-              name="page-size"
-              value={String(pageSize)}
-              onChange={(e: SelectChangeEvent) => {
-                setLocalItem(STORAGE_KEYS.SESSIONS_PAGE_SIZE, e.target.value);
-                flushSearches({ pageSize: e.target.value });
-              }}
-              disableUnderline
-              sx={{ fontSize: 14, fontWeight: 300 }}
-            >
-              {PAGE_SIZE_OPTIONS.map((n) => (
-                <MenuItem key={n} value={String(n)}>
-                  {n}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          <Typography
-            variant="body2"
-            sx={{ mr: 0.5, fontWeight: 300, color: "var(--tbl-ink-soft)" }}
-          >
-            {total === 0 ? "0" : `${startItem} - ${total}`}
-          </Typography>
-          <IconButton
-            size="small"
-            onClick={() =>
-              flushSearches({ page: String(Math.max(1, page - 1)) })
-            }
-            disabled={page === 1}
-          >
-            <NavigateBeforeIcon fontSize="small" />
-          </IconButton>
-          <IconButton
-            size="small"
-            onClick={() =>
-              flushSearches({ page: String(Math.min(totalPages, page + 1)) })
-            }
-            disabled={page >= totalPages}
-          >
-            <NavigateNextIcon fontSize="small" />
-          </IconButton>
+        <div className={styles.toolbarPagination}>
+          {paginationControls}
         </div>
       </div>
 
-      <div className={styles.tableWrapper}>
-        <table className={styles.table}>
-          <colgroup>
-            {columns.map((col) => (
-              <col key={col.key} style={col.width ? { width: col.width } : undefined} />
-            ))}
-          </colgroup>
-          <thead>
-            <tr>
-              {columns.map((col) => (
-                <th key={col.key}>{col.header}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
+      {showCards ? (
+        <>
+          <div className={styles.cardList}>
             {loading ? (
-              <tr>
-                <td colSpan={columns.length} className={styles.emptyRow}>
-                  Loading...
-                </td>
-              </tr>
+              <p className={styles.emptyCard}>Loading...</p>
             ) : rows.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className={styles.emptyRow}>
-                  {isFiltered ? (
-                    <>
-                      {filteredEmptyText}
-                      <Button size="small" onClick={clearAll} className={styles.clearAll}>
-                        Clear all
-                      </Button>
-                    </>
-                  ) : (
-                    emptyText
-                  )}
-                </td>
-              </tr>
+              <p className={styles.emptyCard}>
+                {isFiltered ? (
+                  <>
+                    {filteredEmptyText}
+                    <Button size="small" onClick={clearAll} className={styles.clearAll}>
+                      Clear all
+                    </Button>
+                  </>
+                ) : (
+                  emptyText
+                )}
+              </p>
             ) : (
               rows.map((row) => (
-                <tr
+                <div
                   key={rowKey(row)}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={onRowClick ? styles.clickableRow : undefined}
+                  className={onRowClick ? styles.clickableCard : styles.card}
+                  role={onRowClick ? "button" : undefined}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onKeyDown={onRowClick ? (e) => e.key === "Enter" && onRowClick(row) : undefined}
                 >
-                  {columns.map((col) => (
-                    <td key={col.key} className={col.className}>
-                      {col.render(row)}
-                    </td>
-                  ))}
-                </tr>
+                  {renderMobileCard(row)}
+                </div>
               ))
             )}
-          </tbody>
-        </table>
-      </div>
+          </div>
+          <div className={styles.bottomPagination}>
+            {paginationControls}
+          </div>
+        </>
+      ) : (
+        <div className={styles.tableWrapper}>
+          <table className={styles.table}>
+            <colgroup>
+              {columns.map((col) => (
+                <col key={col.key} style={col.width ? { width: col.width } : undefined} />
+              ))}
+            </colgroup>
+            <thead>
+              <tr>
+                {columns.map((col) => (
+                  <th key={col.key}>{col.header}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={columns.length} className={styles.emptyRow}>
+                    Loading...
+                  </td>
+                </tr>
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td colSpan={columns.length} className={styles.emptyRow}>
+                    {isFiltered ? (
+                      <>
+                        {filteredEmptyText}
+                        <Button size="small" onClick={clearAll} className={styles.clearAll}>
+                          Clear all
+                        </Button>
+                      </>
+                    ) : (
+                      emptyText
+                    )}
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row) => (
+                  <tr
+                    key={rowKey(row)}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    className={onRowClick ? styles.clickableRow : undefined}
+                  >
+                    {columns.map((col) => (
+                      <td key={col.key} className={col.className}>
+                        {col.render(row)}
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

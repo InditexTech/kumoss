@@ -14,7 +14,7 @@
   padding: 120px 24px 48px;
 }
 
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 599px) {
   .content {
     padding: 48px 16px 32px;
   }

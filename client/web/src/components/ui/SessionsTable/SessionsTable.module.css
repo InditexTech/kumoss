@@ -135,13 +135,20 @@
   gap: 12px;
 }
 
-/* ─── Inline Pagination ───────────────────── */
+/* ─── Pagination ─────────────────────────────── */
 
 .inlinePagination {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+.toolbarPagination {
   margin-left: auto;
+}
+
+.bottomPagination {
+  display: none;
 }
 
 /* ─── Table ────────────────────────────────── */
@@ -233,16 +240,82 @@
   cursor: pointer;
 }
 
+/* ─── Card List (mobile) ─────────────────────── */
+
+.cardList {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.card {
+  border: 1px solid var(--tbl-row-rule);
+  border-radius: 8px;
+  padding: 16px;
+  background: var(--tbl-head-bg);
+}
+
+.clickableCard {
+  composes: card;
+  cursor: pointer;
+}
+
+.clickableCard:hover {
+  background: var(--tbl-hover);
+}
+
+.emptyCard {
+  text-align: center;
+  padding: 40px 14px;
+  color: var(--tbl-ink-soft);
+  font-style: italic;
+}
+
 /* ─── Responsive ───────────────────────────── */
 
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 899px) {
+  .toolbarPagination {
+    display: none;
+  }
+
+  .bottomPagination {
+    display: flex;
+    justify-content: center;
+    padding: 12px 0;
+    border-top: 1px solid var(--tbl-row-rule);
+    flex-shrink: 0;
+  }
+}
+
+@media screen and (max-width: 599px) {
   .container {
     padding: 0 16px;
   }
 
-  /* Crushing %-width columns below ~720px makes cells unreadable —
-     keep the table at a readable width and scroll horizontally. */
+  .filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .searchGroup {
+    width: 100%;
+  }
+
+  .search {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .extraContent {
+    margin-left: 0;
+  }
+
   .table {
-    min-width: 720px;
+    table-layout: auto;
   }
 }

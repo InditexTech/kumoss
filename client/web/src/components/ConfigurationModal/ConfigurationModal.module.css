@@ -118,7 +118,7 @@
 .partialDriftIcon { color: #16a34a !important; }
 .importIcon { color: #7c3aed !important; }
 
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 599px) {
   .sessionGrid {
     grid-template-columns: 1fr;
   }

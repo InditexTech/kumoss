@@ -2,9 +2,12 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
+import type { ReactNode } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { ButtonBase } from "@mui/material";
+import { ButtonBase, SwipeableDrawer, List, ListItem, Divider, IconButton } from "@mui/material";
+import MenuIcon from "@mui/icons-material/Menu";
+import CloseIcon from "@mui/icons-material/Close";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import SettingsIcon from "@mui/icons-material/Settings";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutlineOutlined";
@@ -14,19 +17,71 @@ import ChatBubbleIcon from "@mui/icons-material/ChatBubble";
 import { Authenticated } from "@/contexts/AuthContext";
 import { useSession } from "@/contexts/SessionContext";
 import { useCurrentView } from "@/hooks/useCurrentView";
+import { useBreakpoint } from "@/hooks/useBreakpoint";
 import ConfigurationModal from "@/components/ConfigurationModal/ConfigurationModal";
 import SupportModal from "@/components/SupportModal/SupportModal";
 import ModeDropdown from "./ModeDropdown/ModeDropdown";
 import styles from "./Header.module.css";
+
+interface NavItem {
+  key: string;
+  label: string;
+  ariaLabel: string;
+  icon: ReactNode;
+  activeIcon: ReactNode;
+  active: boolean;
+  onClick: () => void;
+}
+
+const drawerSx = {
+  "& .MuiDrawer-paper": {
+    width: "280px",
+    background: "var(--color-surface)",
+    borderLeft: "1px solid var(--color-border)",
+    padding: "16px 0",
+  },
+} as const;
 
 function Header() {
   const navigate = useNavigate();
   const location = useLocation();
   const view = useCurrentView();
   const { resetSession } = useSession();
+  const { isMobile } = useBreakpoint();
   const [configOpen, setConfigOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const modeDisabled = view !== null && view !== "wizard";
+
+  const navItems: NavItem[] = useMemo(() => [
+    {
+      key: "config",
+      label: "Configuration",
+      ariaLabel: "Configuration",
+      icon: <SettingsOutlinedIcon className={styles.headerIcon} />,
+      activeIcon: <SettingsIcon className={styles.headerIcon} />,
+      active: configOpen,
+      onClick: () => { setConfigOpen(true); setDrawerOpen(false); },
+    },
+    {
+      key: "user",
+      label: "Profile",
+      ariaLabel: "User information",
+      icon: <PersonOutlineIcon className={styles.headerIcon} />,
+      activeIcon: <PersonIcon className={styles.headerIcon} />,
+      active: location.pathname === "/user",
+      onClick: () => { navigate("/user"); setDrawerOpen(false); },
+    },
+    {
+      key: "support",
+      label: "Support",
+      ariaLabel: "Support",
+      icon: <ChatBubbleOutlineIcon className={styles.headerIcon} />,
+      activeIcon: <ChatBubbleIcon className={styles.headerIcon} />,
+      active: supportOpen,
+      onClick: () => { setSupportOpen(true); setDrawerOpen(false); },
+    },
+  ], [configOpen, supportOpen, location.pathname, navigate]);
 
   return (
     <>
@@ -35,9 +90,6 @@ function Header() {
           <a
             href="/home"
             onClick={(e) => {
-              // SPA navigation: a full reload would replay the greeting
-              // splash, which should only show on an actual page refresh.
-              // Preserve default browser behaviors for new-tab/new-window clicks.
               if (
                 e.button !== 0 ||
                 e.metaKey ||
@@ -48,7 +100,7 @@ function Header() {
                 return;
               }
               e.preventDefault();
-              resetSession(); // Going home also discards the information collected so far.
+              resetSession();
               navigate("/home");
             }}
           >
@@ -56,47 +108,69 @@ function Header() {
           </a>
         </div>
 
-        <div className={styles.rightSection}>
-          <Authenticated>
-            <ModeDropdown disabled={modeDisabled} />
-            <div className={styles.separator} />
-            <ButtonBase
-              onClick={() => setConfigOpen(true)}
-              className={styles.iconButton}
-              aria-label="Configuration"
+        {isMobile ? (
+          <>
+            <IconButton
+              onClick={() => setDrawerOpen(true)}
+              className={styles.menuButton}
+              aria-label="Open navigation menu"
             >
-              {configOpen ? (
-                <SettingsIcon className={styles.headerIcon} />
-              ) : (
-                <SettingsOutlinedIcon className={styles.headerIcon} />
-              )}
-            </ButtonBase>
-            <ButtonBase
-              onClick={() => navigate("/user")}
-              className={styles.iconButton}
-              aria-label="User information"
+              <MenuIcon />
+            </IconButton>
+            <SwipeableDrawer
+              anchor="right"
+              open={drawerOpen}
+              onOpen={() => setDrawerOpen(true)}
+              onClose={() => setDrawerOpen(false)}
+              sx={drawerSx}
             >
-              {location.pathname === "/user" ? (
-                <PersonIcon className={styles.headerIcon} />
-              ) : (
-                <PersonOutlineIcon className={styles.headerIcon} />
-              )}
-            </ButtonBase>
-            {/* Opens the support modal, which posts a notification through
-                POST /api/v1/notifications → notifications service. */}
-            <ButtonBase
-              onClick={() => setSupportOpen(true)}
-              className={styles.iconButton}
-              aria-label="Support"
-            >
-              {supportOpen ? (
-                <ChatBubbleIcon className={styles.headerIcon} />
-              ) : (
-                <ChatBubbleOutlineIcon className={styles.headerIcon} />
-              )}
-            </ButtonBase>
-          </Authenticated>
-        </div>
+              <div className={styles.drawerHeader}>
+                <IconButton
+                  onClick={() => setDrawerOpen(false)}
+                  aria-label="Close navigation menu"
+                >
+                  <CloseIcon />
+                </IconButton>
+              </div>
+              <Divider />
+              <List className={styles.drawerContent}>
+                <ListItem className={styles.drawerItem}>
+                  <ModeDropdown disabled={modeDisabled} />
+                </ListItem>
+                <Divider />
+                {navItems.map((item) => (
+                  <ListItem
+                    key={item.key}
+                    className={styles.drawerItem}
+                    onClick={item.onClick}
+                  >
+                    <ButtonBase className={styles.iconButton} aria-label={item.ariaLabel}>
+                      {item.active ? item.activeIcon : item.icon}
+                    </ButtonBase>
+                    <span className={styles.drawerLabel}>{item.label}</span>
+                  </ListItem>
+                ))}
+              </List>
+            </SwipeableDrawer>
+          </>
+        ) : (
+          <div className={styles.rightSection}>
+            <Authenticated>
+              <ModeDropdown disabled={modeDisabled} />
+              <div className={styles.separator} />
+              {navItems.map((item) => (
+                <ButtonBase
+                  key={item.key}
+                  onClick={item.onClick}
+                  className={styles.iconButton}
+                  aria-label={item.ariaLabel}
+                >
+                  {item.active ? item.activeIcon : item.icon}
+                </ButtonBase>
+              ))}
+            </Authenticated>
+          </div>
+        )}
       </header>
       {configOpen && (
         <ConfigurationModal onClose={() => setConfigOpen(false)} />

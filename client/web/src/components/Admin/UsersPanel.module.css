@@ -15,3 +15,9 @@
   font-size: 12px;
   color: light-dark(var(--text-color-light-lighter), var(--text-color-dark-darker));
 }
+
+@media screen and (max-width: 599px) {
+  .wrapper :global(.MuiSelect-select) {
+    min-width: 90px;
+  }
+}
