@@ -27,7 +27,7 @@ from src.application.use_cases.terraform_crud_handler import TerraformCRUDHandle
 from src.application.use_cases.terraform_drift_handler import TerraformDriftHandler
 from src.domains.dto import TerraformDriftDTO, TerraformPlanDTO
 from src.domains.services.database_service import DatabaseService
-from src.domains.value_objects import PlanRef
+from src.domains.value_objects import Conventions, PlanRef
 from src.shared.config import system_config
 
 
@@ -126,7 +126,8 @@ class TestCrudHandlerPinning(_CrudHandlerTestCase):
         self.validation_svc.generate_and_validate.return_value = _dto(
             True, targets=targets
         )
-        self.template_svc.compose_template.return_value = "conventions"
+        conventions = Conventions(["storage_account"], ["sta-"])
+        self.template_svc.compose_template.return_value = conventions
 
         task = await self._handler().handle("create a bucket")
         await task()
@@ -137,7 +138,7 @@ class TestCrudHandlerPinning(_CrudHandlerTestCase):
             plan=_ref(targets),
             filter_session_changes=True,
             targets=targets,
-            conventions="conventions",
+            conventions=conventions,
             max_iterations=2,
         )
 
@@ -213,12 +214,17 @@ class TestCrudHandlerBlocking(_CrudHandlerTestCase):
             plan=None,
             plan_json={"resource_changes": []},
         )
+        self.template_svc.compose_template.return_value = Conventions(
+            ["storage_account"], ["sta-"]
+        )
 
         await self._run()
 
         kwargs = self.compliance_svc.check.await_args.kwargs
         self.assertEqual(kwargs["plan"], "final plan")
         self.assertEqual(kwargs["plan_json"], {"resource_changes": []})
+        # The round's selected resource templates count as requested.
+        self.assertEqual(kwargs["resources"], ["storage_account"])
 
     async def test_high_impact_locks_and_notifies_high_impact_only(self):
         self.report_svc.generate_report.return_value = _report("high")

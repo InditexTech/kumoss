@@ -144,7 +144,7 @@ wiring, then the user's `config` overrides (each layer wins).
       "endpoint" (ternary (printf "http://%s:8081" (include "kumoss.component" (list . "mapping"))) "" .Values.mapping.enabled)))
 }}
 {{- if .Values.langfuse.enabled }}
-{{- $_ := set $wiring "telemetry" (dict "langfuse_url" (printf "http://%s:3000/" (include "kumoss.langfuseHost" .))) }}
+{{- $_ := set $wiring "telemetry" (dict "langfuse_url" (printf "http://%s:3000/" (include "kumoss.langfuseHost" .)) "langfuse_public_url" .Values.langfuse.publicUrl) }}
 {{- end }}
 {{- if .Values.searxng.enabled }}
 {{- $_ := set $wiring "web_search" (dict "provider" "searxng" "endpoint" (printf "http://%s:8888" (include "kumoss.component" (list . "searxng")))) }}

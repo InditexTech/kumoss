@@ -15,18 +15,22 @@ and returns `None` when the service is disabled, unreachable, or rejects
 the request.
 
 The semantic helpers (`notify_compliance_failure`, ...) own one `kind`
-string and message format each so kind strings stay centralized here.
+string each so kind strings stay centralized here. `kind` stays the
+dotted routing key; the subject is the kind's human title (`TITLES`).
 They take the pipeline's `SessionContext`; `session_context` turns it,
 plus the session's live state read from the database (status, lock,
 pull requests), into the contract's free-form `context` and deep links
-to the session and its pull requests. The audience is the owner plus
-every user holding a panel role of editor or above.
+to the session (user view, admin view, Langfuse traces) and its pull
+requests. The context always carries the `user_id` the notification is
+about. The audience is the owner plus every user holding a panel role
+of editor or above.
 """
 
 from __future__ import annotations
 
 import asyncio
 from typing import Any
+from urllib.parse import urlencode
 from uuid import UUID
 
 import httpx
@@ -53,6 +57,52 @@ from src.domains.services.user_service import UserService
 from src.shared.config import system_config
 from src.shared.constants import PanelRole
 from src.shared.logger import logging
+
+# Notification title (the request's `subject`) of each known kind. An
+# unknown kind (a client may send any) is its own title.
+TITLES: dict[str, str] = {
+    "iac.compliance.failed": "Compliance Review",
+    "iac.impact.high": "High Impact Change",
+    "system.exception.failure": "System Failure",
+    "iac.apply.failure": "Deployment Failure",
+    "support.user_question": "User Question",
+    "support.contact_team": "Contact Request",
+}
+
+
+def title(kind: str) -> str:
+    """The notification title of `kind`, capped at the contract's 256."""
+    return TITLES.get(kind, kind)[:256]
+
+
+def session_links(session_id: UUID | str) -> list[tuple[str, str]]:
+    """Deep links to a session: user view, admin view, Langfuse traces.
+
+    The first two need `http.public_url`, the traces link
+    `telemetry.langfuse_public_url`; each is dropped when its base URL is
+    unset.
+    """
+    links: list[tuple[str, str]] = []
+    public_url = system_config.http.public_url
+    if public_url:
+        base = public_url.rstrip("/")
+        links.append(("User session", f"{base}/user/sessions?session={session_id}"))
+        links.append(("Admin session", f"{base}/admin?session={session_id}"))
+    telemetry = system_config.telemetry
+    if telemetry.langfuse_public_url:
+        filters = [
+            "isRootObservation;boolean;;=;true",
+            f"sessionId;string;;contains;{session_id}",
+        ]
+        query = urlencode({"filter": ",".join(filters), "traceTab": "attributes"})
+        links.append(
+            (
+                "Langfuse traces",
+                f"{telemetry.langfuse_public_url.rstrip('/')}"
+                + f"/project/{telemetry.langfuse_project_id}/traces?{query}",
+            )
+        )
+    return links
 
 
 class NotificationServiceClient:
@@ -83,9 +133,8 @@ class NotificationServiceClient:
         from the database: current status, lock, and the url of every
         pull request opened in it. A piece of live state that cannot be
         read is sent as null (empty for the pull requests) so the
-        notification still goes out. The links are an "Open session"
-        deep link (only when `http.public_url` is configured) and one per
-        pull request.
+        notification still goes out. The links are the session's deep
+        links (`session_links`) and one per pull request.
         """
         status, blocked, prs = await asyncio.gather(
             DatabaseService.get_last_status(ctx.id),
@@ -125,12 +174,7 @@ class NotificationServiceClient:
             "pull_requests": [pr.url for pr in pull_requests],
         }
 
-        links: list[tuple[str, str]] = []
-        public_url = system_config.http.public_url
-        if public_url:
-            links.append(
-                ("Open session", f"{public_url.rstrip('/')}/home/results/{ctx.id}")
-            )
+        links = session_links(ctx.id)
         links.extend((f"Pull request #{pr.number}", pr.url) for pr in pull_requests)
         # The contract caps `links` at 32; past it the whole request is refused.
         return context, links[:32]
@@ -140,7 +184,6 @@ class NotificationServiceClient:
         *,
         kind: str,
         severity: NotificationRequestSeverity,
-        subject: str,
         body: str,
         ctx: SessionContext,
         owner_email: str | None,
@@ -149,17 +192,19 @@ class NotificationServiceClient:
         """`notify` with the session's full context and links attached.
 
         `extra_context` is merged under the session's fields: on a key
-        clash the session wins.
+        clash the session wins. `user_id` is `owner_email`: the user the
+        notification is about (the session owner for the pipeline, the
+        caller for a user request).
         """
         context, links = await NotificationServiceClient.session_context(ctx)
         return await NotificationServiceClient.notify(
             kind=kind,
             severity=severity,
-            subject=subject,
+            subject=title(kind),
             body=body,
             audience=await NotificationServiceClient.recipients(owner_email),
             links=links or None,
-            context={**(extra_context or {}), **context},
+            context={**(extra_context or {}), **context, "user_id": owner_email},
         )
 
     @staticmethod
@@ -222,7 +267,6 @@ class NotificationServiceClient:
         _ = await NotificationServiceClient.notify_session(
             kind="iac.compliance.failed",
             severity=NotificationRequestSeverity.WARNING,
-            subject=f"Compliance check failed – session {ctx.id}",
             body=summary,
             ctx=ctx,
             owner_email=ctx.user_id,
@@ -233,7 +277,6 @@ class NotificationServiceClient:
         _ = await NotificationServiceClient.notify_session(
             kind="iac.impact.high",
             severity=NotificationRequestSeverity.WARNING,
-            subject=f"High impact changes detected – session {ctx.id}",
             body=summary,
             ctx=ctx,
             owner_email=ctx.user_id,
@@ -244,7 +287,6 @@ class NotificationServiceClient:
         _ = await NotificationServiceClient.notify_session(
             kind="system.exception.failure",
             severity=NotificationRequestSeverity.ERROR,
-            subject=f"System Core exception failure – session {ctx.id}",
             body=summary,
             ctx=ctx,
             owner_email=ctx.user_id,
@@ -255,7 +297,6 @@ class NotificationServiceClient:
         _ = await NotificationServiceClient.notify_session(
             kind="iac.apply.failure",
             severity=NotificationRequestSeverity.ERROR,
-            subject=f"Infrastructure deployment failure – session {ctx.id}",
             body=summary,
             ctx=ctx,
             owner_email=ctx.user_id,
@@ -274,25 +315,23 @@ class NotificationServiceClient:
         With a `session_id` the session's `SessionContext` is loaded and
         its full context and links attached (`notify_session`); when it
         cannot be loaded the notification still goes out carrying the
-        bare id. Without a `session_id` it is a raw notification.
-        `context` carries the caller's event-specific extras. The subject
-        is capped at the contract's 256 characters: past it the whole
-        request is refused.
+        bare id and the session's deep links. Without a `session_id` it is
+        a raw notification. `context` carries the caller's event-specific
+        extras; `user_id` (the caller) is always added.
         """
-        subject = f"{kind} from {owner_email or 'unknown user'}"
         extras = dict(context or {})
+        links: list[tuple[str, str]] = []
         if session_id:
-            subject = f"{subject} – session {session_id}"
             try:
                 ctx = await DatabaseService.get_session_context(session_id)
             except Exception as e:
                 logging.warning(f"Failed to load context for session {session_id}: {e}")
                 extras["uuid"] = str(session_id)
+                links = session_links(session_id)
             else:
                 return await NotificationServiceClient.notify_session(
                     kind=kind,
                     severity=NotificationRequestSeverity.INFO,
-                    subject=subject[:256],
                     body=summary,
                     ctx=ctx,
                     owner_email=owner_email,
@@ -301,8 +340,9 @@ class NotificationServiceClient:
         return await NotificationServiceClient.notify(
             kind=kind,
             severity=NotificationRequestSeverity.INFO,
-            subject=subject[:256],
+            subject=title(kind),
             body=summary,
             audience=await NotificationServiceClient.recipients(owner_email),
-            context=extras or None,
+            links=links or None,
+            context={**extras, "user_id": owner_email},
         )

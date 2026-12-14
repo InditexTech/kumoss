@@ -123,6 +123,7 @@ class TerraformCRUDHandler:
                     ctx=ctx,
                     plan=drift.stdout,
                     plan_json=drift.plan_json,
+                    resources=conventions.templates,
                 )
 
                 high_impact = (

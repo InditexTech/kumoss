@@ -27,7 +27,7 @@ from src.domains.exceptions import PolicyEvaluationError
 from src.domains.services.compliance_check_service import ComplianceCheckService
 from src.domains.value_objects import ProviderScope
 from src.shared.config import system_config
-from src.shared.constants import OperationType
+from src.shared.constants import OperationType, PromptsLibrary
 
 PLAN_JSON = {"format_version": "1.2", "resource_changes": []}
 
@@ -84,6 +84,7 @@ class TestComplianceQuery(unittest.IsolatedAsyncioTestCase):
             user_queries=["add a vnet", "and a subnet"],
         )
         llm = AsyncMock()
+        templates = AsyncMock()
         llm.generate.return_value = ToolResultDTO(
             name="report_intent_findings",
             tool_call_id="call_1",
@@ -94,7 +95,7 @@ class TestComplianceQuery(unittest.IsolatedAsyncioTestCase):
         svc = ComplianceCheckService(
             tool_service=MagicMock(),
             llm_service=llm,
-            template_service=AsyncMock(),
+            template_service=templates,
             artifact_service=AsyncMock(),
             policy_engine=_clean_policy(),
         )
@@ -103,13 +104,16 @@ class TestComplianceQuery(unittest.IsolatedAsyncioTestCase):
             "src.domains.services.compliance_check_service.system_config"
         ) as config:
             config.orchestration.enable_compliance_checker = True
-            _ = await svc.check(ctx, "<plan>", PLAN_JSON)
+            _ = await svc.check(ctx, "<plan>", PLAN_JSON, ["vnet", "subnet"])
 
         query = cast(str, llm.generate.await_args.kwargs["query"])
         self.assertEqual(
             query,
             "The user requests:\n- add a vnet\n- and a subnet\n\n"
             "The Terraform plan to check:\n<plan>",
+        )
+        templates.render.assert_awaited_once_with(
+            PromptsLibrary.INTENT_CHECKER, resources=["vnet", "subnet"]
         )
 
 
@@ -247,6 +251,7 @@ class TestComplianceCheckService(unittest.IsolatedAsyncioTestCase):
             ctx=self.ctx,
             plan="plan text",
             plan_json=plan_json,
+            resources=["storage_bucket"],
         )
 
     def _stored(self) -> ComplianceCheckReport:

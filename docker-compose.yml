@@ -162,7 +162,7 @@ services:
   # project keys. The first start provisions the organization, the
   # project with those keys, and the admin user to log in with.
   langfuse-web:
-    image: langfuse/langfuse:4.83.0
+    image: langfuse/langfuse:4.92.0
     restart: on-failure
     depends_on: &langfuse-depends-on
       langfuse-db:
@@ -234,7 +234,7 @@ services:
       - bridge-network
 
   langfuse-worker:
-    image: langfuse/langfuse-worker:4.83.0
+    image: langfuse/langfuse-worker:4.92.0
     restart: on-failure
     # After the web service, which migrates the databases: a worker that
     # starts first loads its model prices into tables not created yet,
@@ -268,7 +268,7 @@ services:
       - bridge-network
 
   langfuse-clickhouse:
-    image: clickhouse/clickhouse-server:26.3.66.4
+    image: clickhouse/clickhouse-server:26.11.8.18
     user: "101:101"
     environment:
       - CLICKHOUSE_DB=default
@@ -310,7 +310,7 @@ services:
   # One-shot: creates Langfuse's bucket on the object-storage service
   # (an S3 PUT signed with SigV4) and exits. Langfuse does not create it.
   langfuse-bucket:
-    image: curlimages/curl:8.17.0
+    image: curlimages/curl:8.23.0
     restart: on-failure
     depends_on:
       - object-storage
@@ -337,7 +337,7 @@ services:
       - bridge-network
 
   object-storage:
-    image: rustfs/rustfs:1.0.6
+    image: rustfs/rustfs:1.0.7
     environment:
       - RUSTFS_CONSOLE_ENABLE=false
     expose:

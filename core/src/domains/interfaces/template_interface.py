@@ -102,5 +102,5 @@ class ITemplate(ABC):
         pass
 
     @abstractmethod
-    async def render_intent_checker(self) -> str:
+    async def render_intent_checker(self, resources: list[str]) -> str:
         pass

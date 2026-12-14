@@ -351,6 +351,11 @@ class TelemetryConfig(BaseModel):
     service of the bundled docker-compose stack; running the core
     outside docker needs ``http://localhost:3000/``.
 
+    ``langfuse_public_url`` is where browsers reach the Langfuse UI (not
+    the in-network ``langfuse_url``); with ``langfuse_project_id`` it
+    builds the "Langfuse traces" link of session notifications. Unset,
+    that link is dropped.
+
     The key pair is referenced indirectly via env-var names. When unset,
     the development keys the bundled stack provisions are used, so the
     OSS stack boots without extra wiring; any other Langfuse answers
@@ -362,6 +367,8 @@ class TelemetryConfig(BaseModel):
     _DEV_SECRET_KEY: ClassVar[str] = "sk-lf-kumoss-dev"
 
     langfuse_url: str = "http://langfuse-web:3000/"
+    langfuse_public_url: str | None = None
+    langfuse_project_id: str = "kumoss"
     public_key_env: str = "LANGFUSE_PUBLIC_KEY"
     secret_key_env: str = "LANGFUSE_SECRET_KEY"
     otel_attribute_count_limit: int = 1024
@@ -399,8 +406,9 @@ class HttpConfig(BaseModel):
     # you run the Vite dev server (npm run dev) outside docker and point it
     # at the API container.
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost"])
-    # Browser-facing base URL of the SPA. When set, notifications carry an
-    # "Open session" deep link (`<public_url>/home/results/<session id>`).
+    # Browser-facing base URL of the SPA. When set, notifications carry
+    # "User session" (`<public_url>/user/sessions?session=<id>`) and
+    # "Admin session" (`<public_url>/admin?session=<id>`) deep links.
     public_url: str | None = None
 
 

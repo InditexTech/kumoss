@@ -14,8 +14,9 @@ optional event-specific extras, and optionally the session the
 notification is about. The core builds the rest so the browser neither
 holds nor can forge it:
 
-- the subject, naming the caller (and the session, when given);
+- the subject: the kind's title (e.g. "User Question");
 - the audience: panel editors and above plus the caller;
+- the caller as the context's `user_id`;
 - with a `session_id`: the session's full context and links, read from
   the database after checking the caller may read the session;
 - without one: a raw notification carrying only the client's extras.

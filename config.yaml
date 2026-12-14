@@ -238,8 +238,13 @@ redis:
 # key pair is read from the env vars named by
 # public_key_env / secret_key_env; unset, they fall back to the
 # development keys the bundled stack provisions.
+# `langfuse_public_url` is where browsers reach the Langfuse UI; with
+# `langfuse_project_id` (LANGFUSE_INIT_PROJECT_ID) it builds the "Langfuse
+# traces" link of session notifications. Unset drops that link.
 telemetry:
   langfuse_url: "http://langfuse-web:3000/"
+  langfuse_public_url: "http://localhost:3000"
+  langfuse_project_id: "kumoss"
   public_key_env: "LANGFUSE_PUBLIC_KEY"
   secret_key_env: "LANGFUSE_SECRET_KEY"
   otel_attribute_count_limit: 1024
@@ -250,8 +255,8 @@ telemetry:
 # http://localhost:5173 if you run the Vite dev server outside docker
 # and point it at the API container.
 # public_url: Browser-facing base URL of the web app. Notifications use it to link
-# to the session (<public_url>/home/results/<session id>); unset drops
-# that link.
+# to the session (<public_url>/user/sessions?session=<id> and
+# <public_url>/admin?session=<id>); unset drops those links.
 http:
   cors_origins:
     - "http://localhost"

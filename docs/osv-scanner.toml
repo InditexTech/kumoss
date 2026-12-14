@@ -20,3 +20,18 @@ reason = "glob 13.x (fixed only in 14.x; linkinator, latest 8.1.0, requires glob
 id = "GHSA-c859-jr93-m5j4"
 effectiveUntil = 2027-03-09
 reason = "minimatch 10.x (fixed only in 11.x, which linkinator does not allow yet): minimatch.escape() output may not match the literal input. Dev-only, reached through linkinator in the docs link check on repository-controlled patterns; never shipped or exposed to untrusted input."
+
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+effectiveUntil = 2027-03-10
+reason = "css-what 6.x (fixed only in 8.x; reached via @inditextech/docouture-antora-extensions -> node-html-parser -> css-select ^5, and no node-html-parser release allows css-select 7 yet): deeply nested selectors overflow the parser stack. Dev-only, docs build time on repository-controlled selectors; never shipped or exposed to untrusted input."
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+effectiveUntil = 2027-03-10
+reason = "css-what 6.x (fixed only in 8.x; same chain via node-html-parser -> css-select ^5): structural delimiters re-emitted in selectors. Dev-only, docs build time on repository-controlled selectors; never shipped or exposed to untrusted input."
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+effectiveUntil = 2027-03-10
+reason = "css-what 6.x (fixed only in 8.x; same chain via node-html-parser -> css-select ^5): serializing deeply nested selector ASTs exhausts the stack. Dev-only, docs build time on repository-controlled selectors; never shipped or exposed to untrusted input."
