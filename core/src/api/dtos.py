@@ -16,9 +16,10 @@ from src.shared.constants import OperationRole, PanelRole
 
 
 class AuthConfigResponse(BaseModel):
-    """Public OIDC settings the SPA needs to run its login flow.
+    """Public settings the SPA reads before it renders.
 
-    Blank ``issuer_url`` means auth is disabled (dev mode).
+    Mostly the OIDC login flow — blank ``issuer_url`` means auth is
+    disabled (dev mode) — plus the few presentation knobs it needs.
     """
 
     issuer_url: str
@@ -26,6 +27,10 @@ class AuthConfigResponse(BaseModel):
     audience: str
     scope: str
     artifact_metadata_header_prefix: str
+    # Header documentation button; blank url hides it, blank icon keeps
+    # the SPA's built-in icon (`ui.documentation` in config.yaml).
+    documentation_url: str
+    documentation_icon_url: str
 
 
 class UserMeResponse(BaseModel):

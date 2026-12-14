@@ -112,6 +112,10 @@ export const STRINGS = {
 - Help you to deploy your infraestructure",
   },
 
+  documentation: {
+    label: "Documentation",
+  },
+
   supportModal: {
     title: "Support",
     description: "How can we help you?",

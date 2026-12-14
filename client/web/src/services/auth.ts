@@ -26,6 +26,31 @@ export function metadataHeaderPrefix(): string {
   return authConfig?.artifact_metadata_header_prefix || "x-amz-meta-";
 }
 
+/** Fallback when the core predates `documentation_url` (field absent). */
+export const DEFAULT_DOCUMENTATION_URL = "https://inditextech.github.io/kumoss/";
+
+export interface DocumentationLink {
+  url: string;
+  /** Blank → the built-in icon. */
+  iconUrl: string;
+}
+
+const isHttpUrl = (value: string) => /^https?:\/\//i.test(value);
+
+/**
+ * Header documentation button (`ui.documentation` in config.yaml), or
+ * `null` when the operator blanked the URL to hide it. The core already
+ * refuses non-http(s) values at boot; re-checking here keeps a
+ * `javascript:` URL out of an href even if a proxy rewrote the response.
+ */
+export function documentationLink(): DocumentationLink | null {
+  const url = (authConfig?.documentation_url ?? DEFAULT_DOCUMENTATION_URL).trim();
+  if (!isHttpUrl(url)) return null;
+  const icon = (authConfig?.documentation_icon_url ?? "").trim();
+  const iconOk = isHttpUrl(icon) || (icon.startsWith("/") && !icon.startsWith("//"));
+  return { url, iconUrl: iconOk ? icon : "" };
+}
+
 /** State carried through the IdP round trip via `signinRedirect({ state })`. */
 export interface SigninState {
   returnTo?: string;

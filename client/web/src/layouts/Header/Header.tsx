@@ -16,6 +16,7 @@ import { useSession } from "@/contexts/SessionContext";
 import { useCurrentView } from "@/hooks/useCurrentView";
 import ConfigurationModal from "@/components/ConfigurationModal/ConfigurationModal";
 import SupportModal from "@/components/SupportModal/SupportModal";
+import DocumentationButton from "./DocumentationButton/DocumentationButton";
 import ModeDropdown from "./ModeDropdown/ModeDropdown";
 import styles from "./Header.module.css";
 
@@ -95,6 +96,7 @@ function Header() {
                 <ChatBubbleOutlineIcon className={styles.headerIcon} />
               )}
             </ButtonBase>
+            <DocumentationButton />
           </Authenticated>
         </div>
       </header>

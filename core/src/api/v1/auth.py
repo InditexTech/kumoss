@@ -18,6 +18,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 )
 async def auth_config() -> AuthConfigResponse:
     oidc = system_config.oidc
+    docs = system_config.ui.documentation
     return AuthConfigResponse(
         issuer_url=oidc.issuer_url,
         client_id=oidc.client_id,
@@ -26,4 +27,6 @@ async def auth_config() -> AuthConfigResponse:
         artifact_metadata_header_prefix=(
             default_object_storage().metadata_header_prefix
         ),
+        documentation_url=docs.url,
+        documentation_icon_url=docs.icon_url,
     )

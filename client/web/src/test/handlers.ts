@@ -28,6 +28,8 @@ export const DEFAULT_AUTH_CONFIG: AuthConfigResponse = {
   audience: "",
   scope: "openid profile email",
   artifact_metadata_header_prefix: "x-amz-meta-",
+  documentation_url: "https://inditextech.github.io/kumoss/",
+  documentation_icon_url: "",
 };
 
 /**

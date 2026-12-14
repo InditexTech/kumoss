@@ -29,7 +29,13 @@ from urllib.parse import urlparse
 import litellm
 from litellm.router import Router
 from litellm.types.utils import SearchProviders
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from src.shared.constants import (
     Environment,
@@ -412,6 +418,49 @@ class HttpConfig(BaseModel):
     public_url: str | None = None
 
 
+class DocumentationLinkConfig(BaseModel):
+    """The web app header's documentation button.
+
+    ``url`` is where the button opens (in a new tab); blank hides the
+    button. ``icon_url`` replaces the built-in "docs" icon with an image —
+    an absolute ``http(s)`` URL or a root-relative path served by the
+    same origin; blank keeps the built-in icon. Both reach the browser
+    through the public ``GET /v1/auth/config``, so only ``http(s)`` is
+    accepted: anything else (``javascript:``, ``data:``) fails boot.
+    """
+
+    url: str = "https://inditextech.github.io/kumoss/"
+    icon_url: str = ""
+
+    @field_validator("url", "icon_url")
+    @classmethod
+    def _validate(cls, v: str, info: ValidationInfo) -> str:
+        v = v.strip()
+        if not v or _is_http_url(v):
+            return v
+        if info.field_name == "icon_url" and v.startswith("/") and not v.startswith("//"):
+            return v
+        allowed = (
+            "an http(s) URL, a path starting with '/', or blank"
+            if info.field_name == "icon_url"
+            else "an http(s) URL or blank"
+        )
+        raise ConfigError(f"ui.documentation.{info.field_name} must be {allowed}, got {v!r}.")
+
+
+def _is_http_url(value: str) -> bool:
+    parsed = urlparse(value)
+    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+
+
+class UiConfig(BaseModel):
+    """Web app presentation settings served to the SPA at bootstrap."""
+
+    documentation: DocumentationLinkConfig = Field(
+        default_factory=DocumentationLinkConfig
+    )
+
+
 class GitConfig(BaseModel):
     """Credentials for `git push` against the remote hosting user repos.
 
@@ -636,6 +685,7 @@ class SystemConfig(BaseModel, frozen=True):
     telemetry: TelemetryConfig = Field(default_factory=TelemetryConfig)
     http: HttpConfig = Field(default_factory=HttpConfig)
     git: GitConfig = Field(default_factory=GitConfig)
+    ui: UiConfig = Field(default_factory=UiConfig)
 
     @model_validator(mode="after")
     def _assert_service_tokens(self) -> "SystemConfig":

@@ -381,6 +381,10 @@ export interface AuthConfigResponse {
    * which store is behind it, only how to address its metadata.
    */
   artifact_metadata_header_prefix: string;
+  /** Header documentation button target; blank hides the button. */
+  documentation_url: string;
+  /** Image replacing the built-in documentation icon; blank keeps it. */
+  documentation_icon_url: string;
 }
 
 // ─── Users & Roles (/api/v1/users/*, /api/v1/admin/*) ───────

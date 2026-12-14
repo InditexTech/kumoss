@@ -262,6 +262,20 @@ http:
     - "http://localhost"
   public_url: "http://localhost"
 
+# Web app presentation, served to the browser by the public
+# GET /api/v1/auth/config before the app renders.
+# documentation.url: where the header's documentation button opens (in
+# a new tab). Point it at your own runbook or internal docs; set it to
+# "" to hide the button. Must be an http(s) URL.
+# documentation.icon_url: an image to use instead of the built-in "docs"
+# icon — an http(s) URL or a path served by the same origin (e.g.
+# "/static/docs.svg"). It is drawn at 22x22 px, so prefer a square SVG
+# with a transparent background. "" keeps the built-in icon.
+ui:
+  documentation:
+    url: "https://inditextech.github.io/kumoss/"
+    icon_url: ""
+
 # Object storage for generated artifacts (reports, terraform plans, code
 # changes). `provider` is ObjectStorageProvider enum names (see
 # core/src/shared/constants.py::ObjectStorageProvider): RUSTFS (the

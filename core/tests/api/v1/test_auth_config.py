@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 from httpx import ASGITransport, AsyncClient
 
 from src.main import app
-from src.shared.config.system_config import OidcConfig
+from src.shared.config.system_config import DocumentationLinkConfig, OidcConfig, UiConfig
 
 
 class TestAuthConfig(unittest.IsolatedAsyncioTestCase):
@@ -24,7 +24,12 @@ class TestAuthConfig(unittest.IsolatedAsyncioTestCase):
         await self.client.aclose()
 
     @contextmanager
-    def _config(self, oidc: OidcConfig, prefix: str = "x-amz-meta-"):
+    def _config(
+        self,
+        oidc: OidcConfig,
+        prefix: str = "x-amz-meta-",
+        ui: UiConfig | None = None,
+    ):
         """Patch both sources the endpoint reads.
 
         The object storage factory is patched too, not just `system_config`:
@@ -36,6 +41,7 @@ class TestAuthConfig(unittest.IsolatedAsyncioTestCase):
             patch("src.api.v1.auth.default_object_storage") as storage,
         ):
             cfg.oidc = oidc
+            cfg.ui = ui or UiConfig()
             storage.return_value = MagicMock(metadata_header_prefix=prefix)
             yield
 
@@ -57,6 +63,8 @@ class TestAuthConfig(unittest.IsolatedAsyncioTestCase):
                 "audience": "kumoss-api",
                 "scope": "openid profile email custom",
                 "artifact_metadata_header_prefix": "x-amz-meta-",
+                "documentation_url": "https://inditextech.github.io/kumoss/",
+                "documentation_icon_url": "",
             },
         )
 
@@ -87,6 +95,20 @@ class TestAuthConfig(unittest.IsolatedAsyncioTestCase):
             resp = await self.client.get("/v1/auth/config")
         self.assertEqual(resp.status_code, 200, resp.text)
         self.assertEqual(resp.json()["artifact_metadata_header_prefix"], "x-ms-meta-")
+
+    async def test_serves_the_configured_documentation_link(self):
+        ui = UiConfig(
+            documentation=DocumentationLinkConfig(
+                url="https://docs.example.com/kumoss",
+                icon_url="/static/docs.svg",
+            )
+        )
+        with self._config(OidcConfig(), ui=ui):
+            resp = await self.client.get("/v1/auth/config")
+        self.assertEqual(resp.status_code, 200, resp.text)
+        body = resp.json()
+        self.assertEqual(body["documentation_url"], "https://docs.example.com/kumoss")
+        self.assertEqual(body["documentation_icon_url"], "/static/docs.svg")
 
     async def test_open_without_token_when_auth_enabled(self):
         with patch("src.api.deps._oidc_enabled", return_value=True):
