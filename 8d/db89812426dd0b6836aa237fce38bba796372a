@@ -1,0 +1,23 @@
+docs/src/modules/main/pages/faq.adoc
+  s_91c5dca850554f::t_88e7689738551a 407-415
+docs/src/modules/main/pages/reference/api/core.adoc
+  s_91c5dca850554f::t_f240eaaf4f860c 438-439,448-450,467-471
+docs/src/modules/main/pages/reference/configuration.adoc
+  s_91c5dca850554f::t_09e04fb3892f89 1113-1144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8ddb89812426dd0b6836aa237fce38bba796372a",
+  "prompts": {},
+  "sessions": {
+    "s_91c5dca850554f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "62e1d816-0e0a-4efc-b7a6-38adb7b81858",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Valerio Gonzalez <luisivg@inditex.com>"
+    }
+  }
+}
