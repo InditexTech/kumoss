@@ -404,6 +404,15 @@ runs.
 
 [accordion,aria-label="Getting help frequently asked questions"]
 --
+.Where is the documentation?
+[%collapsible]
+====
+The document icon at the right end of the header opens the Kumoss
+documentation in a new tab. Your deployment may point it at its own
+runbook instead, or hide it; operators set this in
+xref:main:reference/configuration.adoc#config-ui[`ui.documentation`].
+====
+
 .How do I contact support?
 [%collapsible]
 ====

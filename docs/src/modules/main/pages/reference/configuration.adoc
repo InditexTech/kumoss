@@ -1110,6 +1110,38 @@ is accepted.
 
 Requires restart: yes for the YAML; token values live in `core/.env`.
 
+[#config-ui]
+== `ui`
+
+Presentation settings for the web app. The core serves them to the
+browser through the public `GET /api/v1/auth/config`, which the app
+reads before it renders.
+
+[cols="2,2,2,1,4",options="header"]
+|===
+|YAML path |Type |Default |Requirement |Meaning and effect
+
+|`ui.documentation.url`
+|string
+|`\https://inditextech.github.io/kumoss/`
+|Optional
+|Target of the documentation button in the header, opened in a new
+tab. Point it at your own runbook or internal documentation. `""`
+hides the button. Anything other than an `http(s)` URL fails boot.
+
+|`ui.documentation.icon_url`
+|string
+|`""`
+|Optional
+|Image drawn instead of the built-in "docs" icon: an `http(s)` URL or a
+path starting with `/` served by the same origin. It is drawn at
+22×22 px, so prefer a square SVG with a transparent background. `""`
+keeps the built-in icon. `javascript:`, `data:` and protocol-relative
+(`//host/...`) values fail boot.
+|===
+
+Requires restart: yes.
+
 == Example: minimal local development
 
 Safe on an isolated workstation. Authentication is disabled, so

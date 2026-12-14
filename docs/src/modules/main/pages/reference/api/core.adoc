@@ -435,7 +435,8 @@ deliberately so: the single-page application has to read it before it
 can log in at all. Outside `/v1`, the framework's interactive
 documentation — `/api/docs`, `/api/redoc`, and `/api/openapi.json` —
 is served without authentication as well. It returns the four
-non-secret OIDC settings, taken straight from `config.yaml`:
+non-secret OIDC settings, taken straight from `config.yaml`, plus the
+few settings the web app needs before it renders:
 
 [source,json]
 ----
@@ -444,7 +445,9 @@ non-secret OIDC settings, taken straight from `config.yaml`:
   "client_id": "",
   "audience": "",
   "scope": "openid profile email",
-  "artifact_metadata_header_prefix": "x-amz-meta-"
+  "artifact_metadata_header_prefix": "x-amz-meta-",
+  "documentation_url": "https://inditextech.github.io/kumoss/",
+  "documentation_icon_url": ""
 }
 ----
 
@@ -460,6 +463,11 @@ from a pre-signed URL. The core never reads that metadata itself, so
 this is the only way the client can learn it. See
 xref:main:guides/production/networking-and-tls.adoc[Networking and TLS]
 for the CORS rules that must expose those headers.
+
+`documentation_url` and `documentation_icon_url` drive the header's
+documentation button and come from `ui.documentation` in `config.yaml`.
+A blank URL hides the button and a blank icon keeps the built-in one.
+See xref:main:reference/configuration.adoc#config-ui[Configuration reference].
 
 The authorization sidecar is not reached through a route of its own:
 the core consults it from the IaC routes, once per provider scope of
