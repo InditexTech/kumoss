@@ -9,7 +9,7 @@
       "properties": {
         "status": {
           "type": "boolean",
-          "description": "True ONLY if the user's request is a change request: creating, modifying, or deleting cloud infrastructure with Terraform, executable in this workspace. Missing parameters never make it False: naming conventions, resource module templates, and workspace state supply the defaults. False for everything else: informational questions about the workspace infrastructure (answered in `explanation`), requests outside the scope of IaC, requests violating a prohibited action, requests targeting an existing resource that cannot be unambiguously identified from the request, workspace, or history, or requests referencing as existing something not present in the workspace."
+          "description": "True ONLY if the user's request is a change request: creating, modifying, or deleting infrastructure manageable by any Terraform provider, executable in this workspace. Missing parameters never make it False: naming conventions, resource module templates, and workspace state supply the defaults. False for everything else: informational questions about the workspace infrastructure (answered in `explanation`), requests outside the scope of IaC, requests violating a prohibited action, requests targeting an existing resource that cannot be unambiguously identified from the request, workspace, or history, or requests referencing as existing something not present in the workspace."
         },
         "explanation": {
           "type": "string",
