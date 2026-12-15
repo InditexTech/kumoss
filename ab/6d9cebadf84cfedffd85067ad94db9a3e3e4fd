@@ -1,0 +1,19 @@
+README.md
+  s_7c3f041255c2f9::t_7c5e22ee0d65a6 75,87,112,151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "ab6d9cebadf84cfedffd85067ad94db9a3e3e4fd",
+  "prompts": {},
+  "sessions": {
+    "s_7c3f041255c2f9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "863a9882-1f03-4917-9530-3316d08a6c1a",
+        "model": "unknown"
+      },
+      "human_author": "Luis Valerio Gonzalez <luisivg@inditex.com>"
+    }
+  }
+}
