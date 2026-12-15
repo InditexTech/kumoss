@@ -29,7 +29,7 @@ from src.clients.authz.models.action_name import ActionName
 from src.domains.entities import SessionContext, User
 from src.domains.value_objects import ProviderScope
 from src.domains.value_objects.token_claims import TokenClaims
-from src.shared.constants import OperationType
+from src.shared.constants import OperationType, SessionStatus
 from src.shared.exceptions import ExceptionHandler
 
 
@@ -271,8 +271,8 @@ class TestFirstCallSetupAuthorizer(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Denied", cm.exception.message)
 
 
-class TestRunnerAuthorizesFirstCallSetup(unittest.IsolatedAsyncioTestCase):
-    """``_make_runner`` hands the setup authorizer to first calls only."""
+class _RunnerHarness(unittest.IsolatedAsyncioTestCase):
+    """``_make_runner`` with every collaborator mocked out."""
 
     def setUp(self):
         self.prepare = AsyncMock()
@@ -308,6 +308,10 @@ class TestRunnerAuthorizesFirstCallSetup(unittest.IsolatedAsyncioTestCase):
             return self.handled
 
         await _make_runner(ctx, build, inputs)()
+
+
+class TestRunnerAuthorizesFirstCallSetup(_RunnerHarness):
+    """``_make_runner`` hands the setup authorizer to first calls only."""
 
     @patch("src.api.v1.terraform.authorize_providers", new_callable=AsyncMock)
     async def test_first_call_setup_is_authorized_on_the_manifest_pairs(
@@ -356,3 +360,70 @@ class TestRunnerAuthorizesFirstCallSetup(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Denied", self.db.mark_failed.await_args.args[1])
         self.notify.assert_awaited_once()
         self.assertIs(self.notify.await_args.args[0], ctx)
+
+
+class TestRunnerFinalStatus(_RunnerHarness):
+    """An apply run closes the session whatever its outcome; other runs
+    leave it open."""
+
+    async def _apply(self, ctx: SessionContext) -> None:
+        async def build(_ctx):
+            return self.handled
+
+        await _make_runner(ctx, build, final_status=SessionStatus.APPLIED)()
+
+    async def test_a_run_ends_completed_by_default(self):
+        ctx = _session_ctx()
+        await self._run(
+            _Inputs(first_call=False, claims=_claims(), action=ActionName.GENERATE),
+            ctx,
+        )
+
+        self.db.mark_completed.assert_awaited_once_with(ctx.id, "GENERATE")
+        self.db.mark_applied.assert_not_awaited()
+
+    async def test_an_apply_run_ends_applied(self):
+        ctx = _session_ctx()
+        await self._apply(ctx)
+
+        self.handled.assert_awaited_once()
+        self.db.mark_applied.assert_awaited_once_with(ctx.id, "APPLY")
+        self.db.mark_completed.assert_not_awaited()
+
+    async def test_an_apply_run_ends_applied_even_after_uncompleted(self):
+        # A failed Terraform apply does not raise: it still ends APPLIED.
+        self.db.get_last_status.return_value = MagicMock(
+            status=SessionStatus.UNCOMPLETED
+        )
+        ctx = _session_ctx()
+        await self._apply(ctx)
+
+        self.db.mark_applied.assert_awaited_once_with(ctx.id, "APPLY")
+
+    async def test_an_apply_run_that_raises_ends_failed(self):
+        self.handled.side_effect = ExceptionHandler("boom", 500)
+        ctx = _session_ctx()
+        await self._apply(ctx)
+
+        self.db.mark_failed.assert_awaited_once()
+        self.db.mark_applied.assert_not_awaited()
+
+    async def test_an_apply_run_that_crashes_ends_failed(self):
+        self.handled.side_effect = RuntimeError("crash")
+        ctx = _session_ctx()
+        with self.assertRaises(RuntimeError):
+            await self._apply(ctx)
+
+        self.db.mark_failed.assert_awaited_once()
+        self.assertIn("crash", self.db.mark_failed.await_args.args[1])
+        self.db.mark_applied.assert_not_awaited()
+
+    async def test_other_runs_that_crash_stay_resumable(self):
+        self.handled.side_effect = RuntimeError("crash")
+        with self.assertRaises(RuntimeError):
+            await self._run(
+                _Inputs(first_call=False, claims=_claims(), action=ActionName.GENERATE),
+                _session_ctx(),
+            )
+
+        self.db.mark_failed.assert_not_awaited()
