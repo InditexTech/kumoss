@@ -268,7 +268,7 @@ services:
       - bridge-network
 
   langfuse-clickhouse:
-    image: clickhouse/clickhouse-server:26.11.12.3
+    image: clickhouse/clickhouse-server:26.11.13.2
     user: "101:101"
     environment:
       - CLICKHOUSE_DB=default
