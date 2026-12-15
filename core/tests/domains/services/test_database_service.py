@@ -373,7 +373,7 @@ class TestInFlightEnforcement(_SessionBase):
 
 class TestFinishedSessionDetailCache(_SessionBase):
     def _detail_key(self) -> str:
-        return f"kumoss:v1:session:{self.sid}:detail:v2"
+        return f"kumoss:v1:session:{self.sid}:detail"
 
     async def test_live_session_detail_is_never_cached(self):
         await DatabaseService.mark_session_status(
