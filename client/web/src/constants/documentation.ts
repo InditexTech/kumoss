@@ -30,6 +30,10 @@ export function documentationLink(): DocumentationLink | null {
   const url = (import.meta.env.VITE_DOCUMENTATION_URL ?? DEFAULT_DOCUMENTATION_URL).trim();
   if (!isHttpUrl(url)) return null;
   const icon = (import.meta.env.VITE_DOCUMENTATION_ICON_URL ?? "").trim();
-  const iconOk = isHttpUrl(icon) || (icon.startsWith("/") && !icon.startsWith("//"));
+  const iconOk =
+    isHttpUrl(icon) ||
+    (icon.startsWith("/") &&
+      !icon.startsWith("//") &&
+      !["\\", "\t", "\n", "\r"].some((character) => icon.includes(character)));
   return { url, iconUrl: iconOk ? icon : "" };
 }
