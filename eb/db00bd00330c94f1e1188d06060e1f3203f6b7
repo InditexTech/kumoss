@@ -1,0 +1,35 @@
+client/web/src/constants/strings.ts
+  s_531f7bf2c84790::t_b29cff5548e897 117-120
+client/web/src/layouts/Header/DocumentationButton/DocsOutlinedIcon.tsx
+  s_531f7bf2c84790::t_79eb753127200d 1-23
+client/web/src/layouts/Header/DocumentationButton/DocumentationButton.test.tsx
+  s_531f7bf2c84790::t_4280da1cd7dab1 1-61
+client/web/src/layouts/Header/DocumentationButton/DocumentationButton.tsx
+  s_531f7bf2c84790::t_cce6117fb40a99 1-42
+client/web/src/layouts/Header/Header.tsx
+  s_531f7bf2c84790::t_60c1af84a61735 19,99
+client/web/src/vite-env.d.ts
+  s_531f7bf2c84790::t_1b65d7f7d0d93a 6-12
+docker-compose.yml
+  s_531f7bf2c84790::t_9d61e318357566 22-28
+docs/src/modules/main/pages/faq.adoc
+  s_531f7bf2c84790::t_706f35a9ab2b4d 407-418
+nginx/Dockerfile
+  s_531f7bf2c84790::t_79bc2b07da04d0 9-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "ebdb00bd00330c94f1e1188d06060e1f3203f6b7",
+  "prompts": {},
+  "sessions": {
+    "s_531f7bf2c84790": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7aaa9182-da98-4a53-8f7d-6a368ef2683d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Luis Valerio Gonzalez <luisivg@inditex.com>"
+    }
+  }
+}
