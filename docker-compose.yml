@@ -162,7 +162,7 @@ services:
   # project keys. The first start provisions the organization, the
   # project with those keys, and the admin user to log in with.
   langfuse-web:
-    image: langfuse/langfuse:4.92.0
+    image: langfuse/langfuse:4.94.0
     restart: on-failure
     depends_on: &langfuse-depends-on
       langfuse-db:
@@ -234,7 +234,7 @@ services:
       - bridge-network
 
   langfuse-worker:
-    image: langfuse/langfuse-worker:4.92.0
+    image: langfuse/langfuse-worker:4.94.0
     restart: on-failure
     # After the web service, which migrates the databases: a worker that
     # starts first loads its model prices into tables not created yet,
@@ -268,7 +268,7 @@ services:
       - bridge-network
 
   langfuse-clickhouse:
-    image: clickhouse/clickhouse-server:26.11.8.18
+    image: clickhouse/clickhouse-server:26.11.12.3
     user: "101:101"
     environment:
       - CLICKHOUSE_DB=default
