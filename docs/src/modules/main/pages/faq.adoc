@@ -404,6 +404,18 @@ runs.
 
 [accordion,aria-label="Getting help frequently asked questions"]
 --
+.Where is the documentation?
+[%collapsible]
+====
+The document icon at the right end of the header opens the Kumoss
+documentation in a new tab. The target is fixed when the web app is
+built: set `VITE_DOCUMENTATION_URL` (an `http(s)` URL; empty hides the
+button) and `VITE_DOCUMENTATION_ICON_URL` (an `http(s)` URL or a path
+starting with `/`) in the shell or the root `.env`, then rebuild the
+proxy image with `docker compose build proxy`. Unset, the button opens
+the official documentation with the built-in icon.
+====
+
 .How do I contact support?
 [%collapsible]
 ====
