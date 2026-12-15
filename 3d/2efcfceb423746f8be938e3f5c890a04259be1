@@ -1,0 +1,14 @@
+core/prompts/seed/general/guidelines/requests.yaml
+  h_f224e8cf34c0b8 5,9-24,27-35,37-53,55-56,58-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3d2efcfceb423746f8be938e3f5c890a04259be1",
+  "prompts": {},
+  "humans": {
+    "h_f224e8cf34c0b8": {
+      "author": "Luis Valerio Gonzalez <luisivg@inditex.com>"
+    }
+  }
+}
