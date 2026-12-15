@@ -261,7 +261,11 @@ Failures on these three routes:
 * `404` — an iteration call referenced an unknown session, or the
   mapping sidecar cannot resolve a first call's `project_identifier`
   (with the mapper's own explanation).
-* `409` — `apply` only, and only when the session's plan is locked:
+* `409` — the session cannot take a new round: it already has one in
+  flight (`Session <id> already has an operation in flight.`), it has
+  been applied (`Session <id> has been applied and is closed.`), or it
+  ended `FAILED` (`Session <id> is finished and cannot be resumed.`).
+  On `apply`, also when the session's plan is locked:
   `Session <id> is blocked; apply is not allowed.`
 * `422` — the body failed the validation rules above, or a first
   call's `project_identifier` does not resolve to its `repo_uri`. With
@@ -272,10 +276,10 @@ Failures on these three routes:
   `POST /api/v1/repository/parse`.
 
 A `202` is a promise that a round was scheduled, not that it
-succeeded. If the session is already running, or already finished, the
-background runner cannot take the session lock and exits without
-starting — the `202` has already been sent. Everything after the `202`
-is visible only on the event stream and in the session detail.
+succeeded: the session lock is taken before the `202` is sent, so a
+running or finished session is refused with the `409` above instead.
+Everything after the `202` is visible only on the event stream and in
+the session detail.
 
 A first call is authorized after the `202`, inside the session: the
 providers and scopes to check are only known once the manifest has
@@ -352,7 +356,7 @@ data: {"status_msg": "GENERATING", "detail": {"message": "..."}}
 sanitized by removing double quotes before it is embedded. The server
 polls the session's status every five seconds and closes the stream
 when the status becomes `COMPLETED`, `UNCOMPLETED` (a rejected round),
-or `FAILED`, or when the configured iteration ceiling
+`APPLIED` (an apply ran, whatever its outcome), or `FAILED`, or when the configured iteration ceiling
 (`orchestration.max_session_events_iteration`) is reached. Reaching
 the ceiling closes the connection but preserves the session, so a
 client may reconnect.
