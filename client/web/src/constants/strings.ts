@@ -27,6 +27,8 @@ export const STRINGS = {
   chat: {
     followUpPlaceholder: "Ask a follow-up question...",
     followUpDisabledPlaceholder: "This session failed and can't be resumed",
+    followUpAppliedPlaceholder:
+      "This session has been applied and is closed. Start a new session to make further changes",
   },
 
   planning: {

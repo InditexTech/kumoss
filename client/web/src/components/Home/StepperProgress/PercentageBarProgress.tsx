@@ -19,6 +19,7 @@ const GENERATE_PERCENTAGES: Record<string, number> = {
   REPORT: 100,
   COMPLETED: 100,
   UNCOMPLETED: 100,
+  APPLIED: 100,
 };
 
 const APPLY_PERCENTAGES: Record<string, number> = {
@@ -31,6 +32,7 @@ const APPLY_PERCENTAGES: Record<string, number> = {
   REPORT: 100,
   COMPLETED: 100,
   UNCOMPLETED: 100,
+  APPLIED: 100,
 };
 
 export default function PercentageBarProgress() {

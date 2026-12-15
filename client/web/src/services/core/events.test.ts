@@ -249,6 +249,17 @@ describe("checkSessionStatus", () => {
     expect(result).toEqual({ status: "failed" });
   });
 
+  it("returns applied when an apply closed the session", async () => {
+    server.use(
+      http.get("/api/v1/sessions", () => {
+        return HttpResponse.json({ current_status: "applied" });
+      }),
+    );
+
+    const result = await checkSessionStatus("sess-applied");
+    expect(result).toEqual({ status: "applied" });
+  });
+
   it("returns uncompleted when the round was filter-rejected", async () => {
     server.use(
       http.get("/api/v1/sessions", () => {

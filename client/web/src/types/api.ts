@@ -207,6 +207,7 @@ export type SessionStatus =
   | "validating"
   | "reconciling"
   | "apply"
+  | "applied"
   | "report"
   | "completed"
   | "uncompleted"
@@ -214,13 +215,21 @@ export type SessionStatus =
 
 /**
  * Statuses a finished round rests on: `completed` (succeeded), `uncompleted`
- * (filter-rejected — no `completed` follows) and `failed` (exception).
+ * (filter-rejected — no `completed` follows), `applied` (an apply ran,
+ * whatever its outcome) and `failed` (exception).
  */
 export const TERMINAL_STATUSES: SessionStatus[] = [
   "completed",
   "uncompleted",
+  "applied",
   "failed",
 ];
+
+/**
+ * Statuses that close the session for good: the backend refuses any new
+ * round (generate, drift, import or apply) on them with a 409.
+ */
+export const CLOSED_STATUSES: SessionStatus[] = ["applied", "failed"];
 
 export interface StatusEntry {
   status: SessionStatus;
@@ -352,8 +361,8 @@ export type PaginatedSessionSummary = PaginatedResponse<SessionSummary>;
 
 // ─── Events / SSE (/api/v1/events/subscribe/{id}) ───────────
 // The stream re-emits the session's *last* status every ~5s (duplicates
-// are normal) and closes server-side after COMPLETED, UNCOMPLETED, or
-// FAILED. A rejected round rests on UNCOMPLETED (no COMPLETED follows);
+// are normal) and closes server-side after COMPLETED, UNCOMPLETED, APPLIED
+// or FAILED. A rejected round rests on UNCOMPLETED (no COMPLETED follows);
 // the client still closes on first terminal receipt.
 
 /** SSE carries the UPPERCASE enum NAME; REST uses the lowercase value. */

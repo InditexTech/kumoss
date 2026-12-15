@@ -185,6 +185,34 @@ describe("useTerraformActions", () => {
     expect(mockNotifyIfHidden).toHaveBeenCalledWith("Pipeline completed", expect.anything());
   });
 
+  it("APPLIED event closes the stream and resolves the apply outcome", async () => {
+    const applyOutcome = {
+      kind: "apply-results",
+      detail: { uuid: "sess-abc", operation: "generate", rounds: [{}] },
+      round: {},
+      report: null,
+    } as unknown as SessionOutcome;
+    mockResolveOutcome.mockResolvedValue(applyOutcome);
+    const useTerraformActions = await importHook();
+    const wrapper = createWrapper({ withAssistantMsg: true });
+    const onOutcome = vi.fn();
+    const { result } = renderHook(() => useTerraformActions(), { wrapper });
+
+    await act(async () => {
+      result.current.run({ kind: "apply", sessionId: "sess-abc" }, onOutcome);
+    });
+
+    await act(async () => {
+      mockSseConnection.onmessage?.(sseEvent("APPLIED", "APPLY"));
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+
+    expect(mockSseConnection.close).toHaveBeenCalled();
+    expect(mockResolveOutcome).toHaveBeenCalledWith("sess-abc");
+    expect(onOutcome).toHaveBeenCalledWith(applyOutcome);
+    expect(result.current.state).toEqual({ status: "success", sessionId: "sess-abc" });
+  });
+
   it("outcome resolution failure surfaces a failed outcome, never a silent error", async () => {
     mockResolveOutcome.mockRejectedValue(new Error("fetch failed"));
 
