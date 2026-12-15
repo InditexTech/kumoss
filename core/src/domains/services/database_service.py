@@ -91,7 +91,7 @@ from src.shared.logger import logging
 #     short.
 #
 # A third flavour exists for FINISHED sessions: once a session's latest
-# status is terminal (FAILED) it can never change again —
+# status is terminal (FAILED or APPLIED) it can never change again —
 # ``acquire_in_flight`` enforces this — so the full detail aggregate is
 # cached and the last-status key gets a long TTL. The only mutation still
 # possible on a finished session is the admin ``set_lock`` toggle, which
@@ -114,8 +114,10 @@ _TTL_DETAIL = 24 * 60 * 60
 
 # Session-level end states. Once a session's latest status is terminal it
 # never changes again (enforced by acquire_in_flight), so anything derived
-# from it is safe to cache aggressively.
-_TERMINAL = frozenset({SessionStatus.FAILED})
+# from it is safe to cache aggressively. APPLIED closes a session after any
+# apply attempt: its infrastructure has been touched, so no further round
+# may run on it.
+_TERMINAL = frozenset({SessionStatus.FAILED, SessionStatus.APPLIED})
 
 
 def _ttl(base: int) -> int:
@@ -1008,7 +1010,7 @@ class DatabaseService:
         """Compare-and-set the in-flight lock, refusing finished sessions.
 
         One atomic UPDATE is both the CAS (``in_flight`` must be false) and
-        the terminal guard (latest status must not be FAILED), so
+        the terminal guard (latest status must not be terminal), so
         two runners can never both win the lock and a finished session can
         never be resumed — which is what makes finished sessions safe to
         cache aggressively.
@@ -1041,7 +1043,13 @@ class DatabaseService:
                 message=f"Session {session_id} not found.",
                 error_code=404,
             )
-        if await DatabaseService.__current_status(session_id) in _TERMINAL:
+        current = await DatabaseService.__current_status(session_id)
+        if current is SessionStatus.APPLIED:
+            raise SessionTerminal(
+                message=f"Session {session_id} has been applied and is closed.",
+                error_code=409,
+            )
+        if current in _TERMINAL:
             raise SessionTerminal(
                 message=f"Session {session_id} is finished and cannot be resumed.",
                 error_code=409,
@@ -1126,6 +1134,12 @@ class DatabaseService:
     async def mark_completed(session_id: UUID, msg: str) -> None:
         await DatabaseService.mark_session_status(
             session_id, SessionStatus.COMPLETED, msg
+        )
+
+    @staticmethod
+    async def mark_applied(session_id: UUID, msg: str) -> None:
+        await DatabaseService.mark_session_status(
+            session_id, SessionStatus.APPLIED, msg
         )
 
     @staticmethod

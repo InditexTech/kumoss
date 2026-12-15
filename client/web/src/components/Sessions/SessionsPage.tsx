@@ -240,6 +240,7 @@ const filters: FilterConfig[] = [
       { value: "apply", label: "Apply", group: "In progress" },
       { value: "completed", label: "Completed", group: "Finished" },
       { value: "uncompleted", label: "Uncompleted", group: "Finished" },
+      { value: "applied", label: "Applied", group: "Finished" },
       { value: "failed", label: "Failed", group: "Finished" },
     ],
   },

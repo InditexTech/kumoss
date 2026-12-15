@@ -82,6 +82,7 @@ function mapStatusToPhase(statusMsg: string) {
       return PHASE.REPORT;
     case "COMPLETED":
     case "UNCOMPLETED":
+    case "APPLIED":
       return PHASE.COMPLETE;
     default:
       return null;
@@ -251,7 +252,8 @@ export function useTerraformActions() {
 
               if (
                 data.status_msg === EVENT_STATUS.COMPLETED ||
-                data.status_msg === EVENT_STATUS.UNCOMPLETED
+                data.status_msg === EVENT_STATUS.UNCOMPLETED ||
+                data.status_msg === EVENT_STATUS.APPLIED
               ) {
                 finishRound();
               }
@@ -289,6 +291,7 @@ export function useTerraformActions() {
               if (
                 result.status === "completed" ||
                 result.status === "uncompleted" ||
+                result.status === "applied" ||
                 result.status === "failed"
               ) {
                 try {

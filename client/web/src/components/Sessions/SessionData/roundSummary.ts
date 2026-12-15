@@ -126,8 +126,8 @@ export type TimelineEvent = {
  * So an artifact belongs to the last status at or before its own instant.
  *
  * Two consequences fall out of that rule rather than being hardcoded:
- *  - `started`, `filtering`, `apply`, `completed`, `uncompleted` and `failed`
- *    never carry artifacts.
+ *  - `started`, `filtering`, `apply`, `applied`, `completed`, `uncompleted`
+ *    and `failed` never carry artifacts.
  *  - Each pass carries the artifact it produced: a `reconciling` entry gets
  *    the drift diff stored right after it, and the remediation plan lands
  *    under the `validating` that follows.

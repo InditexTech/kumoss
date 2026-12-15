@@ -299,7 +299,8 @@ notification audience.
 |Review outcomes
 |Requested changes become a new request in the same session — back to
 phase 3, a new round on the same branch — which is possible while the
-session is `COMPLETED` or `UNCOMPLETED`, never after a `FAILED` round.
+session is `COMPLETED` or `UNCOMPLETED`, never after a `FAILED` round
+or an apply.
 Approval leads to `PUT /api/v1/repository/pr/merge`, which merges into
 the default branch unless the session is locked (`409`): a merge is
 always lock-checked. A rejected or closed pull request ends delivery;
@@ -326,10 +327,10 @@ after a merge.
 
 |Gates
 |A valid identity, the `developer` role, session ownership and an
-unlocked session (`409 Session ... is blocked` — the only `409` a client
-sees), then `202`. In the background the runner needs a free in-flight
-guard, and the handler needs a pinned plan; a drift-only session has
-none, because drift rounds never pin.
+unlocked session (`409 Session ... is blocked`) and a free in-flight
+guard on a session that is neither `FAILED` nor already applied (`409`
+otherwise), then `202`. In the background the handler needs a pinned
+plan; a drift-only session has none, because drift rounds never pin.
 
 |One apply
 |The iac sidecar runs a single `apply session.plan` on the pinned
@@ -340,7 +341,8 @@ workspace: no re-plan, no retry. Exactly the reviewed plan executes.
 `apply` report whose `status` is the model's classification of that
 output — `Success`, `Partial` or `Failed`. A non-zero exit does not
 raise: the deterministic signal is the `iac.apply.failure` notification,
-gated on the exit code, and the session still ends `COMPLETED` — see
+gated on the exit code. Either way the session ends `APPLIED` and is
+closed to any further round — see
 xref:#how-a-session-ends[How a session ends].
 
 |Cleanup (always)
@@ -629,15 +631,15 @@ Within it:
 [#how-a-session-ends]
 == How a session ends
 
-A round leaves the session in one of three statuses, or writes none at all.
-Only `FAILED` is terminal, and it is terminal for the *session*, not only for
-the round: the in-flight guard refuses to start a run on a session whose
-latest status is `FAILED`. A follow-up request, apply or drift round sent to
-it is still answered `202`, and its runner then logs
-`runner not started: Session ... is finished and cannot be resumed` and
-exits, so only a new session carries the work forward. `COMPLETED` and
-`UNCOMPLETED` are resting states that accept a new round whenever the owner
-sends one. The progress stream closes on any of the three.
+A round leaves the session in one of four statuses, or writes none at all.
+`FAILED` and `APPLIED` are terminal, and terminal for the *session*, not only
+for the round: the in-flight guard refuses to start a run on a session whose
+latest status is either. A follow-up request, apply or drift round sent to it
+is answered `409` (`Session ... is finished and cannot be resumed`, or
+`Session ... has been applied and is closed`), so only a new session carries
+the work forward. `COMPLETED` and `UNCOMPLETED` are resting states that
+accept a new round whenever the owner sends one. The progress stream closes
+on any of the four.
 
 === `FAILED`: the session is closed
 
@@ -653,9 +655,8 @@ notification. No LLM problem summary is produced. The branch keeps the last
 pushed attempt.
 
 |*Apply without a pinned plan* — phase 10
-|The session's last round was drift-only, or an earlier apply already
-consumed the pin. Every apply discards the pin, whether it succeeded or not,
-so a second apply on the same session always ends here
+|The session's last round was drift-only. A second apply never gets here:
+the first one closes the session (see `APPLIED` below)
 |`202` answered, then an internal `409`: `No reviewed plan is pinned for this
 session; run a generate or drift round before applying.` The wording
 misleads, since drift rounds never pin. The runner sets `FAILED` and sends
@@ -668,6 +669,12 @@ attempts, a sidecar timeout, a git or storage failure, a prompt Langfuse
 cannot return
 |`runner failed: <reason>` and `system.exception.failure`; run directory
 removed; in-flight guard released.
+
+|*Apply crashed* — phase 10
+|An error outside the core's own exception types during an apply run
+|`runner crashed: <reason>`, with no notification. Unlike other rounds
+(see xref:#no-status-written[No status written]), an apply may already
+have changed infrastructure, so the session is closed.
 |===
 
 === `COMPLETED`: the round finished, the session stays open
@@ -689,6 +696,19 @@ with `orchestration.block_on_high_impact` on
 `iac.impact.high` notification. Apply and merge answer `409` until a later
 passing, non-high round clears the lock or a panel `editor` toggles it.
 
+|===
+
+=== `APPLIED`: the apply ran, the session is closed
+
+Once the engine has run an apply, the session's infrastructure has been
+touched, so no further generate, drift, import or apply round may run on it.
+Pull-request creation and merge are not runs and stay available, so the
+applied branch can still be merged.
+
+[cols="2,3,4",options="header"]
+|===
+|Outcome |Reached when |Side effects
+
 |*Applied* — phase 10
 |The engine's apply exited with code zero
 |`apply` report written; pinned plan discarded.
@@ -701,10 +721,11 @@ model's classification of the engine output (normally `Failed`), sends
 returns. Pinned plan discarded; no retry.
 |===
 
-A failed apply and a successful one leave the same `COMPLETED` status. The
+A failed apply and a successful one leave the same `APPLIED` status. The
 `apply` report and the `iac.apply.failure` notification are the only places
-the difference shows, and the next step after a failure is a new generate
-round, never a second apply.
+the difference shows, and the next step after a failure is a new session.
+Sessions applied before `APPLIED` existed keep their `COMPLETED` status and
+stay open.
 
 === `UNCOMPLETED`: the request needs reformulating
 
@@ -713,6 +734,7 @@ or ambiguous, or answered it as a question. The rationale is
 added to the conversation, and the owner's next request opens a new round of
 the same session.
 
+[#no-status-written]
 === No status written
 
 These outcomes leave the latest status as it was.
@@ -736,17 +758,16 @@ relays the problem as a new request
 |The reviewer closed the pull request
 |History and artifacts kept; the session still accepts new rounds.
 
-|*Concurrent run dropped* — phase 2
+|*Concurrent run refused* — phase 2
 |A generate, drift or apply request reached a session with a run already in
 flight
-|`202` answered, then the runner logs `runner not started: Session ...
-already has an operation in flight` and returns without touching the
-session.
+|`409 Session ... already has an operation in flight`; the session is not
+touched.
 
-|*Run ended without a status* — any phase
+|*Run ended without a status* — any phase but apply
 |An error outside the core's own exception types, such as an unexpected
 library or runtime error. The runner converts only its own typed exceptions
-into `FAILED`
+into `FAILED`, except on an apply run (see *Apply crashed* above)
 |Run directory removed and guard released, but no status and no
 notification are written. The latest status stays at an in-progress value
 such as `generating`, and the progress stream keeps reporting it until its

@@ -97,6 +97,7 @@ async def subscribe_events(
             if status.status in (
                 SessionStatus.COMPLETED,
                 SessionStatus.UNCOMPLETED,
+                SessionStatus.APPLIED,
             ):
                 logging.info(
                     f"SSE session {status.status.value}, closing stream. session_id={session_id}"

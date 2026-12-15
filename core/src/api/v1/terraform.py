@@ -204,6 +204,7 @@ def _make_runner(
     ctx: SessionContext,
     build_handler: Callable[[SessionContext], Awaitable[Callable[[], Awaitable[Any]]]],
     inputs: _Inputs | None = None,
+    final_status: SessionStatus = SessionStatus.COMPLETED,
 ):
     """Build the full pipeline as a single background coroutine.
 
@@ -215,6 +216,10 @@ def _make_runner(
     `inputs`, when given, puts the root module's input variables in place
     before the handler is built; None (apply) runs on a pinned plan that
     already carries them.
+
+    `final_status` is the status a successful run ends on: COMPLETED keeps
+    the session open for further rounds, while APPLIED (apply) closes it
+    for good once the run is over, whatever Terraform's outcome.
     """
 
     async def runner():
@@ -250,8 +255,11 @@ def _make_runner(
                 )
             run_handler = await build_handler(ctx)
             await run_handler()
-            last = await DatabaseService.get_last_status(ctx.id)
-            if last.status is not SessionStatus.UNCOMPLETED:
+            if final_status is SessionStatus.APPLIED:
+                await DatabaseService.mark_applied(ctx.id, OperationType.APPLY.name)
+            elif (
+                await DatabaseService.get_last_status(ctx.id)
+            ).status is not SessionStatus.UNCOMPLETED:
                 await DatabaseService.mark_completed(ctx.id, ctx.operation.name)
         except RequestFilterException:
             await DatabaseService.mark_uncompleted(
@@ -263,6 +271,12 @@ def _make_runner(
             await DatabaseService.mark_failed(ctx.id, msg)
             await NotificationServiceClient.notify_exception_failure(ctx, msg)
             return
+        except BaseException as e:
+            # An unexpected crash leaves other sessions resumable, but an
+            # apply may already have touched infrastructure: close it.
+            if final_status is SessionStatus.APPLIED:
+                await DatabaseService.mark_failed(ctx.id, f"runner crashed: {e}")
+            raise
         finally:
             tracer.reset_current_tracer(tracer_token)
             _workspace.cleanup(call_dir)
@@ -355,7 +369,9 @@ async def apply_infrastructure(
         return await handler.handle()
 
     await _claim(ctx)
-    background_tasks.add_task(_make_runner(ctx, build))
+    background_tasks.add_task(
+        _make_runner(ctx, build, final_status=SessionStatus.APPLIED)
+    )
     return {"session_id": str(ctx.id)}
 
 

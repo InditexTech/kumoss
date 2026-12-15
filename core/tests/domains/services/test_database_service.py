@@ -354,6 +354,21 @@ class TestInFlightEnforcement(_SessionBase):
         with self.assertRaises(SessionTerminal):
             await DatabaseService.acquire_in_flight(self.sid)
 
+    async def test_applied_session_cannot_be_resumed(self):
+        await DatabaseService.mark_applied(self.sid, "APPLY")
+        with self.assertRaisesRegex(SessionTerminal, "has been applied") as cm:
+            await DatabaseService.acquire_in_flight(self.sid)
+        self.assertEqual(cm.exception.error_code, 409)
+
+    async def test_apply_in_progress_does_not_block_acquire(self):
+        # APPLY marks the start of an apply run; only its final APPLIED
+        # status closes the session.
+        await DatabaseService.mark_session_status(
+            self.sid, SessionStatus.APPLY, "applying"
+        )
+        await DatabaseService.acquire_in_flight(self.sid)
+        await DatabaseService.release_in_flight(self.sid)
+
     async def test_uncompleted_session_can_be_resumed(self):
         await DatabaseService.mark_uncompleted(self.sid, "gave up")
         await DatabaseService.acquire_in_flight(self.sid)
@@ -373,7 +388,7 @@ class TestInFlightEnforcement(_SessionBase):
 
 class TestFinishedSessionDetailCache(_SessionBase):
     def _detail_key(self) -> str:
-        return f"kumoss:v1:session:{self.sid}:detail:v2"
+        return f"kumoss:v1:session:{self.sid}:detail"
 
     async def test_live_session_detail_is_never_cached(self):
         await DatabaseService.mark_session_status(
@@ -530,6 +545,16 @@ class TestFinishedSessionDetailCache(_SessionBase):
         await DatabaseService.mark_failed(self.sid, "boom")
         terminal_ttl = await redis_client.connection.client.ttl(status_key)
         self.assertGreater(terminal_ttl, 24 * 60 * 60)
+
+    async def test_applied_session_is_cached_as_finished(self):
+        await DatabaseService.mark_applied(self.sid, "APPLY")
+        status_key = f"kumoss:v1:session:{self.sid}:status:last"
+        terminal_ttl = await redis_client.connection.client.ttl(status_key)
+        self.assertGreater(terminal_ttl, 24 * 60 * 60)
+
+        _ = await DatabaseService.get_session_detail(self.sid)
+        raw = await redis_client.connection.client.get(self._detail_key())
+        self.assertIsNotNone(raw)
 
     async def test_uncompleted_stays_live_for_the_cache(self):
         await DatabaseService.mark_uncompleted(self.sid, "gave up")
