@@ -38,6 +38,7 @@ import {
   formatDateTime,
   formatDuration,
 } from "@/utils/datetime";
+import { stripCredentials } from "@/utils/workspace";
 import {
   codeChangeLabel,
   isBootstrapRound,
@@ -591,7 +592,7 @@ export default function SessionData({
             </Typography>
             <div className={styles.linksCol}>
               <a
-                href={session.workspace.uri}
+                href={stripCredentials(session.workspace.uri)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={styles.link}
