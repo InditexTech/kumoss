@@ -53,11 +53,16 @@ body: |
   is in scope, "review my pull request" is not.
 
   A message that mixes an in-scope request with an out-of-scope one is
-  accepted. Only the infrastructure part is acted on; the rest is ignored.
+  rejected: downstream steps receive the message as written and would try to
+  satisfy every part of it. The explanation names the out-of-scope part and
+  asks the user to resend only the infrastructure request.
 
-  A rejection explanation, in the user's language, says briefly that the
-  request is outside infrastructure managed with Terraform. It never answers
-  or hints at the answer to the out-of-scope question.
+  An out-of-scope rejection says briefly that the request is outside
+  infrastructure managed with Terraform. It never answers or hints at the
+  answer to the out-of-scope question.
+
+  Every rejection explanation is written in the user's language and states
+  the specific reason that applies.
 
   ## Fulfillable
   An in-scope request is fulfillable when it can be executed with defaults.
