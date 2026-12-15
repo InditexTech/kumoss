@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 from src.application.services.terraform_drift_service import TerraformDriftService
 from src.domains.dto import FilteredOperationsDTO, TerraformDriftDTO, TerraformPlanDTO
+from src.domains.exceptions import GenerationDeclinedError
 from src.domains.value_objects import PlanRef
 from src.shared.constants import OperationType
 
@@ -218,6 +219,36 @@ class TestTerraformDriftService(unittest.IsolatedAsyncioTestCase):
         self.terraform_svc.plan.assert_awaited_once_with(targets=self.targets)
         # Reconciliation attempts plan; reading drift is the loop's job.
         self.assertEqual(self.terraform_svc.drift.await_count, reads)
+
+    async def test_a_declined_group_stops_remediation(self):
+        self.terraform_svc.drift.return_value = _drift("[drift]", self.round_ref)
+        self.split_svc.split_task.return_value = [["op a"], ["op b"]]
+        self.validation_svc.generate_and_validate.side_effect = GenerationDeclinedError(
+            message="forbidden", error_code=422
+        )
+
+        result = await self._run(
+            filter_session_changes=False, max_iterations=3, plan=self.round_ref
+        )
+
+        # No later group, no later iteration: the drift is left unresolved.
+        self.validation_svc.generate_and_validate.assert_awaited_once()
+        self.terraform_svc.drift.assert_awaited_once()
+        self.assertFalse(result.in_sync)
+        self.assertEqual(result.drift, "[drift]")
+
+    async def test_a_declined_plan_fix_returns_the_reason_unresolved(self):
+        self.terraform_svc.plan.return_value = _plan(None)
+        self.validation_svc.generate_and_validate.side_effect = GenerationDeclinedError(
+            message="forbidden", error_code=422
+        )
+
+        result = await self._run(filter_session_changes=False, plan=None)
+
+        self.terraform_svc.drift.assert_not_awaited()
+        self.assertFalse(result.in_sync)
+        self.assertEqual(result.feedback, "forbidden")
+        self.assertIsNone(result.plan)
 
     async def test_all_operations_filtered_stops_without_generating(self):
         self.terraform_svc.drift.return_value = _drift("[drift]", self.round_ref)

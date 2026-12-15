@@ -19,7 +19,10 @@ from src.domains.dto import (
     TerraformPlanDTO,
     ToolResultDTO,
 )
-from src.domains.exceptions import ValidationLoopExceededError
+from src.domains.exceptions import (
+    GenerationDeclinedError,
+    ValidationLoopExceededError,
+)
 from src.domains.services.terraform_validation_service import (
     TerraformValidationService,
 )
@@ -143,6 +146,46 @@ class TestGenerateAndValidate(unittest.IsolatedAsyncioTestCase):
 
         # Refinement is unconditional, including after the last attempt.
         self.assertEqual(refine.await_count, 2)
+
+    def __reply(self, result: dict) -> None:
+        self.llm_svc.generate.return_value = ToolResultDTO(
+            name="task_complete", tool_call_id="call-1", success=True, result=result
+        )
+
+    async def test_a_declined_generation_ends_before_commit_or_validation(self):
+        self.__reply({"status": False, "summary": "forbidden by the guidelines"})
+        validator = AsyncMock()
+
+        with self.assertRaises(GenerationDeclinedError) as raised:
+            _ = await self.__run(validator)
+
+        self.assertEqual(raised.exception.message, "forbidden by the guidelines")
+        validator.assert_not_awaited()
+        self.git.commit_and_push.assert_not_awaited()
+        self.ctx.history.append_turn.assert_called_once_with(
+            "create it", "forbidden by the guidelines"
+        )
+
+    async def test_a_failed_status_with_edits_is_still_validated(self):
+        self.__reply({"status": False, "summary": "partly done"})
+        self.git.get_untracked_files.return_value = ["main.tf"]
+        self.git.show_diff.return_value = ""
+        validator = AsyncMock(return_value=_plan(True))
+
+        _ = await self.__run(validator)
+
+        validator.assert_awaited_once()
+        self.git.commit_and_push.assert_awaited_once()
+
+    async def test_a_validator_decline_records_the_turn_and_propagates(self):
+        validator = AsyncMock(
+            side_effect=GenerationDeclinedError(message="no change", error_code=422)
+        )
+
+        with self.assertRaises(GenerationDeclinedError):
+            _ = await self.__run(validator)
+
+        self.ctx.history.append_turn.assert_called_once_with("create it", "done")
 
 
 class TestTerraformImportDTOValidationResult(unittest.TestCase):

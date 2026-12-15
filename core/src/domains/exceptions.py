@@ -167,6 +167,17 @@ class ValidationLoopExceededError(ExceptionHandler):
         self.result: ValidationResultDTO | None = result
 
 
+class GenerationDeclinedError(ExceptionHandler):
+    """Raised when a generation round leaves nothing to validate.
+
+    The IaC generator declined the request (``task_complete`` with
+    ``status: false`` and no file edited), or the session branch holds no
+    change to plan. ``message`` is the reason given to the user.
+    """
+
+    pass
+
+
 class ManifestReadError(ExceptionHandler):
     """Raised when a root module's manifest exists but cannot be read or parsed."""
 

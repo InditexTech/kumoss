@@ -4,6 +4,7 @@
 
 from src.domains.dto import TerraformDriftDTO, TerraformPlanDTO
 from src.domains.entities import History, SessionContext
+from src.domains.exceptions import GenerationDeclinedError
 from src.domains.interfaces import ITerraform
 from src.domains.services import (
     ArtifactStorageService,
@@ -85,15 +86,27 @@ class TerraformDriftService:
             if plan is None:
                 plan_result = await self.__terraform_svc.plan(targets=targets)
                 if plan_result.plan is None:
-                    plan_result = await self.__validation_svc.generate_and_validate(
-                        q=await split_errors(plan_result.feedback),
-                        ctx=self.__ctx,
-                        conventions=conventions,
-                        operation_type=OperationType.GENERATE,
-                        validator=plan_callback,
-                        max_iterations=system_config.orchestration.max_validation_iteration,
-                        refine_feedback=split_errors,
-                    )
+                    try:
+                        plan_result = await self.__validation_svc.generate_and_validate(
+                            q=await split_errors(plan_result.feedback),
+                            ctx=self.__ctx,
+                            conventions=conventions,
+                            operation_type=OperationType.GENERATE,
+                            validator=plan_callback,
+                            max_iterations=system_config.orchestration.max_validation_iteration,
+                            refine_feedback=split_errors,
+                        )
+                    except GenerationDeclinedError as e:
+                        logging.warning(f"Plan error fix declined: {e.message}")
+                        return resolved(
+                            TerraformDriftDTO(
+                                in_sync=False,
+                                drift="",
+                                feedback=e.message,
+                                stdout="",
+                                plan=None,
+                            )
+                        )
                 plan = plan_result.plan
 
             drift = await self.__terraform_svc.drift(plan=plan)
@@ -136,17 +149,25 @@ class TerraformDriftService:
             operations = filtered.kept
 
             plan = None
+            declined = False
             for idx, group_ops in enumerate(operations):
                 logging.debug(f"Operation {idx + 1}/{len(operations)}: {group_ops}")
-                result = await self.__validation_svc.generate_and_validate(
-                    q=str(group_ops),
-                    ctx=self.__ctx,
-                    conventions=conventions,
-                    operation_type=OperationType.GENERATE,
-                    validator=plan_callback,
-                    max_iterations=system_config.orchestration.max_validation_iteration,
-                )
+                try:
+                    result = await self.__validation_svc.generate_and_validate(
+                        q=str(group_ops),
+                        ctx=self.__ctx,
+                        conventions=conventions,
+                        operation_type=OperationType.GENERATE,
+                        validator=plan_callback,
+                        max_iterations=system_config.orchestration.max_validation_iteration,
+                    )
+                except GenerationDeclinedError as e:
+                    logging.warning(f"Drift remediation declined: {e.message}")
+                    declined = True
+                    break
                 plan = result.plan
+            if declined:
+                break
 
         if plan is not None and drift.plan is not None and plan != drift.plan:
             drift = await self.__terraform_svc.drift(plan=plan)

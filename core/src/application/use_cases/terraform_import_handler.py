@@ -20,7 +20,10 @@ from src.domains.dto import (
 )
 from src.domains.entities import History
 from src.domains.entities.session import SessionContext
-from src.domains.exceptions import ValidationLoopExceededError
+from src.domains.exceptions import (
+    GenerationDeclinedError,
+    ValidationLoopExceededError,
+)
 from src.domains.interfaces import ITerraform
 from src.domains.services import (
     SessionService,
@@ -215,6 +218,9 @@ class TerraformImportHandler:
                         if not isinstance(e.result, TerraformImportDTO):
                             raise
                         import_results = e.result
+                    except GenerationDeclinedError as e:
+                        # Keep what already imported; the rest stays failed.
+                        logging.warning(f"Import fix declined: {e.message}")
 
                 if import_results.stdout:
                     drift = await self.__drift_svc.detect_and_resolve_drift(

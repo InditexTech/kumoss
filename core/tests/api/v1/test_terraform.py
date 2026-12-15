@@ -7,14 +7,16 @@ import tempfile
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from alembic import command
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Connection
 
 from src.api.deps import get_current_user
+from src.api.v1 import terraform
 from src.domains.entities import User
+from src.domains.exceptions import GenerationDeclinedError
 from src.main import app
 from src.infrastructure.database.database import db
 from src.infrastructure.database.migrator import alembic_config
@@ -391,3 +393,40 @@ class TestUploadEndpointGone(unittest.TestCase):
             "/v1/upload/project", json={"project": "x", "cloud": "azurerm"}
         )
         self.assertEqual(resp.status_code, 404)
+
+
+class TestRunnerDecline(unittest.IsolatedAsyncioTestCase):
+    """A declined generation rests the session UNCOMPLETED, like a filter rejection."""
+
+    async def test_declined_generation_marks_the_session_uncompleted(self):
+        ctx = MagicMock()
+        ctx.chat_history.get_last_turn.return_value.assistant = "I can't do that."
+
+        async def run_handler():
+            raise GenerationDeclinedError(message="forbidden", error_code=422)
+
+        async def build(_ctx):
+            return run_handler
+
+        with (
+            patch.object(terraform, "_workspace") as workspace,
+            patch.object(terraform, "_orchestration") as orchestration,
+            patch.object(terraform, "DatabaseService") as database,
+            patch.object(terraform, "NotificationServiceClient") as notifications,
+            patch.object(terraform, "LangfuseTracer"),
+            patch.object(terraform, "tracer"),
+        ):
+            workspace.setup_call_dir = AsyncMock()
+            orchestration.release = AsyncMock()
+            database.mark_uncompleted = AsyncMock()
+            database.mark_failed = AsyncMock()
+            database.mark_completed = AsyncMock()
+            notifications.notify_exception_failure = AsyncMock()
+
+            await terraform._make_runner(ctx, build)()
+
+        database.mark_uncompleted.assert_awaited_once_with(ctx.id, "I can't do that.")
+        database.mark_failed.assert_not_awaited()
+        database.mark_completed.assert_not_awaited()
+        notifications.notify_exception_failure.assert_not_awaited()
+        orchestration.release.assert_awaited_once_with(ctx.id)

@@ -225,11 +225,13 @@ class ApplicationFactory:
         tool_service: ToolOrchestrationService,
         main_llm_service: LLMOrchestrationService,
         template_service: TemplateOrchestrationService,
+        git_utils: GitUtils,
     ) -> TerraformTargetService:
         return TerraformTargetService(
             tool_service=tool_service,
             llm_service=main_llm_service,
             template_service=template_service,
+            git=git_utils,
         )
 
     def _get_terraform_import_address_service(
@@ -416,7 +418,9 @@ class ApplicationFactory:
             file_utils.project_root, llm_svc, tool_svc
         )
         session_svc = self._get_session_service(llm_svc, template_svc)
-        target_svc = self._get_terraform_target_service(tool_svc, llm_svc, template_svc)
+        target_svc = self._get_terraform_target_service(
+            tool_svc, llm_svc, template_svc, git_utils
+        )
         report_svc = self._get_report_service(
             llm_svc, tool_svc, template_svc, session_svc, artifact_svc
         )
@@ -471,7 +475,9 @@ class ApplicationFactory:
             file_utils.project_root, llm_svc, tool_svc
         )
         session_svc = self._get_session_service(llm_svc, template_svc)
-        target_svc = self._get_terraform_target_service(tool_svc, llm_svc, template_svc)
+        target_svc = self._get_terraform_target_service(
+            tool_svc, llm_svc, template_svc, git_utils
+        )
         report_svc = self._get_report_service(
             llm_svc, tool_svc, template_svc, session_svc, artifact_svc
         )
@@ -577,7 +583,9 @@ class ApplicationFactory:
         import_address_svc = self._get_terraform_import_address_service(
             tool_svc, llm_svc, template_svc
         )
-        target_svc = self._get_terraform_target_service(tool_svc, llm_svc, template_svc)
+        target_svc = self._get_terraform_target_service(
+            tool_svc, llm_svc, template_svc, git_utils
+        )
         split_svc = self._get_terraform_split_service(tool_svc, llm_svc, template_svc)
         drift_svc = self._get_drift_service(
             validation_service=validation_svc,

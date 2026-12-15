@@ -29,7 +29,10 @@ from src.domains.dto import (
     TerraformImportDTO,
     TerraformPlanDTO,
 )
-from src.domains.exceptions import ValidationLoopExceededError
+from src.domains.exceptions import (
+    GenerationDeclinedError,
+    ValidationLoopExceededError,
+)
 from src.domains.value_objects import Conventions, PlanRef, ProviderScope
 from src.shared.config import system_config
 from src.shared.constants import (
@@ -768,6 +771,61 @@ class TestTerraformImportHandler(unittest.IsolatedAsyncioTestCase):
             self.import_svc.import_resources.await_count,
             system_config.orchestration.max_import_iteration + 1,
         )
+        self.drift_svc.detect_and_resolve_drift.assert_awaited_once()
+        payload = json.loads(
+            self.report_svc.generate_report.await_args.kwargs["content"]
+        )
+        self.assertEqual(
+            [a["resource_id"] for a in payload["import_results"]["imported"]],
+            ["res-1"],
+        )
+        self.assertEqual(
+            [a["resource_id"] for a in payload["import_results"]["failed"]],
+            ["res-2"],
+        )
+
+    async def test_declined_config_generation_propagates_without_importing(self):
+        self.import_svc.get_unmanaged_resources.return_value = _discovery(["res-1"])
+        self.validation_svc.generate_and_validate.side_effect = GenerationDeclinedError(
+            message="forbidden", error_code=422
+        )
+
+        task = await self.handler.handle("import everything", is_partial=False)
+        # The runner turns the decline into an UNCOMPLETED session.
+        with self.assertRaises(GenerationDeclinedError):
+            await task()
+
+        self.import_svc.import_resources.assert_not_awaited()
+        self.report_svc.generate_report.assert_not_awaited()
+        self.session_svc.save.assert_awaited_once()
+
+    async def test_declined_import_fix_reports_the_partial_outcome(self):
+        self.import_svc.get_unmanaged_resources.return_value = _discovery(
+            ["res-1", "res-2"]
+        )
+        self.import_address_svc.get_import_addresses.return_value = _attempts(
+            [
+                ("azurerm_resource_group.main", "res-1"),
+                ("azurerm_virtual_network.vnet", "res-2"),
+            ]
+        )
+        self.import_svc.import_resources.return_value = _import_outcome(
+            imported=[("azurerm_resource_group.main", "res-1")],
+            failed=[("azurerm_virtual_network.vnet", "res-2")],
+        )
+        declined = GenerationDeclinedError(message="forbidden", error_code=422)
+
+        async def generation(**kwargs):
+            if kwargs["operation_type"] is OperationType.IMPORT:
+                return await self._generation_loop(**kwargs)
+            raise declined
+
+        self.validation_svc.generate_and_validate.side_effect = generation
+
+        task = await self.handler.handle("import everything", is_partial=False)
+        await task()
+
+        self.assertEqual(self.import_svc.import_resources.await_count, 1)
         self.drift_svc.detect_and_resolve_drift.assert_awaited_once()
         payload = json.loads(
             self.report_svc.generate_report.await_args.kwargs["content"]

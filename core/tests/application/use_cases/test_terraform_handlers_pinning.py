@@ -26,6 +26,7 @@ from src.application.exceptions import (
 from src.application.use_cases.terraform_crud_handler import TerraformCRUDHandler
 from src.application.use_cases.terraform_drift_handler import TerraformDriftHandler
 from src.domains.dto import TerraformDriftDTO, TerraformPlanDTO
+from src.domains.exceptions import GenerationDeclinedError
 from src.domains.services.database_service import DatabaseService
 from src.domains.value_objects import Conventions, PlanRef
 from src.shared.config import system_config
@@ -166,6 +167,22 @@ class TestCrudHandlerPinning(_CrudHandlerTestCase):
         self.validation_svc.generate_and_validate.assert_not_awaited()
         # save() runs from the finally so the rejection reaches the chat.
         self.session_svc.save.assert_awaited_once_with("make me a sandwich")
+
+    async def test_declined_generation_skips_drift_report_and_compliance(self):
+        self.validation_svc.generate_and_validate.side_effect = GenerationDeclinedError(
+            message="forbidden", error_code=422
+        )
+
+        task = await self._handler().handle("open the key vault")
+        with self.assertRaises(GenerationDeclinedError):
+            await task()
+
+        self.drift_svc.detect_and_resolve_drift.assert_not_awaited()
+        self.report_svc.generate_report.assert_not_awaited()
+        self.compliance_svc.check.assert_not_awaited()
+        self.set_lock.assert_not_awaited()
+        self.workspace_svc.pin_workspace.assert_not_called()
+        self.session_svc.save.assert_awaited_once_with("open the key vault")
 
 
 class TestCrudHandlerBlocking(_CrudHandlerTestCase):

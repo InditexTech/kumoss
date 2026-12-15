@@ -7,7 +7,10 @@ from dataclasses import dataclass
 from typing import Callable
 
 from src.domains.entities import History, SessionContext
-from src.domains.exceptions import ValidationLoopExceededError
+from src.domains.exceptions import (
+    GenerationDeclinedError,
+    ValidationLoopExceededError,
+)
 from src.domains.interfaces import IFileSystem
 from src.domains.interfaces.git_interface import IGit
 from src.domains.services import ArtifactStorageService, SessionService
@@ -51,6 +54,12 @@ class TerraformValidationService:
         self.__llm_svc = llm_service
         self.__tool_orchestration = tool_orchestration_service
         self.__artifact_svc = artifact_service
+
+    async def __has_working_tree_changes(self) -> bool:
+        return bool(
+            await self.__git.get_changed_files(working_tree=True, diff_filter="AMD")
+            or await self.__git.get_untracked_files()
+        )
 
     async def __upload_changed_files(self, ctx: SessionContext) -> None:
         async def __upload(name: str, content: str, **metadata: str) -> None:
@@ -107,6 +116,8 @@ class TerraformValidationService:
             it becomes the next query
         :return: the validator result of the last attempt, which succeeded
         :raises ValidationLoopExceededError: carrying the last attempt's result
+        :raises GenerationDeclinedError: the generator declined without
+            editing a file, or the validator found nothing to validate
         """
         first_q = q
         local_history = ctx.history.deepcopy()
@@ -141,7 +152,18 @@ class TerraformValidationService:
                 history=local_history,
             )
 
-            local_history.append_turn(q, task_complete.result.get("summary"))
+            summary = task_complete.result.get("summary")
+            local_history.append_turn(q, summary)
+
+            if (
+                task_complete.result.get("status") is False
+                and not await self.__has_working_tree_changes()
+            ):
+                ctx.history.append_turn(first_q, summary)
+                raise GenerationDeclinedError(
+                    message=summary or "The request was declined.",
+                    error_code=422,
+                )
 
             await self.__upload_changed_files(ctx)
             await self.__git.commit_and_push(ctx.branch_name)
@@ -152,7 +174,11 @@ class TerraformValidationService:
                 status=SessionStatus.VALIDATING,
                 history=local_history,
             )
-            result = await validator(local_history)
+            try:
+                result = await validator(local_history)
+            except GenerationDeclinedError:
+                ctx.history.append_turn(first_q, summary)
+                raise
             if result.stdout:
                 _ = await self.__artifact_svc.store_terraform_plan(
                     session_id=ctx.id,
