@@ -72,7 +72,7 @@ The result is **developer autonomy for infrastructure operations**: developers c
 
 ### 🧭 What Kumoss does for you
 
-- **Compliant infrastructure from plain language.** A developer-friendly assistant that needs only your request and the project.
+- **Compliant infrastructure from plain language.** A developer-friendly assistant that needs only your request and the project. Every generated plan is checked against your compliance policies, written in Rego and evaluated with [Open Policy Agent (OPA)](https://www.openpolicyagent.org), before it can be applied.
 - **A validated plan, every time.** Kumoss reads your IaC code and what is actually deployed, treats the deployment as the source of truth, and corrects existing and impacted drift, day-2 changes included. The result is a passing Terraform/OpenTofu plan that follows your architecture, security, and governance rules.
 - **Human review where it matters.** High-impact or non-compliant requests lock the session until an administrator reviews them.
 - **A report people can read.** Every session ends with a summary of the proposal, its impact, and a cost estimate.
@@ -84,7 +84,7 @@ The result is **developer autonomy for infrastructure operations**: developers c
 - **Authorization is an extension point requiring an implementation.**
 - **LLM Model and identity provider are configured externally.**
 - **Multicloud.** AWS, Azure, Google Cloud, Oracle Cloud Infrastructure, Kubernetes, and VMware vSphere.
-- **Your rules, your definition of critical.** You decide what is allowed, what is high risk, and which compliance checks apply. Critical can mean special projects, every production environment, changes above a cost threshold, or any rule you write.
+- **Your rules, your definition of critical.** You decide what is allowed, what is high risk, and which compliance checks apply, enforced as code by [OPA policies](https://inditextech.github.io/kumoss/stable/main/reference/compliance-policy/) out of the box. Critical can mean special projects, every production environment, changes above a cost threshold, or any rule you write.
 - **Full traceability.** An admin panel shows users, sessions, and roles, all stored in a database.
 - **Observability built in.** Every agent and every system prompt read at runtime is traced with OpenTelemetry and Langfuse.
 
@@ -109,7 +109,7 @@ Authorization, IaC, notifications, and repository mapping are sidecar services b
 4. **Kumoss builds a plan that passes.** It generates the code and runs a Terraform/OpenTofu plan, fixing and retrying until it passes.
 5. **Kumoss fixes drift along the way.** What runs in the cloud is the source of truth, not the repository, so drift is fixed by updating the code to match.
 6. **You get a clear report.** Impact, main changes, and estimated cost.
-7. **A compliance agent reviews the proposal.** It checks the change against your policies and flags it as high impact if it meets your criteria. Kumoss then opens a pull request.
+7. **A compliance agent reviews the proposal.** It checks the plan against your OPA policies, verifies it matches your intent (nothing out of scope, nothing left out), and flags it as high impact if it meets your criteria. Kumoss then opens a pull request.
 8. **Risky changes wait for review.** Non-compliant or high-impact proposals block apply and notify your administrators to accept or reject them.
 9. **You apply.** Once cleared, you approve and apply, and get a new report with the result.
 
@@ -148,7 +148,7 @@ The full documentation is published at **[inditextech.github.io/kumoss](https://
 | **Helm chart and installation wizard**                            | In progress | Install it on your cluster and share what breaks              |
 | **Cloud to code, code to cloud, and infrastructure diagrams**     | Planned     | Share how you bootstrap and structure IaC repositories        |
 | **Bulk and multiproject requests**                                | Planned     | Describe the changes you roll out across many projects        |
-| **Evaluation harness, model benchmarking, and policy as code**    | Planned     | Contribute test scenarios, model results, and OPA policies    |
+| **Evaluation harness and model benchmarking**                     | Planned     | Contribute test scenarios and model results                   |
 | **Cost estimates, cost guardrails, and FinOps integrations**      | Planned     | Propose integrations with the FinOps tools you use            |
 | **MCP and A2A support**                                           | Planned     | Help design the tools and skills other agents should call     |
 
