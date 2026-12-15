@@ -19,6 +19,13 @@ services:
     build:
       context: .
       dockerfile: ./nginx/Dockerfile
+      # Header documentation button, baked into the bundle at build time.
+      # Pass-through form: only forwarded when set in the shell or the root
+      # .env; unset keeps the official docs and built-in icon, an empty
+      # VITE_DOCUMENTATION_URL hides the button.
+      args:
+        - VITE_DOCUMENTATION_URL
+        - VITE_DOCUMENTATION_ICON_URL
     ports:
       - "80:80"
       # Presigned artifact URLs: browser -> localhost:9000 -> nginx ->
