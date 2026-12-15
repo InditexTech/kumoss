@@ -271,7 +271,7 @@ def _make_runner(
             await DatabaseService.mark_failed(ctx.id, msg)
             await NotificationServiceClient.notify_exception_failure(ctx, msg)
             return
-        except Exception as e:
+        except BaseException as e:
             # An unexpected crash leaves other sessions resumable, but an
             # apply may already have touched infrastructure: close it.
             if final_status is SessionStatus.APPLIED:
