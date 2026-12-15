@@ -1,0 +1,36 @@
+/*
+ * SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* ─── Execution Summary ─── */
+
+.executionSummary {
+  margin-bottom: 28px;
+}
+
+.executionSummaryLabel {
+  display: block;
+  margin: 0 0 8px;
+}
+
+.executionSummaryText {
+  color: var(--color-text-body);
+  margin: 0;
+}
+
+.summaryStatusBadge {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+/* ─── Report cards ─── */
+
+.reportCard + .reportCard > :first-child {
+  border-top: none;
+}
+
+.reportCard:has(+ .reportCard) > :first-child {
+  margin-bottom: 0;
+}

@@ -18,9 +18,11 @@ interface ChatHistoryProps {
   isSplitView?: boolean;
   /** Hide the View Report / Create PR bar (no artifacts to act on). */
   hideActions?: boolean;
+  /** Hide the "View Report" button (the report panel is not visible). */
+  hideViewReport?: boolean;
 }
 
-export default function ChatHistory({ onIterate, onResetToReport, disabled, isApplyResult, isSplitView, hideActions }: ChatHistoryProps) {
+export default function ChatHistory({ onIterate, onResetToReport, disabled, isApplyResult, isSplitView, hideActions, hideViewReport }: ChatHistoryProps) {
   const { session } = useSession();
   // The backend refuses to resume failed sessions (the lock is never
   // acquired after the 202), so a follow-up would silently never start.
@@ -62,7 +64,7 @@ export default function ChatHistory({ onIterate, onResetToReport, disabled, isAp
       </div>
 
       {!hideActions && (
-        <ChatActionBar onResetToReport={onResetToReport} disabled={disabled} isApplyResult={isApplyResult} />
+        <ChatActionBar onResetToReport={onResetToReport} disabled={disabled} isApplyResult={isApplyResult} hideViewReport={hideViewReport} />
       )}
 
       <div className={styles.inputBar}>

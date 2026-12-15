@@ -16,12 +16,14 @@ interface ChatActionBarProps {
   onResetToReport: () => void;
   disabled?: boolean;
   isApplyResult?: boolean;
+  hideViewReport?: boolean;
 }
 
 export default function ChatActionBar({
   onResetToReport,
   disabled,
   isApplyResult,
+  hideViewReport,
 }: ChatActionBarProps) {
   const { session, prDetails, updatePrDetails } = useSession();
   const { showNotification } = useNotification();
@@ -88,13 +90,15 @@ export default function ChatActionBar({
 
   return (
     <div className={styles.bar}>
-      <button
-        className={styles.actionBtn}
-        onClick={handleBackToReport}
-        disabled={disabled}
-      >
-        View Report
-      </button>
+      {!hideViewReport && (
+        <button
+          className={styles.actionBtn}
+          onClick={handleBackToReport}
+          disabled={disabled}
+        >
+          View Report
+        </button>
+      )}
       {canCreatePr && (
         <button
           className={`${styles.actionBtn} ${styles.actionBtnPrimary}`}

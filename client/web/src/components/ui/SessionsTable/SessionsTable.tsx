@@ -110,6 +110,34 @@ export function truncate(text: string | null, max = 60): string {
   return text.length > max ? text.substring(0, max) + "..." : text;
 }
 
+function buildGroupedMenuItems(
+  placeholder: string,
+  options: FilterOption[],
+): React.ReactNode[] {
+  const items: React.ReactNode[] = [
+    <MenuItem key="" value="">
+      Any {placeholder.toLowerCase()}
+    </MenuItem>,
+  ];
+  let group: string | undefined;
+  for (const opt of options) {
+    if (opt.group && opt.group !== group) {
+      group = opt.group;
+      items.push(
+        <ListSubheader key={`group-${group}`} className={styles.filterGroup}>
+          {group}
+        </ListSubheader>,
+      );
+    }
+    items.push(
+      <MenuItem key={opt.value} value={opt.value}>
+        {opt.label}
+      </MenuItem>,
+    );
+  }
+  return items;
+}
+
 function SessionsTableInner<T>(props: SessionsTableProps<T>) {
   const {
     columns,
@@ -303,6 +331,17 @@ function SessionsTableInner<T>(props: SessionsTableProps<T>) {
 
   const startItem = (page - 1) * pageSize + 1;
 
+  const emptyContent = isFiltered ? (
+    <>
+      {filteredEmptyText}
+      <Button size="small" onClick={clearAll} className={styles.clearAll}>
+        Clear all
+      </Button>
+    </>
+  ) : (
+    emptyText
+  );
+
   const paginationControls = (
     <div className={styles.inlinePagination}>
       <FormControl variant="standard" size="small">
@@ -420,27 +459,6 @@ function SessionsTableInner<T>(props: SessionsTableProps<T>) {
 
         {filters.map((f) => {
           const active = filterValues[f.key];
-          const items: React.ReactNode[] = [
-            <MenuItem key="" value="">
-              Any {f.placeholder.toLowerCase()}
-            </MenuItem>,
-          ];
-          let group: string | undefined;
-          for (const opt of f.options) {
-            if (opt.group && opt.group !== group) {
-              group = opt.group;
-              items.push(
-                <ListSubheader key={`group-${group}`} className={styles.filterGroup}>
-                  {group}
-                </ListSubheader>,
-              );
-            }
-            items.push(
-              <MenuItem key={opt.value} value={opt.value}>
-                {opt.label}
-              </MenuItem>,
-            );
-          }
           return (
             <FormControl key={f.key} variant="standard" size="small">
               <Select
@@ -458,7 +476,7 @@ function SessionsTableInner<T>(props: SessionsTableProps<T>) {
                 className={`${styles.filterSelect} ${active ? styles.filterActive : ""}`}
                 disableUnderline
               >
-                {items}
+                {buildGroupedMenuItems(f.placeholder, f.options)}
               </Select>
             </FormControl>
           );
@@ -485,18 +503,7 @@ function SessionsTableInner<T>(props: SessionsTableProps<T>) {
             {loading ? (
               <p className={styles.emptyCard}>Loading...</p>
             ) : rows.length === 0 ? (
-              <p className={styles.emptyCard}>
-                {isFiltered ? (
-                  <>
-                    {filteredEmptyText}
-                    <Button size="small" onClick={clearAll} className={styles.clearAll}>
-                      Clear all
-                    </Button>
-                  </>
-                ) : (
-                  emptyText
-                )}
-              </p>
+              <p className={styles.emptyCard}>{emptyContent}</p>
             ) : (
               rows.map((row) => (
                 <div
@@ -541,16 +548,7 @@ function SessionsTableInner<T>(props: SessionsTableProps<T>) {
               ) : rows.length === 0 ? (
                 <tr>
                   <td colSpan={columns.length} className={styles.emptyRow}>
-                    {isFiltered ? (
-                      <>
-                        {filteredEmptyText}
-                        <Button size="small" onClick={clearAll} className={styles.clearAll}>
-                          Clear all
-                        </Button>
-                      </>
-                    ) : (
-                      emptyText
-                    )}
+                    {emptyContent}
                   </td>
                 </tr>
               ) : (

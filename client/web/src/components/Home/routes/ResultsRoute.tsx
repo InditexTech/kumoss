@@ -191,6 +191,7 @@ export default function ResultsRoute() {
               onIterate={wizard.iterate}
               onResetToReport={handleResetToReport}
               isSplitView
+              hideViewReport
             />
           </div>
         </div>
