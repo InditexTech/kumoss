@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -17,6 +17,10 @@ vi.mock("@/hooks/useBreakpoint", () => ({
 }));
 
 const mockUseBreakpoint = vi.mocked(useBreakpoint);
+
+beforeEach(() => {
+  mockUseBreakpoint.mockReturnValue({ isMobile: false, isTablet: false, isDesktop: true, isCompactDesktop: false });
+});
 
 const me: AdminUserEntry = {
   id: 1,
@@ -83,16 +87,14 @@ async function rowFor(name: string) {
 }
 
 describe("UsersPanel responsive", () => {
-  it("hides 'Created' column on mobile viewports", async () => {
+  it("renders card layout on mobile viewports", async () => {
     mockUseBreakpoint.mockReturnValue({ isMobile: true, isTablet: false, isDesktop: false, isCompactDesktop: false });
     mockUsers();
     renderWithProviders(<UsersPanel />, { withNotifications: true });
 
     await screen.findByText("Bob Stone");
-    const headers = screen.getAllByRole("columnheader");
-    const headerTexts = headers.map((h) => h.textContent);
-    expect(headerTexts).not.toContain("Created");
-    expect(headerTexts).toContain("User");
+    expect(screen.queryAllByRole("columnheader")).toHaveLength(0);
+    expect(screen.getByText("Ada Admin")).toBeInTheDocument();
   });
 });
 

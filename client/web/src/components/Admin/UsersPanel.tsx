@@ -194,6 +194,72 @@ export default function UsersPanel() {
     [isMobile, columns],
   );
 
+  const renderMobileCard = useCallback(
+    (u: AdminUserEntry) => {
+      const row = overrides[u.id] ?? u;
+      const title = row.display_name || row.email || `user-${row.id}`;
+      const isSelf = me?.id === row.id;
+      return (
+        <div className={styles.userCard}>
+          <div className={styles.cardTitle}>{title}</div>
+          {row.email && row.display_name && (
+            <div className={styles.cardEmail}>{row.email}</div>
+          )}
+          <div className={styles.cardRoles}>
+            <div className={styles.cardRoleGroup}>
+              <span className={styles.cardRoleLabel}>Operation</span>
+              <Select
+                variant="standard"
+                disableUnderline
+                sx={selectSx}
+                value={row.operation_role}
+                disabled={savingId === row.id}
+                onChange={(e: SelectChangeEvent) =>
+                  void applyRoles(
+                    row,
+                    e.target.value as OperationRole,
+                    row.panel_role,
+                  )
+                }
+              >
+                {OPERATION_ROLE_OPTIONS.map((opt) => (
+                  <MenuItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </div>
+            <div className={styles.cardRoleGroup}>
+              <span className={styles.cardRoleLabel}>Panel</span>
+              <Select
+                variant="standard"
+                disableUnderline
+                displayEmpty
+                sx={selectSx}
+                value={row.panel_role ?? ""}
+                disabled={savingId === row.id || isSelf}
+                onChange={(e: SelectChangeEvent) =>
+                  void applyRoles(
+                    row,
+                    row.operation_role,
+                    (e.target.value || null) as PanelRole | null,
+                  )
+                }
+              >
+                {PANEL_ROLE_OPTIONS.map((opt) => (
+                  <MenuItem key={opt.label} value={opt.value}>
+                    {opt.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </div>
+          </div>
+        </div>
+      );
+    },
+    [overrides, savingId, me?.id, applyRoles],
+  );
+
   return (
     <div className={styles.wrapper}>
       <SessionsTable<AdminUserEntry>
@@ -203,6 +269,7 @@ export default function UsersPanel() {
         rowKey={(u) => String(u.id)}
         searches={searches}
         emptyText="No users found"
+        renderMobileCard={renderMobileCard}
       />
     </div>
   );

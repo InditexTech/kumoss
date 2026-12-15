@@ -73,6 +73,12 @@
   margin-top: 0;
 }
 
+.cardUser {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--tbl-ink);
+}
+
 .cardQuery {
   font-size: 15px;
   font-weight: 400;

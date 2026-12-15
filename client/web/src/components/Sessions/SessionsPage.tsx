@@ -458,6 +458,12 @@ export default function SessionsPage({ variant = "user" }: SessionsPageProps) {
   const renderMobileCard = useCallback(
     (s: SessionSummary) => (
       <div className={styles.sessionCard}>
+        {isAdminView && s.username && (
+          <>
+            <span className={styles.cardLabel}>User</span>
+            <span className={styles.cardUser}>{s.username.split("@")[0]}</span>
+          </>
+        )}
         <span className={styles.cardLabel}>Query</span>
         <span className={styles.cardQuery}>{s.first_query || "-"}</span>
         <span className={styles.cardLabel}>Project</span>
@@ -471,7 +477,7 @@ export default function SessionsPage({ variant = "user" }: SessionsPageProps) {
         </div>
       </div>
     ),
-    [lockOverrides],
+    [lockOverrides, isAdminView],
   );
 
   return (
