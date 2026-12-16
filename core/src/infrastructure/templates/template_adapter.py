@@ -73,7 +73,14 @@ class TemplateAdapter(ITemplate):
     @override
     def render_pr_generator(self, operation_type: OperationType) -> str:
         t = self._get_template(self._core + "pr_generator.jinja")
-        return t.render(OPERATION_TYPE=operation_type.value)
+        # Models miscount characters by 10-20%: aim the prompt below the
+        # hard limit PullRequestService enforces, so cuts stay rare.
+        limit = system_config.git.pr_description_max_length
+        return t.render(
+            OPERATION_TYPE=operation_type.value,
+            DESCRIPTION_TARGET_LENGTH=limit * 85 // 100,
+            TITLE_MAX_LENGTH=min(72, system_config.git.pr_title_max_length),
+        )
 
     @override
     async def render_requests_filter(

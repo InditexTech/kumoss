@@ -324,7 +324,15 @@ storage:
 # or value (see core/src/shared/constants.py::GitProviderName): GITHUB,
 # AZURE_DEVOPS, GITLAB. Full field reference:
 #   https://inditextech.github.io/kumoss/stable/main/reference/configuration/
+#
+# `pr_title_max_length` / `pr_description_max_length` cap the generated pull
+# request, one value for every provider. The defaults are the strictest
+# provider's limits (GitLab titles 255, Azure DevOps descriptions 4000);
+# longer text is truncated before the pull request is opened. Raise them only
+# on GITHUB/GITLAB: Azure DevOps rejects descriptions over 4000 characters.
 git:
   provider: "GITHUB"
   author_name: "Kumoss"
   author_email: "kumoss@noreply.invalid"
+  pr_title_max_length: 255
+  pr_description_max_length: 4000
