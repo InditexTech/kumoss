@@ -50,7 +50,7 @@ class GitHub(IGitProvider):
                 url=f"https://api.github.com/repos/{owner}/{repository}/pulls",
                 content=json.dumps(
                     {
-                        "title": title[:256],
+                        "title": title[:255],
                         "head": head,
                         "base": base,
                         "body": ensure_description_limit(description, _PR_LEN_LIMIT),

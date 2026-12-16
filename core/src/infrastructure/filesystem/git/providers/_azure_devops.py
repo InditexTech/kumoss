@@ -51,7 +51,7 @@ class AzureDevOps(IGitProvider):
                     {
                         "sourceRefName": f"refs/heads/{head}",
                         "targetRefName": f"refs/heads/{base}",
-                        "title": title[:256],
+                        "title": title[:255],
                         "description": ensure_description_limit(
                             description, _PR_LEN_LIMIT
                         ),

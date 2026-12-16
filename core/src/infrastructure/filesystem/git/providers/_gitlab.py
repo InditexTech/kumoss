@@ -48,7 +48,7 @@ class GitLab(IGitProvider):
                     {
                         "source_branch": head,
                         "target_branch": base,
-                        "title": title[:256],
+                        "title": title[:255],
                         "description": ensure_description_limit(
                             description, _PR_LEN_LIMIT
                         ),
