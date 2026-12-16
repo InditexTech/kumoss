@@ -18,9 +18,12 @@ import { Authenticated } from "@/contexts/AuthContext";
 import { useSession } from "@/contexts/SessionContext";
 import { useCurrentView } from "@/hooks/useCurrentView";
 import { useBreakpoint } from "@/hooks/useBreakpoint";
+import { documentationLink } from "@/constants/documentation";
+import { STRINGS } from "@/constants/strings";
 import ConfigurationModal from "@/components/ConfigurationModal/ConfigurationModal";
 import SupportModal from "@/components/SupportModal/SupportModal";
 import DocumentationButton from "./DocumentationButton/DocumentationButton";
+import DocsOutlinedIcon from "./DocumentationButton/DocsOutlinedIcon";
 import ModeDropdown from "./ModeDropdown/ModeDropdown";
 import styles from "./Header.module.css";
 
@@ -52,6 +55,7 @@ function Header() {
   const [configOpen, setConfigOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const docLink = documentationLink();
   const modeDisabled = view !== null && view !== "wizard";
 
   const navItems: NavItem[] = useMemo(() => [
@@ -151,9 +155,24 @@ function Header() {
                     <span className={styles.drawerLabel}>{item.label}</span>
                   </ListItem>
                 ))}
-                <ListItem className={styles.drawerItem}>
-                  <DocumentationButton />
-                </ListItem>
+                {docLink && (
+                  <ListItem
+                    className={styles.drawerItem}
+                    onClick={() => {
+                      window.open(docLink.url, "_blank", "noopener,noreferrer");
+                      setDrawerOpen(false);
+                    }}
+                  >
+                    <ButtonBase className={styles.iconButton} aria-label={STRINGS.documentation.label}>
+                      {docLink.iconUrl ? (
+                        <img src={docLink.iconUrl} alt="" className={styles.headerIcon} />
+                      ) : (
+                        <DocsOutlinedIcon className={styles.headerIcon} />
+                      )}
+                    </ButtonBase>
+                    <span className={styles.drawerLabel}>{STRINGS.documentation.label}</span>
+                  </ListItem>
+                )}
               </List>
             </SwipeableDrawer>
           </>
