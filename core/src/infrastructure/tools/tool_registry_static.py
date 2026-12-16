@@ -2,25 +2,26 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import json
 import inspect
+import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, cast, override
+from typing import Any, cast, override
 
 from pydantic import ValidationError
 
-from src.domains.interfaces import IToolRegistry
 from src.domains.dto import (
     IntentCheck,
-    TerraformDriftReport,
-    ToolCallDTO,
-    ToolResultDTO,
-    ToolDefinitionDTO,
-    TerraformPlanReport,
-    TerraformApplyReport,
-    TerraformImportReport,
     ReconciliationReport,
+    TerraformApplyReport,
+    TerraformDriftReport,
+    TerraformImportReport,
+    TerraformPlanReport,
+    ToolCallDTO,
+    ToolDefinitionDTO,
+    ToolResultDTO,
 )
+from src.domains.interfaces import IToolRegistry
 from src.infrastructure.exceptions import (
     ToolDefinitionContextNotFound,
     ToolDefinitionNameNotFound,

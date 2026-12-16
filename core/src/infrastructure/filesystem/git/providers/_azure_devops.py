@@ -1,20 +1,19 @@
 # SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
 #
 # SPDX-License-Identifier: Apache-2.0
-import httpx
 import json
-
 from typing import override
 
+import httpx
 
 from src.domains.dto import PullRequestDTO
 from src.domains.interfaces.git_provider_interface import IGitProvider
-
 from src.shared.config import system_config
 from src.shared.exceptions import ExceptionHandler
-
+from ._text_utils import ensure_description_limit
 
 _API_VERSION = "7.1-preview"
+_PR_LEN_LIMIT = 4000
 
 
 class AzureDevOps(IGitProvider):
@@ -52,8 +51,10 @@ class AzureDevOps(IGitProvider):
                     {
                         "sourceRefName": f"refs/heads/{head}",
                         "targetRefName": f"refs/heads/{base}",
-                        "title": title,
-                        "description": description,
+                        "title": title[:255],
+                        "description": ensure_description_limit(
+                            description, _PR_LEN_LIMIT
+                        ),
                     }
                 ),
             )

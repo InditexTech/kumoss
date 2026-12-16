@@ -1,18 +1,22 @@
 # SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
 #
 # SPDX-License-Identifier: Apache-2.0
-import httpx
-import json
 import asyncio
-
+import json
 from typing import override
 
+import httpx
 
 from src.domains.dto import PullRequestDTO
 from src.domains.interfaces.git_provider_interface import IGitProvider
-
 from src.shared.config import system_config
 from src.shared.exceptions import ExceptionHandler
+
+from ._text_utils import (
+    ensure_description_limit,
+)
+
+_PR_LEN_LIMIT = 65536
 
 
 class GitHub(IGitProvider):
@@ -46,10 +50,10 @@ class GitHub(IGitProvider):
                 url=f"https://api.github.com/repos/{owner}/{repository}/pulls",
                 content=json.dumps(
                     {
-                        "title": title,
+                        "title": title[:255],
                         "head": head,
                         "base": base,
-                        "body": description,
+                        "body": ensure_description_limit(description, _PR_LEN_LIMIT),
                     }
                 ),
             )
