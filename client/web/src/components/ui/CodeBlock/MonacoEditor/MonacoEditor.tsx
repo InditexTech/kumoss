@@ -289,6 +289,7 @@ const MonacoEditor = ({
   const defaultOptions = useMemo<editor.IStandaloneEditorConstructionOptions>(
     () => ({
       readOnly,
+      domReadOnly: readOnly,
       minimap: { enabled: false },
       stickyScroll: { enabled: stickyScroll },
       scrollBeyondLastLine: false,
