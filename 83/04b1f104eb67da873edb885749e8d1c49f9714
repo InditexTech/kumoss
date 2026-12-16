@@ -1,0 +1,23 @@
+docs/src/modules/main/pages/quickstart.adoc
+  s_abdea4cf8f47d1::t_e87cf53573a46c 406
+docs/src/modules/main/pages/reference/cli-commands.adoc
+  s_abdea4cf8f47d1::t_fc7f7f340ad626 299-300,315,381
+docs/src/modules/main/pages/cli/how-it-works.adoc
+  s_abdea4cf8f47d1::t_10ee0997511ccd 29-30,105-107,204,342
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8304b1f104eb67da873edb885749e8d1c49f9714",
+  "prompts": {},
+  "sessions": {
+    "s_abdea4cf8f47d1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a5349b7c-98bf-406e-b044-6b901fe70b4f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Valerio Gonzalez <luisivg@inditex.com>"
+    }
+  }
+}

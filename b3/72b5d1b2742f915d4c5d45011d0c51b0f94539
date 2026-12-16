@@ -1,0 +1,45 @@
+client/web/src/constants/strings.ts
+  s_91c5dca850554f::t_eeb95454cf9fd0 115-118
+client/web/src/layouts/Header/DocumentationButton/DocsOutlinedIcon.tsx
+  s_91c5dca850554f::t_85dcd1d8e29a49 1-23
+client/web/src/layouts/Header/DocumentationButton/DocumentationButton.test.tsx
+  s_91c5dca850554f::t_d2b7c286076124 1-82
+client/web/src/layouts/Header/DocumentationButton/DocumentationButton.tsx
+  s_91c5dca850554f::t_acce1fe5946b27 1-41
+client/web/src/layouts/Header/Header.tsx
+  s_91c5dca850554f::t_7da1192508390a 19,99
+client/web/src/services/auth.ts
+  s_91c5dca850554f::t_f69b3b0e9c4efe 29-53
+client/web/src/test/handlers.ts
+  s_91c5dca850554f::t_42eaf6d3dfc3d2 31-32
+client/web/src/types/api.ts
+  s_91c5dca850554f::t_19a919e5b2057a 384-387
+config.yaml
+  s_91c5dca850554f::t_6e808203a229c3 265-278
+core/src/api/dtos.py
+  s_91c5dca850554f::t_d9df1642edb319 19,21-22,30-33
+core/src/api/v1/auth.py
+  s_91c5dca850554f::t_0feac2a41679fe 21,30-31
+core/src/shared/config/system_config.py
+  s_91c5dca850554f::t_b5cf0c4464fac6 32-38,421-463,688
+core/tests/api/v1/test_auth_config.py
+  s_91c5dca850554f::t_e117239ab591d8 14,27-32,44,66-67,99-112
+core/tests/shared/config/test_ui_config.py
+  s_91c5dca850554f::t_e58a0f9fb699cf 1-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "b372b5d1b2742f915d4c5d45011d0c51b0f94539",
+  "prompts": {},
+  "sessions": {
+    "s_91c5dca850554f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "62e1d816-0e0a-4efc-b7a6-38adb7b81858",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Valerio Gonzalez <luisivg@inditex.com>"
+    }
+  }
+}

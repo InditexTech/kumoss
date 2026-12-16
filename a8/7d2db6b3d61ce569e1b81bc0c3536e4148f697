@@ -1,0 +1,23 @@
+docs/src/modules/main/pages/additional-information.adoc
+  s_6651f9b7c22cba::t_05456662a4e2c8 12-14
+docs/src/modules/main/pages/guides/deploy-with-helm.adoc
+  s_6651f9b7c22cba::t_e0da2ff646d4b2 325
+docs/src/modules/main/pages/prerequisites.adoc
+  s_6651f9b7c22cba::t_fab30c859a81ad 18-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a87d2db6b3d61ce569e1b81bc0c3536e4148f697",
+  "prompts": {},
+  "sessions": {
+    "s_6651f9b7c22cba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8df81114-d8e4-4baa-814a-327a09093450",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Valerio Gonzalez <luisivg@inditex.com>"
+    }
+  }
+}
