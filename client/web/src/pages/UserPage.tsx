@@ -25,7 +25,7 @@ export default function UserPage() {
           <h1 className={styles.pageTitle}>User</h1>
           <ButtonBase
             className={styles.backButton}
-            onClick={() => navigate("/home")}
+            onClick={() => void navigate("/home")}
           >
             <span className={styles.backButtonText}>Return</span>
             <ArrowForwardIcon className={styles.backButtonIcon} />
@@ -64,7 +64,7 @@ export default function UserPage() {
           <Typography variant="caption" component="h2" className={styles.sectionTitle}>Session History</Typography>
           <ButtonBase
             className={styles.backButton}
-            onClick={() => navigate("/user/sessions")}
+            onClick={() => void navigate("/user/sessions")}
           >
             <span className={styles.backButtonText}>View all sessions</span>
             <ArrowForwardIcon className={styles.backButtonIcon} />
@@ -79,7 +79,7 @@ export default function UserPage() {
               <Typography variant="caption" component="h2" className={styles.sectionTitle}>Admin</Typography>
               <ButtonBase
                 className={styles.backButton}
-                onClick={() => navigate("/admin")}
+                onClick={() => void navigate("/admin")}
               >
                 <span className={styles.backButtonText}>Admin Panel</span>
                 <ArrowForwardIcon className={styles.backButtonIcon} />

@@ -173,3 +173,28 @@
     grid-column: 1 / -1;
   }
 }
+
+@media screen and (max-width: 599px) {
+  .changeRow {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .filterBar {
+    gap: 12px;
+  }
+
+  .filterTab {
+    font-size: 13px;
+    padding: 6px 0 8px;
+  }
+
+  .detailRow {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .detailLabel {
+    width: auto;
+  }
+}

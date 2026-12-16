@@ -94,7 +94,7 @@
 
 /* ─── Responsive ─── */
 
-@media screen and (max-width: 1200px) {
+@media screen and (max-width: 899px) {
   .panel {
     height: auto;
     padding: 24px 0;
@@ -102,5 +102,11 @@
 
   .tabContent {
     overflow: initial;
+  }
+}
+
+@media screen and (max-width: 599px) {
+  .tabBar {
+    gap: 16px;
   }
 }

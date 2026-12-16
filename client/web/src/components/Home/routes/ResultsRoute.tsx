@@ -7,6 +7,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { useSession } from "@/contexts/SessionContext";
 import { useNotification } from "@/contexts/NotificationContext";
 import { useSessionLoader } from "@/hooks/useSessionLoader";
+import { useSwipeablePanel } from "@/hooks/useSwipeablePanel";
 import { isImportSession, isMergeOnlySession } from "@/utils/session";
 import { STRINGS } from "@/constants/strings";
 import { AssistantAnimation } from "@/components/ui";
@@ -18,7 +19,7 @@ import type { TabId } from "../ResultPanel/ResultPanel";
 import type { PrApprovalStep } from "@/types/ui";
 import styles from "../HomeScreen.module.css";
 
-const VALID_TABS: TabId[] = ["plan", "code", "report"];
+const VALID_TABS: TabId[] = ["plan", "code", "report", "policy"];
 const VALID_PR_STEPS: PrApprovalStep[] = ["initial", "confirming"];
 
 function parsePrStep(view: string | null): PrApprovalStep | null {
@@ -108,6 +109,7 @@ export default function ResultsRoute() {
   }, [session, updatePrDetails, showNotification, setSearchParams, wizard]);
 
   const hasArtifacts = Boolean(session.code || session.terraform_report);
+  const { isCompact, scrollRef, activePanel, scrollToPanel } = useSwipeablePanel();
 
   if (loading) return <div className={styles.leftSide}>Loading session…</div>;
   if (error) return <div className={styles.leftSide}>Error: {error}</div>;
@@ -145,19 +147,57 @@ export default function ResultsRoute() {
     );
   }
 
+  if (!isCompact) {
+    return (
+      <>
+        <div className={`${styles.leftSide} ${styles.leftSideChat}`}>
+          <div className={styles.chatFull}>
+            <ChatHistory
+              onIterate={wizard.iterate}
+              onResetToReport={handleResetToReport}
+              isSplitView
+            />
+          </div>
+        </div>
+        <div className={styles.resultSlider}>
+          <ResultPanel tab={resultTab} onTabChange={handleTabChange} />
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
-      <div className={`${styles.leftSide} ${styles.leftSideChat}`}>
-        <div className={styles.chatFull}>
-          <ChatHistory
-            onIterate={wizard.iterate}
-            onResetToReport={handleResetToReport}
-            isSplitView
-          />
-        </div>
+      <div className={styles.panelToggle}>
+        <button
+          type="button"
+          className={`${styles.panelToggleBtn} ${activePanel === "chat" ? styles.panelToggleBtnActive : ""}`}
+          onClick={() => scrollToPanel("chat")}
+        >
+          Chat
+        </button>
+        <button
+          type="button"
+          className={`${styles.panelToggleBtn} ${activePanel === "results" ? styles.panelToggleBtnActive : ""}`}
+          onClick={() => scrollToPanel("results")}
+        >
+          Report
+        </button>
       </div>
-      <div className={styles.resultSlider}>
-        <ResultPanel tab={resultTab} onTabChange={handleTabChange} />
+      <div className={styles.splitScroll} ref={scrollRef}>
+        <div className={styles.splitPane}>
+          <div className={styles.chatFull}>
+            <ChatHistory
+              onIterate={wizard.iterate}
+              onResetToReport={handleResetToReport}
+              isSplitView
+              hideViewReport
+            />
+          </div>
+        </div>
+        <div className={styles.splitPane}>
+          <ResultPanel tab={resultTab} onTabChange={handleTabChange} />
+        </div>
       </div>
     </>
   );

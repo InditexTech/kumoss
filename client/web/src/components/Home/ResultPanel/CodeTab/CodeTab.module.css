@@ -1,0 +1,24 @@
+/*
+ * SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+.codeView {
+  flex: 1;
+  min-height: 0;
+}
+
+/* ─── Responsive ─── */
+
+@media screen and (max-width: 899px) {
+  .codeView {
+    min-height: 320px;
+  }
+}
+
+@media screen and (max-width: 599px) {
+  .codeView {
+    min-height: 240px;
+  }
+}

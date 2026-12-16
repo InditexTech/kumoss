@@ -15,3 +15,49 @@
   font-size: 12px;
   color: light-dark(var(--text-color-light-lighter), var(--text-color-dark-darker));
 }
+
+/* ─── Card Layout (mobile + tablet) ──────── */
+
+.userCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cardTitle {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--tbl-ink);
+}
+
+.cardEmail {
+  font-size: 12px;
+  font-weight: 300;
+  color: var(--tbl-ink-soft);
+}
+
+.cardRoles {
+  display: flex;
+  gap: 24px;
+  margin-top: 8px;
+}
+
+.cardRoleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cardRoleLabel {
+  font-size: 11px;
+  font-weight: 300;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tbl-ink-faint);
+}
+
+@media screen and (max-width: 599px) {
+  .wrapper :global(.MuiSelect-select) {
+    min-width: 90px;
+  }
+}

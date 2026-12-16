@@ -2,14 +2,25 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { server } from "@/test/server";
 import { renderWithProviders } from "@/test/render";
 import type { AdminUserEntry, UpdateUserRolesRequest } from "@/types/api";
+import { useBreakpoint } from "@/hooks/useBreakpoint";
 import UsersPanel from "./UsersPanel";
+
+vi.mock("@/hooks/useBreakpoint", () => ({
+  useBreakpoint: vi.fn(() => ({ isMobile: false, isTablet: false, isDesktop: true, isCompactDesktop: false })),
+}));
+
+const mockUseBreakpoint = vi.mocked(useBreakpoint);
+
+beforeEach(() => {
+  mockUseBreakpoint.mockReturnValue({ isMobile: false, isTablet: false, isDesktop: true, isCompactDesktop: false });
+});
 
 const me: AdminUserEntry = {
   id: 1,
@@ -74,6 +85,18 @@ async function rowFor(name: string) {
   if (!row) throw new Error(`no row for ${name}`);
   return row;
 }
+
+describe("UsersPanel responsive", () => {
+  it("renders card layout on mobile viewports", async () => {
+    mockUseBreakpoint.mockReturnValue({ isMobile: true, isTablet: false, isDesktop: false, isCompactDesktop: false });
+    mockUsers();
+    renderWithProviders(<UsersPanel />, { withNotifications: true });
+
+    await screen.findByText("Bob Stone");
+    expect(screen.queryAllByRole("columnheader")).toHaveLength(0);
+    expect(screen.getByText("Ada Admin")).toBeInTheDocument();
+  });
+});
 
 describe("UsersPanel role management", () => {
   it("sends the full role state on each change and reflects the update", async () => {

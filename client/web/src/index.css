@@ -18,6 +18,8 @@
 
   /* Layout */
   --assistant-top-offset: 15rem;
+  --page-gutter: 2rem;
+  --touch-target-min: 44px;
 
   /* Z-index scale */
   --z-deep-behind: -2;
@@ -184,11 +186,23 @@ body {
   }
 }
 
-/* Phones: reclaim the vertical space above the assistant block.
+/* Tablets: reduce page gutter. */
+@media screen and (max-width: 899px) {
+  :root {
+    --page-gutter: 1.5rem;
+  }
+}
+
+/* Phones: reclaim vertical space above the assistant block, tighten
+   gutter, and bump base font back up from the 13px compact-desktop
+   value (too small for handheld reading).
    Must come after the max-height query so it wins when both apply. */
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 599px) {
   :root {
     --assistant-top-offset: 4rem;
+    --page-gutter: 0.5rem;
+    font-size: 14px;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 

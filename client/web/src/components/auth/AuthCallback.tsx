@@ -16,7 +16,7 @@ function OidcCallback() {
     if (oidc.isLoading) return;
     const state = oidc.user?.state as SigninState | undefined;
     const returnTo = state?.returnTo;
-    navigate(returnTo?.startsWith("/") ? returnTo : "/home", {
+    void navigate(returnTo?.startsWith("/") ? returnTo : "/home", {
       replace: true,
     });
   }, [oidc.isLoading, oidc.user, navigate]);

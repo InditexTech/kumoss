@@ -10,6 +10,7 @@ import LockOpenOutlinedIcon from "@mui/icons-material/LockOpenOutlined";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { useAuth } from "@/contexts/AuthContext";
+import { useBreakpoint } from "@/hooks/useBreakpoint";
 import { useSession } from "@/contexts/SessionContext";
 import { useMode } from "@/contexts/ModeContext";
 import { useNotification } from "@/contexts/NotificationContext";
@@ -41,7 +42,6 @@ import type {
 import { panelRoleAtLeast } from "@/types/api";
 import {
   StatusBadge,
-  ProviderList,
   SideSheet,
   SessionsTable,
   truncate,
@@ -77,11 +77,16 @@ const adminSearches: SearchFieldConfig[] = [
   sessionSearch,
 ];
 
+const MOBILE_HIDDEN_COLS = new Set(["created", "apply"]);
+const COMPACT_HIDDEN_COLS = new Set(["created"]);
+const ADMIN_MOBILE_HIDDEN_COLS = new Set(["created", "apply", "id"]);
+const ADMIN_COMPACT_HIDDEN_COLS = new Set(["created", "id"]);
+
 const baseColumns: ColumnDef<SessionSummary>[] = [
   {
     key: "query",
     header: "Query",
-    width: "34%",
+    width: "38%",
     render: (s) => (
       <span title={s.first_query || ""}>{truncate(s.first_query)}</span>
     ),
@@ -89,35 +94,21 @@ const baseColumns: ColumnDef<SessionSummary>[] = [
   {
     key: "project",
     header: "Project",
-    width: "16%",
+    width: "18%",
     className: styles.secondaryCell,
     render: (s) => extractProjectName(s.workspace.uri),
   },
   {
     key: "type",
     header: "Type",
-    width: "8%",
+    width: "10%",
     className: styles.secondaryCell,
     render: (s) => s.operation || "-",
   },
   {
-    key: "providers",
-    header: "Providers",
-    width: "12%",
-    className: styles.secondaryCell,
-    render: (s) => (
-      <ProviderList
-        providers={(s.providers ?? []).map((p) => p.name)}
-        variant="icons"
-        hideUtilities
-        className={styles.providerIcons}
-      />
-    ),
-  },
-  {
     key: "status",
     header: "Status",
-    width: "10%",
+    width: "12%",
     render: (s) => <StatusBadge variant={s.current_status} />,
   },
   {
@@ -135,7 +126,7 @@ const baseColumns: ColumnDef<SessionSummary>[] = [
   {
     key: "created",
     header: "Created",
-    width: "14%",
+    width: "16%",
     className: styles.secondaryCell,
     render: (s) => formatDateTime(s.created_at),
   },
@@ -148,7 +139,7 @@ function buildAdminColumns(
     {
       key: "user",
       header: "User",
-      width: "12%",
+      width: "14%",
       render: (s) => (s.username ? s.username.split("@")[0] : "-"),
     },
     {
@@ -161,7 +152,7 @@ function buildAdminColumns(
     {
       key: "query",
       header: "Query",
-      width: "18%",
+      width: "22%",
       render: (s) => (
         <span title={s.first_query || ""}>{truncate(s.first_query)}</span>
       ),
@@ -169,7 +160,7 @@ function buildAdminColumns(
     {
       key: "project",
       header: "Project",
-      width: "14%",
+      width: "16%",
       className: styles.secondaryCell,
       render: (s) => extractProjectName(s.workspace.uri),
     },
@@ -181,23 +172,9 @@ function buildAdminColumns(
       render: (s) => s.operation,
     },
     {
-      key: "providers",
-      header: "Providers",
-      width: "12%",
-      className: styles.secondaryCell,
-      render: (s) => (
-        <ProviderList
-          providers={(s.providers ?? []).map((p) => p.name)}
-          variant="icons"
-          hideUtilities
-          className={styles.providerIcons}
-        />
-      ),
-    },
-    {
       key: "status",
       header: "Status",
-      width: "8%",
+      width: "10%",
       render: (s) => <StatusBadge variant={s.current_status} />,
     },
     {
@@ -210,7 +187,7 @@ function buildAdminColumns(
     {
       key: "created",
       header: "Created",
-      width: "13%",
+      width: "15%",
       className: styles.secondaryCell,
       render: (s) => formatDateTime(s.created_at),
     },
@@ -253,6 +230,7 @@ interface SessionsPageProps {
 export default function SessionsPage({ variant = "user" }: SessionsPageProps) {
   const isAdminView = variant === "admin";
   const { panelRole } = useAuth();
+  const { isMobile, isCompactDesktop } = useBreakpoint();
   const navigate = useNavigate();
   const { updateSession, prDetails, updatePrDetails } = useSession();
   const { setMode } = useMode();
@@ -398,6 +376,19 @@ export default function SessionsPage({ variant = "user" }: SessionsPageProps) {
     [lockOverrides, canToggleLock, handleToggleLock],
   );
 
+  const visibleColumns = useMemo(() => {
+    const cols = isAdminView ? adminColumns : baseColumns;
+    if (isMobile) {
+      const hidden = isAdminView ? ADMIN_MOBILE_HIDDEN_COLS : MOBILE_HIDDEN_COLS;
+      return cols.filter((col) => !hidden.has(col.key));
+    }
+    if (isCompactDesktop) {
+      const hidden = isAdminView ? ADMIN_COMPACT_HIDDEN_COLS : COMPACT_HIDDEN_COLS;
+      return cols.filter((col) => !hidden.has(col.key));
+    }
+    return cols;
+  }, [isMobile, isCompactDesktop, isAdminView, adminColumns]);
+
   function handleRowClick(row: SessionSummary) {
     setSessionParam(row.uuid);
   }
@@ -465,15 +456,41 @@ export default function SessionsPage({ variant = "user" }: SessionsPageProps) {
     setSessionParam(null);
   }
 
+  const renderMobileCard = useCallback(
+    (s: SessionSummary) => (
+      <div className={styles.sessionCard}>
+        {isAdminView && s.username && (
+          <>
+            <span className={styles.cardLabel}>User</span>
+            <span className={styles.cardUser}>{s.username.split("@")[0]}</span>
+          </>
+        )}
+        <span className={styles.cardLabel}>Query</span>
+        <span className={styles.cardQuery}>{s.first_query || "-"}</span>
+        <span className={styles.cardLabel}>Project</span>
+        <span className={styles.cardProject}>{extractProjectName(s.workspace.uri)}</span>
+        <div className={styles.cardFooter}>
+          <span className={styles.cardOperation}>{s.operation || "-"}</span>
+          <StatusBadge variant={s.current_status} />
+          {(lockOverrides[s.uuid] ?? s.is_blocked) && (
+            <LockOutlinedIcon className={styles.cardLockIcon} />
+          )}
+        </div>
+      </div>
+    ),
+    [lockOverrides, isAdminView],
+  );
+
   return (
     <div className={styles.wrapper}>
       <SessionsTable<SessionSummary>
-        columns={isAdminView ? adminColumns : baseColumns}
+        columns={visibleColumns}
         fetchData={fetchSessions}
         filters={filters}
         rowKey={(s) => s.uuid}
         searches={isAdminView ? adminSearches : userSearches}
         onRowClick={handleRowClick}
+        renderMobileCard={renderMobileCard}
         extraToolbarContent={
           isAdminView ? (
             <a

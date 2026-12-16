@@ -28,14 +28,17 @@ const Footer = () => {
   const providerNames = (session.providers ?? []).map((p) => p.name);
 
   const hasContent =
-    !!session.first_query || providerNames.length > 0 || !!repoUri || !!rootPath;
+    !!session.first_query ||
+    providerNames.length > 0 ||
+    !!repoUri ||
+    !!rootPath;
 
   if (isTimelineMode) {
     return (
       <div className={styles.timelineContainer}>
         <UserSessionsHistory
           pageSize={20}
-          onSelectSession={(s) => navigate(`/user/sessions?session=${s.uuid}`)}
+          onSelectSession={(s) => void navigate(`/user/sessions?session=${s.uuid}`)}
         />
       </div>
     );
@@ -81,16 +84,6 @@ const Footer = () => {
                 {rootPath}
               </Typography>
             </Tooltip>
-          </div>
-        )}
-        {providerNames.length > 0 && (
-          <div className={styles.containerUnitIcon}>
-            <ProviderList
-              providers={providerNames}
-              variant="icons"
-              empty={null}
-              className={styles.providerBadge}
-            />
           </div>
         )}
       </div>

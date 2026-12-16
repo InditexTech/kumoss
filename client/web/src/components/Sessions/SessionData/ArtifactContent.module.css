@@ -11,7 +11,7 @@
 
 .reportContainer {
   overflow-y: auto;
-  max-height: calc(100vh - 180px);
+  max-height: calc(100dvh - 180px);
 }
 
 .executionSummary {
@@ -89,4 +89,20 @@
 
 .reportCard:has(+ .reportCard) > :first-child {
   margin-bottom: 0;
+}
+
+/* ─── Responsive ─────────────────────── */
+
+@media screen and (max-width: 599px) {
+  .reportContainer {
+    max-height: calc(100dvh - 120px);
+  }
+
+  .executionSummary {
+    margin-bottom: 16px;
+  }
+
+  .targetsList {
+    max-height: 80px;
+  }
 }

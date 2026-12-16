@@ -129,7 +129,7 @@
   max-width: 520px;
 }
 
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 599px) {
   .buttonRow {
     flex-direction: column;
     gap: 12px;

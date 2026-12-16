@@ -1,0 +1,38 @@
+/*
+ * SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+.policySummaryCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px;
+  gap: 16px;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 32px;
+}
+
+.policySummaryLabel {
+  color: light-dark(#000000, #ffffff);
+  margin: 0;
+}
+
+.policySummaryHeadline {
+  margin: 0;
+}
+
+.policySummaryHeadline.passed {
+  color: var(--color-create);
+}
+
+.policySummaryHeadline.failed {
+  color: var(--color-danger);
+}
+
+.policySummaryDescription {
+  color: light-dark(#000000, #ffffff);
+  margin: 0;
+}

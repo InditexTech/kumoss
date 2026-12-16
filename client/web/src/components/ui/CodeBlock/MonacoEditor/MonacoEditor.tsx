@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { useCallback, useRef, useEffect, useState } from "react";
+import { useCallback, useRef, useEffect, useState, useMemo } from "react";
 import * as monaco from "monaco-editor";
 import Editor, { DiffEditor, loader } from "@monaco-editor/react";
 import type {
@@ -28,7 +28,7 @@ import styles from "./MonacoEditor.module.css";
 const narrowViewport =
   typeof window !== "undefined" &&
   typeof window.matchMedia === "function" &&
-  window.matchMedia("(max-width: 768px)").matches;
+  window.matchMedia("(max-width: 599px)").matches;
 
 let monacoConfigured = false;
 
@@ -136,6 +136,8 @@ const getLanguageFromFileName = (fileName: string): string => {
   return ext ? EXTENSION_MAP[ext] || "hcl" : "hcl";
 };
 
+const EMPTY_OPTIONS: editor.IStandaloneEditorConstructionOptions = {};
+
 interface MonacoEditorProps {
   code?: string;
   language?: string;
@@ -161,7 +163,7 @@ const MonacoEditor = ({
   readOnly = true,
   showLineNumbers = true,
   onChange,
-  options = {},
+  options = EMPTY_OPTIONS,
   files = null,
   newFiles = null,
   activeFile = null,
@@ -284,42 +286,48 @@ const MonacoEditor = ({
     if (onFileChange) onFileChange(fileName);
   };
 
-  const defaultOptions: editor.IStandaloneEditorConstructionOptions = {
-    readOnly,
-    minimap: { enabled: false },
-    stickyScroll: { enabled: stickyScroll },
-    scrollBeyondLastLine: false,
-    fontSize: 14,
-    fontFamily: "'Monaco', 'Menlo', 'Ubuntu Mono', monospace",
-    lineHeight: 21,
-    lineNumbers: showLineNumbers ? ("on" as const) : ("off" as const),
-    folding: true,
-    // Phones: unwrapped code means constant horizontal panning.
-    wordWrap: narrowViewport ? ("on" as const) : ("off" as const),
-    automaticLayout: true,
-    contextmenu: false,
-    selectOnLineNumbers: true,
-    roundedSelection: false,
-    cursorStyle: "line" as const,
-    scrollbar: {
-      horizontal: "visible" as const,
-      vertical: "visible" as const,
-      horizontalScrollbarSize: 12,
-      verticalScrollbarSize: 12,
-    },
-    overviewRulerBorder: false,
-    hideCursorInOverviewRuler: true,
-    ...options,
-  };
+  const defaultOptions = useMemo<editor.IStandaloneEditorConstructionOptions>(
+    () => ({
+      readOnly,
+      minimap: { enabled: false },
+      stickyScroll: { enabled: stickyScroll },
+      scrollBeyondLastLine: false,
+      fontSize: 14,
+      fontFamily: "'Monaco', 'Menlo', 'Ubuntu Mono', monospace",
+      lineHeight: 21,
+      lineNumbers: showLineNumbers ? "on" : "off",
+      lineNumbersMinChars: 3,
+      lineDecorationsWidth: 4,
+      glyphMargin: false,
+      folding: true,
+      wordWrap: narrowViewport ? "on" : "off",
+      automaticLayout: true,
+      contextmenu: false,
+      selectOnLineNumbers: true,
+      roundedSelection: false,
+      cursorStyle: "line",
+      scrollbar: {
+        horizontal: "visible",
+        vertical: "visible",
+        horizontalScrollbarSize: 12,
+        verticalScrollbarSize: 12,
+      },
+      overviewRulerBorder: false,
+      hideCursorInOverviewRuler: true,
+      ...options,
+    }),
+    [readOnly, stickyScroll, showLineNumbers, options],
+  );
 
-  // Inline (unified) diff; unchanged regions collapse so the full-context
-  // diffs the backend produces read like plain `git diff` output.
-  const diffOptions: editor.IDiffEditorConstructionOptions = {
-    ...defaultOptions,
-    renderSideBySide: false,
-    hideUnchangedRegions: { enabled: true },
-    renderOverviewRuler: false,
-  };
+  const diffOptions = useMemo<editor.IDiffEditorConstructionOptions>(
+    () => ({
+      ...defaultOptions,
+      renderSideBySide: false,
+      hideUnchangedRegions: { enabled: true },
+      renderOverviewRuler: false,
+    }),
+    [defaultOptions],
+  );
 
   const monacoTheme = editorTheme ? "kumoss-dark" : "kumoss-light";
 
