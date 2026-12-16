@@ -2,10 +2,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from collections.abc import Coroutine
-from typing import Any, Callable, cast
+from collections.abc import Callable, Coroutine
+from typing import Any, cast
 
-from src.application.exceptions import SetLockError, TerraformValidationFailedError
+from src.application.exceptions import (
+    RequestFilterException,
+    SetLockError,
+    TerraformValidationFailedError,
+)
 from src.application.services.report_service import ReportService
 from src.application.services.requests_filter_service import RequestsFilterService
 from src.application.services.terraform_drift_service import TerraformDriftService
@@ -62,6 +66,7 @@ class TerraformCRUDHandler:
         ctx = self.__ctx
 
         async def background_task():
+            reply: str | None = None
             try:
                 await self.__session_svc.next_round(q)
                 _ = await self.__session_svc.update_status(
@@ -147,7 +152,10 @@ class TerraformCRUDHandler:
                         ctx, report.potential_impact.banner.description
                     )
                 self.__workspace_svc.pin_workspace(ctx.id, ctx.call_dir)
+            except RequestFilterException as e:
+                reply = e.message
+                raise
             finally:
-                await self.__session_svc.save(q)
+                await self.__session_svc.save(q, reply)
 
         return background_task

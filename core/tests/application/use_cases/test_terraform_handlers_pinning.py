@@ -164,8 +164,11 @@ class TestCrudHandlerPinning(_CrudHandlerTestCase):
 
         self.workspace_svc.pin_workspace.assert_not_called()
         self.validation_svc.generate_and_validate.assert_not_awaited()
-        # save() runs from the finally so the rejection reaches the chat.
-        self.session_svc.save.assert_awaited_once_with("make me a sandwich")
+        # save() runs from the finally with the filter's explanation as the
+        # reply, so chat_reply does not overwrite it.
+        self.session_svc.save.assert_awaited_once_with(
+            "make me a sandwich", "not an IaC request"
+        )
 
 
 class TestCrudHandlerBlocking(_CrudHandlerTestCase):
@@ -333,8 +336,11 @@ class TestDriftHandlerFlow(_HandlerTestCase):
 
         self.drift_svc.detect_and_resolve_drift.assert_not_awaited()
         self.target_svc.generate_drift.assert_not_awaited()
-        # save() runs from the finally so the rejection reaches the chat.
-        self.session_svc.save.assert_awaited_once_with("make me a sandwich")
+        # save() runs from the finally with the filter's explanation as the
+        # reply, so chat_reply does not overwrite it.
+        self.session_svc.save.assert_awaited_once_with(
+            "make me a sandwich", "not an IaC request"
+        )
 
 
 if __name__ == "__main__":

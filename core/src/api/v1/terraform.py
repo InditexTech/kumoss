@@ -31,10 +31,10 @@ from src.application.services.session_orchestration_service import (
 )
 from src.clients.authz.models.action_name import ActionName
 from src.domains.entities import SessionContext, User
-from src.domains.services.manifest_service import Authorize
-from src.domains.value_objects.provider_scope import ProviderScope
 from src.domains.services.database_service import DatabaseService
+from src.domains.services.manifest_service import Authorize
 from src.domains.services.tracer_service import tracer
+from src.domains.value_objects.provider_scope import ProviderScope
 from src.domains.value_objects.token_claims import TokenClaims
 from src.infrastructure.external.mapping_service import MappingServiceClient
 from src.infrastructure.external.notification_service import NotificationServiceClient

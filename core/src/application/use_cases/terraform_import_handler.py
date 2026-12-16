@@ -3,13 +3,16 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import json
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from dataclasses import asdict
-from typing import Callable, Any
+from typing import Any
 
-from src.application.exceptions import TerraformValidationFailedError
-from src.application.services.requests_filter_service import RequestsFilterService
+from src.application.exceptions import (
+    RequestFilterException,
+    TerraformValidationFailedError,
+)
 from src.application.services.report_service import ReportService
+from src.application.services.requests_filter_service import RequestsFilterService
 from src.application.services.terraform_drift_service import TerraformDriftService
 from src.application.services.terraform_import_service import TerraformImportService
 from src.domains.dto import (
@@ -104,6 +107,7 @@ class TerraformImportHandler:
         ctx = self.__ctx
 
         async def background_task():
+            reply: str | None = None
             try:
                 await self.__session_svc.next_round(q)
                 _ = await self.__session_svc.update_status(
@@ -250,7 +254,10 @@ class TerraformImportHandler:
                         }
                     ),
                 )
+            except RequestFilterException as e:
+                reply = e.message
+                raise
             finally:
-                await self.__session_svc.save(q)
+                await self.__session_svc.save(q, reply)
 
         return background_task

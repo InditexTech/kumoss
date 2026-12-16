@@ -2,11 +2,12 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from collections.abc import Coroutine
-from typing import Callable, Any
+from collections.abc import Callable, Coroutine
+from typing import Any
 
-from src.application.services.requests_filter_service import RequestsFilterService
+from src.application.exceptions import RequestFilterException
 from src.application.services.report_service import ReportService
+from src.application.services.requests_filter_service import RequestsFilterService
 from src.application.services.terraform_drift_service import TerraformDriftService
 from src.domains.entities.session import SessionContext
 from src.domains.services import (
@@ -47,6 +48,7 @@ class TerraformDriftHandler:
         ctx = self.__ctx
 
         async def background_task():
+            reply: str | None = None
             try:
                 await self.__session_svc.next_round(q)
                 _ = await self.__session_svc.update_status(
@@ -99,7 +101,10 @@ class TerraformDriftHandler:
                     type=ReportType.DRIFT,
                     content=content,
                 )
+            except RequestFilterException as e:
+                reply = e.message
+                raise
             finally:
-                await self.__session_svc.save(q)
+                await self.__session_svc.save(q, reply)
 
         return background_task

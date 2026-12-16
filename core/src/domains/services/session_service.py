@@ -65,12 +65,20 @@ class SessionService:
         self.__ctx.set_round(rid)
         self.__ctx.history.add_user_query(q)
 
-    async def save(self, query: str) -> None:
+    async def save(self, query: str, reply: str | None = None) -> None:
+        """Persist both histories, adding the round's user-facing chat turn.
+
+        :param query: The query that opened the round
+        :param reply: A reply already written for the user (e.g. the request
+            filter's explanation). When given it is stored verbatim instead
+            of being re-inferred from the internal history.
+        """
         try:
-            reply = await self.__chat_reply(
-                f"My request was: {query}\n",
-                self.__ctx.history,
-            )
+            if reply is None:
+                reply = await self.__chat_reply(
+                    f"My request was: {query}\n",
+                    self.__ctx.history,
+                )
             self.__ctx.chat_history.append_turn(query, reply)
         except ExceptionHandler:
             logging.warning(

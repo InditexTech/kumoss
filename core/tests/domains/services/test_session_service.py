@@ -126,6 +126,35 @@ class TestUserQueries(_ServiceBase):
         self.assertEqual(self.ctx.history.user_queries, ("add a vnet", "and a subnet"))
 
 
+class TestSaveWithGivenReply(_ServiceBase):
+    """A reply already written for the user (the request filter's answer to
+    an off-topic or informational query) is stored verbatim."""
+
+    async def test_given_reply_is_stored_verbatim(self):
+        await self.svc.next_round("what is a terraform module?")
+        await self.svc.save(
+            "what is a terraform module?", "A module is a container for resources."
+        )
+
+        self.assertEqual(
+            self.chat(),
+            [
+                {
+                    "user": "what is a terraform module?",
+                    "assistant": "A module is a container for resources.",
+                }
+            ],
+        )
+        self.database.update_history.assert_awaited_once_with(self.ctx)
+
+    async def test_given_reply_skips_chat_reply_inference(self):
+        await self.svc.next_round("what is a terraform module?")
+        await self.svc.save("what is a terraform module?", "on-point answer")
+
+        self.llm.generate_text.assert_not_awaited()
+        self.templates.render.assert_not_awaited()
+
+
 class TestSaveEdgeCases(_ServiceBase):
     async def test_an_empty_reply_skips_the_turn(self):
         self.llm.generate_text.return_value = ""
