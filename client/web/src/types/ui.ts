@@ -62,6 +62,27 @@ export const EVENT_STATUS = {
 
 export type EventStatus = (typeof EVENT_STATUS)[keyof typeof EVENT_STATUS];
 
+// ─── Pipeline Steps ─────────────────────────────────────────
+
+/** One row of the planning checklist, fed by one or more SSE statuses. */
+export interface PipelineStepDef {
+  label: string;
+  statuses: readonly string[];
+  /** Hosts the generate ⇄ validate loop, so it can show an attempt count. */
+  retries?: boolean;
+}
+
+export type PipelineStepState = "done" | "active" | "pending";
+
+export interface PipelineProgress {
+  /** Last status folded in; repeats are ignored (SSE re-sends it on every poll). */
+  status: string;
+  /** Index of the active step; the step count once the round is over. */
+  activeIndex: number;
+  /** Generation attempts seen since the active retry-hosting step began. */
+  attempts: number;
+}
+
 // ─── Assistant Message ──────────────────────────────────────
 
 export interface AssistantMsgState {

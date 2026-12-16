@@ -146,6 +146,10 @@ export function useTerraformActions() {
       setAssistantMsgState((prev) => ({
         ...prev,
         pipelineStep: PHASE.INIT,
+        // Drop the previous round's status and message so the planning
+        // checklist doesn't open on a stale, fully-checked state.
+        sseStatus: "",
+        msg: "",
         isApplyMode: isApplyAction(params),
       }));
 
