@@ -822,8 +822,11 @@ class TestTerraformImportHandler(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(RequestFilterException):
             await task()
 
-        # save() runs from the finally so the rejection reaches the chat.
-        self.session_svc.save.assert_awaited_once_with("create something")
+        # save() runs from the finally with the filter's explanation as the
+        # reply, so chat_reply does not overwrite it.
+        self.session_svc.save.assert_awaited_once_with(
+            "create something", "not an IaC request"
+        )
 
     async def test_session_saved_on_generation_failure(self):
         self.requests_filter_svc.filter.return_value = True

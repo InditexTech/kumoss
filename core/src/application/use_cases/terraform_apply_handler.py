@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from collections.abc import Coroutine
-from typing import Callable, Any, cast
+from collections.abc import Callable, Coroutine
+from typing import Any, cast
 
 from src.application.exceptions import TerraformValidationFailedError
 from src.application.services import ReportService
@@ -12,14 +12,14 @@ from src.domains.entities import SessionContext
 from src.domains.interfaces import ITerraform, IWorkspace
 from src.domains.services import (
     ComplianceCheckService,
-    TemplateOrchestrationService,
     SessionService,
+    TemplateOrchestrationService,
 )
 from src.infrastructure.external.notification_service import NotificationServiceClient
 from src.shared.constants import (
+    PromptsLibrary,
     ReportType,
     SessionStatus,
-    PromptsLibrary,
 )
 
 
@@ -53,8 +53,8 @@ class TerraformApplyHandler:
         ctx = self.__ctx
 
         async def background_task():
+            round_query = "Terraform apply."
             try:
-                round_query = "Terraform apply."
                 q = "Apply the IaC session changes"
                 await self.__session_svc.next_round(round_query)
                 _ = await self.__session_svc.update_status(
