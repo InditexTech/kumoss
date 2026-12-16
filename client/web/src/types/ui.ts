@@ -53,6 +53,7 @@ export type PipelinePhase = (typeof PHASE)[keyof typeof PHASE];
 export const EVENT_STATUS = {
   COMPLETED: "COMPLETED",
   UNCOMPLETED: "UNCOMPLETED",
+  APPLIED: "APPLIED",
   FAILED: "FAILED",
   REPORT: "REPORT",
   VALIDATING: "VALIDATING",

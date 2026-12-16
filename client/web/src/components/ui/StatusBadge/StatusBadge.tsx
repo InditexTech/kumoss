@@ -15,6 +15,7 @@ const VARIANT_CLASS: Record<string, string | undefined> = {
   create: styles.create,
   created: styles.created,
   completed: styles.completed,
+  applied: styles.completed,
   succeeded: styles.succeeded,
   successfully_imported: styles.successfully_imported,
   imported: styles.successfully_imported,

@@ -112,6 +112,8 @@ class SessionStatus(Enum):
     APPLY = "apply"
     COMPLETED = "completed"
     UNCOMPLETED = "uncompleted"
+    # Frozen statuses - no further operations
+    APPLIED = "applied"
     FAILED = "failed"
 
 

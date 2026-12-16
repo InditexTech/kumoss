@@ -1,5 +1,41 @@
 # Changelog
 
+## [1.1.2](https://github.com/InditexTech/kumoss/compare/v1.1.1...v1.1.2) (2026-12-11)
+
+### Highlights
+
+- **New resource prompts are picked up on their own.** Each resource prompt carries a description in its Langfuse config. The prompt compositor builds its list of templates from those descriptions instead of the hand-written `resources_list`. A new or renamed resource prompt is selectable as soon as it exists in Langfuse with the environment's label.
+- **Fewer false compliance failures.** The intent check now receives the prompts of the resources selected for the round. Companion resources and defaults those prompts add are no longer reported as `scope_exceeded`.
+- **Steadier applies and destroys.** The generator declares hidden dependencies with `depends_on`: grants, private endpoints, APIs to enable, and deletion locks. This prevents random `403`, "resource in use" and `ScopeLocked` failures.
+- **Notifications link straight to the session.** Subjects are plain titles, and each notification links to the user and admin views of the session and to its Langfuse traces.
+
+### Before you upgrade
+
+- **Prompts are re-seeded on the next core start.** The seeder pushes the new Terraform guidelines and re-pushes every resource prompt that has no `config.description` yet (same text, new config). Environment labels still on the previous seeded version move to the new one. Customized versions keep their labels.
+- **Custom resource prompts need a description.** A resource prompt without `config.description` is still listed, but by name only and with a warning, so the compositor rarely selects it. Add a description that says what the resource is and which other templates to select with it. `resources_list` is no longer read.
+- **`telemetry.langfuse_public_url`** must be the browser-facing Langfuse URL for the traces link to work. Without it, the link points at `http://localhost:3000`. The Helm chart sets it from `langfuse.publicUrl`. Set `telemetry.langfuse_project_id` if your Langfuse project isn't `kumoss`.
+- **Notification consumers:** the *Open session* link (`/home/results/<id>`) is replaced by the session deep links, and the subject no longer contains the session id or sender. Update any mail rule or integration that parses either.
+
+
+### Features
+
+* **core:** each resource prompt stores a description in its Langfuse config (`config.description`): what the resource is, what the template covers and which templates to also select. The seeder treats a config difference like a text difference ([#636](https://github.com/InditexTech/kumoss/issues/636)) ([9a90074](https://github.com/InditexTech/kumoss/commit/9a9007437afb60e69b2981c34ee80fb37478653c))
+* **core:** the prompt compositor lists the available templates from the resource prompts' descriptions, one section per provider, instead of the hand-written `resources_list`. A prompt without a description is listed by name only, with a warning ([#637](https://github.com/InditexTech/kumoss/issues/637)) ([9ac70ef](https://github.com/InditexTech/kumoss/commit/9ac70efdf4601ca49a64373b937b3c36c09b7226), [7c52c0c](https://github.com/InditexTech/kumoss/commit/7c52c0cd5c31f0addbc8d01fce6c56544b1e6910))
+* **prompts:** the general Terraform guidelines gain an *Explicit dependencies (`depends_on`)* section. It covers grants for data-plane resources and workloads, private endpoints, subnet associations, firewall rules, APIs to enable, deletion locks, cycle avoidance and `time_sleep` for slow grant propagation, and is skipped for import tasks ([#649](https://github.com/InditexTech/kumoss/issues/649), [#653](https://github.com/InditexTech/kumoss/issues/653)) ([35a6f9d](https://github.com/InditexTech/kumoss/commit/35a6f9d6af5d7affe60d1de13548d4ae6476f837), [9f0b658](https://github.com/InditexTech/kumoss/commit/9f0b65861c1a18d0c8036b9ab2381f08ab60e4ba))
+
+
+### Bug Fixes
+
+* **core:** the intent check receives the prompts of the round's selected resources and counts the changes they ask for as requested, so it no longer reports them as `scope_exceeded`. A change a resource prompt asks for but the plan lacks is never `scope_incomplete` ([#651](https://github.com/InditexTech/kumoss/issues/651)) ([239139d](https://github.com/InditexTech/kumoss/commit/239139db3c1ebd789c6e61bad8c3f489e71aa5b3))
+* **notifications:** the subject is the kind's title (*Compliance Review*, *High Impact Change*, *System Failure*, *Deployment Failure*, *User Question*, *Contact Request*). `user_id` is always in the context, and the links are the user and admin session views plus the session's Langfuse traces. New settings: `telemetry.langfuse_public_url` and `telemetry.langfuse_project_id` ([#650](https://github.com/InditexTech/kumoss/issues/650)) ([073d3ff](https://github.com/InditexTech/kumoss/commit/073d3ffe55f1be1ad1158091814f948a071ce2a9))
+* **core:** a public GCP load balancer also selects the `cloud_armor` template ([#636](https://github.com/InditexTech/kumoss/issues/636)) ([1c8a6e3](https://github.com/InditexTech/kumoss/commit/1c8a6e3a07f70a846c883d5fdeae583191de707c))
+
+
+### Documentation
+
+* **install:** the prerequisites page and the Helm guide list port `3000` for the Langfuse console, and the licensing section drops the stale source-available exception for Arize Phoenix. The bundled, opt-in Terraform binary is now the only source-available component ([#649](https://github.com/InditexTech/kumoss/issues/649)) ([3225777](https://github.com/InditexTech/kumoss/commit/32257778e8f4910af409d94a12f406ce382e93b9))
+* **prompts:** the prompt registry, *Customize prompts* and *End-to-end flow* pages describe resource prompt descriptions, how the compositor discovers templates, and how the seeder compares text and config ([#636](https://github.com/InditexTech/kumoss/issues/636), [#637](https://github.com/InditexTech/kumoss/issues/637)) ([9a90074](https://github.com/InditexTech/kumoss/commit/9a9007437afb60e69b2981c34ee80fb37478653c), [9ac70ef](https://github.com/InditexTech/kumoss/commit/9ac70efdf4601ca49a64373b937b3c36c09b7226))
+
 ## [1.1.1](https://github.com/InditexTech/kumoss/compare/v1.1.0...v1.1.1) (2026-12-02)
 
 ### Highlights

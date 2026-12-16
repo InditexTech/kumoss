@@ -6,6 +6,7 @@ import { useRef, useEffect, useCallback, useState } from "react";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import { useSession } from "@/contexts/SessionContext";
 import { STRINGS } from "@/constants/strings";
+import { CLOSED_STATUSES } from "@/types/api";
 import ChatMessage from "./ChatMessage";
 import ChatActionBar from "./ChatActionBar";
 import styles from "./ChatHistory.module.css";
@@ -24,9 +25,11 @@ interface ChatHistoryProps {
 
 export default function ChatHistory({ onIterate, onResetToReport, disabled, isApplyResult, isSplitView, hideActions, hideViewReport }: ChatHistoryProps) {
   const { session } = useSession();
-  // The backend refuses to resume failed sessions (the lock is never
-  // acquired after the 202), so a follow-up would silently never start.
-  const iterateDisabled = disabled || session.current_status === "failed";
+  // The backend refuses any new round on a failed or applied session (409),
+  // so a follow-up could never start.
+  const closed =
+    !!session.current_status && CLOSED_STATUSES.includes(session.current_status);
+  const iterateDisabled = disabled || closed;
   const messages = session.history ?? [];
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -77,7 +80,9 @@ export default function ChatHistory({ onIterate, onResetToReport, disabled, isAp
           className={styles.input}
           placeholder={
             iterateDisabled && !disabled
-              ? STRINGS.chat.followUpDisabledPlaceholder
+              ? session.current_status === "applied"
+                ? STRINGS.chat.followUpAppliedPlaceholder
+                : STRINGS.chat.followUpDisabledPlaceholder
               : STRINGS.chat.followUpPlaceholder
           }
           onKeyDown={handleKeyDown}

@@ -127,6 +127,7 @@ export function subscribeToSession(
 export type SessionCheckResult =
   | { status: "completed" }
   | { status: "uncompleted" }
+  | { status: "applied" }
   | { status: "failed" }
   | { status: "in_progress" }
   | { status: "not_found" };
@@ -146,6 +147,7 @@ export async function checkSessionStatus(
     if (data.current_status === "completed") return { status: "completed" };
     if (data.current_status === "uncompleted")
       return { status: "uncompleted" };
+    if (data.current_status === "applied") return { status: "applied" };
     if (data.current_status === "failed") return { status: "failed" };
     return { status: "in_progress" };
   } catch (err) {

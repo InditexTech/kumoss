@@ -6,6 +6,13 @@ COPY ./client/web /public
 
 WORKDIR /public
 
+# Header documentation button (client/web/src/constants/documentation.ts).
+# Vite inlines these into the bundle, so they are build-time only. Leave
+# them unset for the official docs and built-in icon; an empty
+# VITE_DOCUMENTATION_URL hides the button.
+ARG VITE_DOCUMENTATION_URL
+ARG VITE_DOCUMENTATION_ICON_URL
+
 RUN  npm ci && npm run build
 
 # Keep the tag next to the digest so the nginx version is visible in reviews

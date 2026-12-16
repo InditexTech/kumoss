@@ -7,6 +7,7 @@ import { screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useSession } from "@/contexts/SessionContext";
 import { renderWithProviders } from "@/test/render";
+import { STRINGS } from "@/constants/strings";
 import ChatHistory from "./ChatHistory";
 import React, { useEffect } from "react";
 
@@ -160,5 +161,34 @@ describe("ChatHistory", () => {
   it("shows the action bar by default", () => {
     renderChat();
     expect(screen.getByText("View Report")).toBeInTheDocument();
+  });
+
+  it("closes the follow-up input on an applied session", () => {
+    renderChat(undefined, { current_status: "applied" });
+
+    const input = screen.getByLabelText("Follow-up question");
+    expect(input).toBeDisabled();
+    expect(input).toHaveAttribute(
+      "placeholder",
+      STRINGS.chat.followUpAppliedPlaceholder,
+    );
+    expect(screen.getByLabelText("Send message")).toBeDisabled();
+  });
+
+  it("closes the follow-up input on a failed session", () => {
+    renderChat(undefined, { current_status: "failed" });
+
+    const input = screen.getByLabelText("Follow-up question");
+    expect(input).toBeDisabled();
+    expect(input).toHaveAttribute(
+      "placeholder",
+      STRINGS.chat.followUpDisabledPlaceholder,
+    );
+  });
+
+  it("keeps the follow-up input open on a completed session", () => {
+    renderChat(undefined, { current_status: "completed" });
+
+    expect(screen.getByLabelText("Follow-up question")).toBeEnabled();
   });
 });

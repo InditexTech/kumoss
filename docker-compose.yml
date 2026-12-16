@@ -14,11 +14,18 @@ name: kumoss
 
 services:
   proxy:
-    image: ghcr.io/inditextech/kumoss-proxy:1.1.1 # x-release-please-version
+    image: ghcr.io/inditextech/kumoss-proxy:1.1.2 # x-release-please-version
     restart: on-failure
     build:
       context: .
       dockerfile: ./nginx/Dockerfile
+      # Header documentation button, baked into the bundle at build time.
+      # Pass-through form: only forwarded when set in the shell or the root
+      # .env; unset keeps the official docs and built-in icon, an empty
+      # VITE_DOCUMENTATION_URL hides the button.
+      args:
+        - VITE_DOCUMENTATION_URL
+        - VITE_DOCUMENTATION_ICON_URL
     ports:
       - "80:80"
       # Presigned artifact URLs: browser -> localhost:9000 -> nginx ->
@@ -37,7 +44,7 @@ services:
       - bridge-network
 
   core:
-    image: ghcr.io/inditextech/kumoss-core:1.1.1 # x-release-please-version
+    image: ghcr.io/inditextech/kumoss-core:1.1.2 # x-release-please-version
     build:
       context: .
       dockerfile: ./core/Dockerfile
@@ -89,7 +96,7 @@ services:
       - bridge-network
 
   notifications:
-    image: ghcr.io/inditextech/kumoss-notifications:1.1.1 # x-release-please-version
+    image: ghcr.io/inditextech/kumoss-notifications:1.1.2 # x-release-please-version
     build:
       context: .
       dockerfile: ./services/notifications/Dockerfile
@@ -102,7 +109,7 @@ services:
       - bridge-network
 
   mapping:
-    image: ghcr.io/inditextech/kumoss-mapping:1.1.1 # x-release-please-version
+    image: ghcr.io/inditextech/kumoss-mapping:1.1.2 # x-release-please-version
     build:
       context: .
       dockerfile: ./services/mapping/Dockerfile
@@ -115,7 +122,7 @@ services:
       - bridge-network
 
   iac:
-    image: ghcr.io/inditextech/kumoss-iac:1.1.1 # x-release-please-version
+    image: ghcr.io/inditextech/kumoss-iac:1.1.2 # x-release-please-version
     build:
       context: .
       dockerfile: ./services/iac/Dockerfile
@@ -130,7 +137,7 @@ services:
       - bridge-network
 
   searxng:
-    image: ghcr.io/inditextech/kumoss-searxng:1.1.1 # x-release-please-version
+    image: ghcr.io/inditextech/kumoss-searxng:1.1.2 # x-release-please-version
     build:
       context: ./services/searxng
       dockerfile: Dockerfile
@@ -162,7 +169,7 @@ services:
   # project keys. The first start provisions the organization, the
   # project with those keys, and the admin user to log in with.
   langfuse-web:
-    image: langfuse/langfuse:4.92.0
+    image: langfuse/langfuse:4.94.0
     restart: on-failure
     depends_on: &langfuse-depends-on
       langfuse-db:
@@ -234,7 +241,7 @@ services:
       - bridge-network
 
   langfuse-worker:
-    image: langfuse/langfuse-worker:4.92.0
+    image: langfuse/langfuse-worker:4.94.0
     restart: on-failure
     # After the web service, which migrates the databases: a worker that
     # starts first loads its model prices into tables not created yet,
@@ -268,7 +275,7 @@ services:
       - bridge-network
 
   langfuse-clickhouse:
-    image: clickhouse/clickhouse-server:26.11.8.18
+    image: clickhouse/clickhouse-server:26.11.12.3
     user: "101:101"
     environment:
       - CLICKHOUSE_DB=default

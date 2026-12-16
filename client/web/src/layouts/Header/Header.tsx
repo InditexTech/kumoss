@@ -20,6 +20,7 @@ import { useCurrentView } from "@/hooks/useCurrentView";
 import { useBreakpoint } from "@/hooks/useBreakpoint";
 import ConfigurationModal from "@/components/ConfigurationModal/ConfigurationModal";
 import SupportModal from "@/components/SupportModal/SupportModal";
+import DocumentationButton from "./DocumentationButton/DocumentationButton";
 import ModeDropdown from "./ModeDropdown/ModeDropdown";
 import styles from "./Header.module.css";
 
@@ -150,6 +151,9 @@ function Header() {
                     <span className={styles.drawerLabel}>{item.label}</span>
                   </ListItem>
                 ))}
+                <ListItem className={styles.drawerItem}>
+                  <DocumentationButton />
+                </ListItem>
               </List>
             </SwipeableDrawer>
           </>
@@ -168,6 +172,7 @@ function Header() {
                   {item.active ? item.activeIcon : item.icon}
                 </ButtonBase>
               ))}
+              <DocumentationButton />
             </Authenticated>
           </div>
         )}
