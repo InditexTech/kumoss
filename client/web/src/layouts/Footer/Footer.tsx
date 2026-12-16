@@ -38,7 +38,7 @@ const Footer = () => {
       <div className={styles.timelineContainer}>
         <UserSessionsHistory
           pageSize={20}
-          onSelectSession={(s) => navigate(`/user/sessions?session=${s.uuid}`)}
+          onSelectSession={(s) => void navigate(`/user/sessions?session=${s.uuid}`)}
         />
       </div>
     );

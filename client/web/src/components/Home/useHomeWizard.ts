@@ -61,13 +61,13 @@ export function useHomeWizard() {
 
   useEffect(() => {
     if (terraform.state.status === "error" && homeView === "planning") {
-      navigate("/home", { replace: true });
+      void navigate("/home", { replace: true });
     }
   }, [terraform.state.status, homeView, navigate]);
 
   const start = useCallback(
     (data: WizardData) => {
-      navigate("/home/planning");
+      void navigate("/home/planning");
       terraform.run(
         {
           repoUri: data.repositoryUrl,
@@ -232,7 +232,7 @@ export function useHomeWizard() {
     (query: string) => {
       if (!session.uuid) return;
 
-      navigate("/home/planning");
+      void navigate("/home/planning");
 
       terraform.run(
         {
@@ -273,7 +273,7 @@ export function useHomeWizard() {
       terraform.reset();
     } else if (terraform.state.status === "error") {
       terraform.reset();
-      navigate("/home", { replace: true });
+      void navigate("/home", { replace: true });
     }
   }, [terraform, repo, navigation, navigate, probeError, runProbe, resetProbe]);
 

@@ -70,7 +70,7 @@ function Header() {
       icon: <PersonOutlineIcon className={styles.headerIcon} />,
       activeIcon: <PersonIcon className={styles.headerIcon} />,
       active: location.pathname === "/user",
-      onClick: () => { navigate("/user"); setDrawerOpen(false); },
+      onClick: () => { void navigate("/user"); setDrawerOpen(false); },
     },
     {
       key: "support",
@@ -101,7 +101,7 @@ function Header() {
               }
               e.preventDefault();
               resetSession();
-              navigate("/home");
+              void navigate("/home");
             }}
           >
             KUMOSS

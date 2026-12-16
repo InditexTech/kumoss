@@ -28,11 +28,11 @@ export function useWizardTerraform() {
         showNotification("failure", outcome.message);
         const sessionId = session.uuid ?? outcome.detail?.uuid;
         if (sessionId && session.applyResults) {
-          navigate(`/home/apply-results/${sessionId}`, { replace: true });
+          void navigate(`/home/apply-results/${sessionId}`, { replace: true });
         } else if (sessionId && session.code) {
-          navigate(`/home/results/${sessionId}`, { replace: true });
+          void navigate(`/home/results/${sessionId}`, { replace: true });
         } else {
-          navigate("/home", { replace: true });
+          void navigate("/home", { replace: true });
         }
         return;
       }
@@ -42,7 +42,7 @@ export function useWizardTerraform() {
           ...patch,
           applyResults: buildApplyResults(outcome),
         });
-        navigate(`/home/apply-results/${outcome.detail.uuid}`, {
+        void navigate(`/home/apply-results/${outcome.detail.uuid}`, {
           replace: true,
         });
         return;
@@ -51,7 +51,7 @@ export function useWizardTerraform() {
       // The conversation comes from the backend whole: `patch.history` is
       // `chat_history`, which already carries this round's reply.
       updateSession(patch);
-      navigate(`/home/results/${outcome.detail.uuid}`, { replace: true });
+      void navigate(`/home/results/${outcome.detail.uuid}`, { replace: true });
     },
     [session, updateSession, showNotification, navigate],
   );

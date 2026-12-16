@@ -102,7 +102,7 @@ export default function UserSessionsHistory({
           <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
             <ButtonBase
               className={styles.viewAll}
-              onClick={() => navigate("/user/sessions")}
+              onClick={() => void navigate("/user/sessions")}
             >
               <Typography variant="subtitle2" component="span">
                 View all
