@@ -433,13 +433,6 @@ class GitConfig(BaseModel):
     author_name: str = "Kumoss"
     author_email: str = "kumoss@noreply.invalid"
 
-    # Upper bounds for the generated pull request, one value for every
-    # provider. The defaults are the most restrictive provider's limits:
-    # Azure DevOps rejects descriptions over 4000 characters, GitLab
-    # titles over 255. Raising them only helps on GitHub/GitLab.
-    pr_title_max_length: int = Field(default=255, gt=0)
-    pr_description_max_length: int = Field(default=4000, gt=0)
-
     @property
     def pat_user(self) -> str:
         return _env(self.pat_user_env)

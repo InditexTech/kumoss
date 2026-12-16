@@ -1094,32 +1094,7 @@ are rejected as malformed at pull-request time.
 |`kumoss@noreply.invalid`
 |Optional
 |Commit author e-mail.
-
-|`git.pr_title_max_length`
-|integer, greater than 0
-|`255`
-|Optional
-|Maximum length of the pull request title Kumoss generates. A longer
-title is cut and ends with `…`. The default is GitLab's limit, the
-strictest of the supported providers. The prompt never asks for more
-than 72 characters, whatever the value.
-
-|`git.pr_description_max_length`
-|integer, greater than 0
-|`4000`
-|Optional
-|Maximum length of the pull request description Kumoss generates. The
-prompt asks the model for at most 85% of this value. If the description
-is still too long, it is cut at a line boundary, an open code block is
-closed, and a note saying it was truncated is added. The default is
-Azure DevOps' limit, the strictest of the supported providers. On
-GitHub (65,536) or GitLab (1,048,576) you can raise it. Do not raise it
-above `4000` with `AZURE_DEVOPS`: the provider rejects the pull request.
 |===
-
-Both limits are counted in UTF-16 code units, as Azure DevOps counts
-them, so an emoji counts as two characters. When a title or description
-is truncated, the core logs a warning with the original length.
 
 At boot the core always sets the global git author identity. If both
 credential variables are non-empty it also writes

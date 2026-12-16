@@ -106,6 +106,7 @@ skills-lock.json
 local_test/
 .playwright-mcp
 *manifest.yml
+/credentials.txt
 
 # Unpublished files
 docs-tmp/

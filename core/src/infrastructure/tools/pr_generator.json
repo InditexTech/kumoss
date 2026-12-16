@@ -13,7 +13,7 @@
         },
         "description": {
           "type": "string",
-          "description": "Pull request description in GitHub-flavored markdown with exactly three sections: '## Summary' (what this PR does and why, 1-2 sentences), '## Changes' (bullet list of concrete resource and file changes), and '## Context' (the original user request plus the assumptions, defaults, and relevant session findings a reviewer needs). Technical identifiers in backticks. Must stay under the character limit stated in the system prompt; group repeated resources instead of listing each one. Never include secrets or credentials."
+          "description": "Pull request description in GitHub-flavored markdown with exactly three sections: '## Summary' (what this PR does and why, 1-2 sentences), '## Changes' (bullet list of concrete resource and file changes), and '## Context' (the original user request plus the assumptions, defaults, and relevant session findings a reviewer needs). Technical identifiers in backticks. Never include secrets or credentials."
         }
       },
       "required": ["title", "description"]

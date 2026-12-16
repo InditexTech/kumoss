@@ -20,12 +20,6 @@ it reviewed, merge it, and apply exactly the plan you reviewed. If a
 Kumoss writes the title and description and opens the pull request from
 the session branch on your Git provider. This can take a minute. When it
 is ready you see "Here is your Pull Request."
-+
-The description is limited to 4000 characters by default, the limit
-Azure DevOps enforces. On large sessions Kumoss groups similar resources
-and, if needed, truncates the description with a note. Operators can
-change the limit with
-xref:reference/configuration.adoc#config-git[`git.pr_description_max_length`].
 
 . Choose *View Pull Request* and review it with your team.
 +

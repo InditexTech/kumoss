@@ -233,25 +233,6 @@ class TestTemplateAdapter(unittest.IsolatedAsyncioTestCase):
     def test_render_pr_generator_import(self):
         self._run_pr_generator_test(OperationType.IMPORT)
 
-    def test_render_pr_generator_states_length_limits(self):
-        adapter = TemplateAdapter(providers=("azurerm",), cwd="/test/project")
-        with (
-            patch.object(system_config.git, "pr_description_max_length", 2000),
-            patch.object(system_config.git, "pr_title_max_length", 50),
-        ):
-            prompt = adapter.render_pr_generator(operation_type=OperationType.GENERATE)
-
-        # The prompt aims at 85% of the hard limit the service enforces.
-        self.assertIn("under 1700 characters", prompt)
-        self.assertIn("maximum 50 characters", prompt)
-
-    def test_render_pr_generator_default_limits(self):
-        adapter = TemplateAdapter(providers=("azurerm",), cwd="/test/project")
-        prompt = adapter.render_pr_generator(operation_type=OperationType.DRIFT)
-
-        self.assertIn("under 3400 characters", prompt)
-        self.assertIn("maximum 72 characters", prompt)
-
     REPORT_GENERATOR_MARKERS = {
         "plan": ("FOR PLAN ANALYSIS REPORTS", "generate_terraform_plan_report"),
         "drift": ("FOR DRIFT REMEDIATION REPORTS", "generate_terraform_drift_report"),

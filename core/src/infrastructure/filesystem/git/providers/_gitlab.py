@@ -1,17 +1,22 @@
 # SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
 #
 # SPDX-License-Identifier: Apache-2.0
-import httpx
 import json
-
 from typing import override
 from urllib.parse import quote
 
+import httpx
 
 from src.domains.dto import PullRequestDTO
 from src.domains.interfaces.git_provider_interface import IGitProvider
 from src.shared.config import system_config
 from src.shared.exceptions import ExceptionHandler
+
+from ._text_utils import (
+    ensure_description_limit,
+)
+
+_PR_LEN_LIMIT = 65536
 
 
 class GitLab(IGitProvider):
@@ -43,8 +48,10 @@ class GitLab(IGitProvider):
                     {
                         "source_branch": head,
                         "target_branch": base,
-                        "title": title,
-                        "description": description,
+                        "title": title[:256],
+                        "description": ensure_description_limit(
+                            description, _PR_LEN_LIMIT
+                        ),
                     }
                 ),
             )
