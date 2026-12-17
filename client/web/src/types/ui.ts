@@ -64,10 +64,22 @@ export type EventStatus = (typeof EVENT_STATUS)[keyof typeof EVENT_STATUS];
 
 // ─── Pipeline Steps ─────────────────────────────────────────
 
+/** Line shapes the planning halo morphs between, one per kind of work. */
+export type HaloShape =
+  | "scan"
+  | "write"
+  | "verify"
+  | "reconcile"
+  | "apply"
+  | "settle"
+  | "done";
+
 /** One row of the planning checklist, fed by one or more SSE statuses. */
 export interface PipelineStepDef {
   label: string;
   statuses: readonly string[];
+  /** Halo shape while this step is active. */
+  halo: HaloShape;
   /** Hosts the generate ⇄ validate loop, so it can show an attempt count. */
   retries?: boolean;
 }

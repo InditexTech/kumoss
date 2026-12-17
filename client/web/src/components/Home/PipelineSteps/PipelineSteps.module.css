@@ -13,8 +13,22 @@
   --ps-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ps-ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
 
-  width: min(100% - 2rem, 23rem);
-  margin-top: 2rem;
+  --ps-list-width: 23rem;
+  --ps-row-gap: 3rem;
+  --halo-size: 180px;
+
+  display: flex;
+  align-items: center;
+  gap: var(--ps-row-gap);
+}
+
+/* Enters from the wizard's centred halo position, then the list follows. */
+.halo {
+  animation: halo-slide 760ms var(--ps-ease-out) both;
+}
+
+.steps {
+  width: var(--ps-list-width);
 }
 
 .list {
@@ -31,7 +45,7 @@
   gap: var(--ps-gap);
   padding-bottom: 22px;
   animation: rise 520ms var(--ps-ease-out) both;
-  animation-delay: calc(var(--i) * 70ms);
+  animation-delay: calc(260ms + var(--i) * 70ms);
 }
 
 .step:last-child {
@@ -226,6 +240,11 @@
 
 /* ─── Motion ──────────────────────────────────────────────── */
 
+@keyframes halo-slide {
+  from { transform: translateX(calc((var(--ps-row-gap) + var(--ps-list-width)) / 2)); }
+  to { transform: translateX(0); }
+}
+
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
@@ -265,6 +284,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .halo,
   .step,
   .done:not(:last-child)::before,
   .checkDisc,
@@ -289,9 +309,26 @@
   }
 }
 
+@media screen and (max-width: 899px) {
+  .container {
+    --ps-row-gap: 2rem;
+    --halo-size: 140px;
+  }
+}
+
 @media screen and (max-width: 599px) {
   .container {
-    margin-top: 1.5rem;
+    --halo-size: 120px;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .halo {
+    animation: none;
+  }
+
+  .steps {
+    width: min(100vw - 3rem, var(--ps-list-width));
   }
 
   .label {

@@ -2,14 +2,12 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { AssistantAnimation } from "@/components/ui";
 import PipelineSteps from "../PipelineSteps/PipelineSteps";
 import styles from "../HomeScreen.module.css";
 
 export default function PlanningRoute() {
   return (
     <div className={styles.fullPage}>
-      <AssistantAnimation type="speaking" size={180} />
       <PipelineSteps />
     </div>
   );

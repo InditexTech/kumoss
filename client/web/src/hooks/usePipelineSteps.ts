@@ -13,6 +13,7 @@ import {
 } from "@/constants/pipelineSteps";
 import { PHASE } from "@/types/ui";
 import type {
+  HaloShape,
   PipelineProgress,
   PipelineStepDef,
   PipelineStepState,
@@ -82,6 +83,7 @@ export function usePipelineSteps() {
 
   const activeStep = steps[current];
   const attempt = activeStep?.retries && attempts > 1 ? attempts : null;
+  const halo: HaloShape = activeStep?.halo ?? "done";
 
   return {
     steps,
@@ -89,6 +91,7 @@ export function usePipelineSteps() {
     activeIndex: current,
     isComplete,
     attempt,
+    halo,
     detail: isComplete ? null : msg || null,
   } as const;
 }

@@ -14,32 +14,43 @@ const S = STRINGS.pipelineSteps;
  */
 export const PIPELINE_STEPS = {
   generate: [
-    { label: S.analyzing, statuses: ["STARTED", "FILTERING"] },
-    { label: S.generating, statuses: ["GENERATING"] },
-    { label: S.validatingPlan, statuses: ["VALIDATING"], retries: true },
-    { label: S.checkingDrift, statuses: ["RECONCILING"] },
-    { label: S.report, statuses: ["REPORT"] },
+    { label: S.analyzing, statuses: ["STARTED", "FILTERING"], halo: "scan" },
+    { label: S.generating, statuses: ["GENERATING"], halo: "write" },
+    {
+      label: S.validatingPlan,
+      statuses: ["VALIDATING"],
+      halo: "verify",
+      retries: true,
+    },
+    { label: S.checkingDrift, statuses: ["RECONCILING"], halo: "reconcile" },
+    { label: S.report, statuses: ["REPORT"], halo: "settle" },
   ],
   import: [
-    { label: S.analyzing, statuses: ["STARTED", "FILTERING"] },
-    { label: S.generating, statuses: ["GENERATING"] },
-    { label: S.validatingImport, statuses: ["VALIDATING"], retries: true },
-    { label: S.checkingDrift, statuses: ["RECONCILING"] },
-    { label: S.report, statuses: ["REPORT"] },
+    { label: S.analyzing, statuses: ["STARTED", "FILTERING"], halo: "scan" },
+    { label: S.generating, statuses: ["GENERATING"], halo: "write" },
+    {
+      label: S.validatingImport,
+      statuses: ["VALIDATING"],
+      halo: "verify",
+      retries: true,
+    },
+    { label: S.checkingDrift, statuses: ["RECONCILING"], halo: "reconcile" },
+    { label: S.report, statuses: ["REPORT"], halo: "settle" },
   ],
   drift: [
-    { label: S.analyzing, statuses: ["STARTED", "FILTERING"] },
+    { label: S.analyzing, statuses: ["STARTED", "FILTERING"], halo: "scan" },
     {
       label: S.reconcilingDrift,
       statuses: ["RECONCILING", "GENERATING", "VALIDATING"],
+      halo: "reconcile",
       retries: true,
     },
-    { label: S.report, statuses: ["REPORT"] },
+    { label: S.report, statuses: ["REPORT"], halo: "settle" },
   ],
   apply: [
-    { label: S.preparingWorkspace, statuses: ["STARTED"] },
-    { label: S.applying, statuses: ["APPLY"] },
-    { label: S.report, statuses: ["REPORT"] },
+    { label: S.preparingWorkspace, statuses: ["STARTED"], halo: "scan" },
+    { label: S.applying, statuses: ["APPLY"], halo: "apply" },
+    { label: S.report, statuses: ["REPORT"], halo: "settle" },
   ],
 } as const satisfies Record<string, readonly PipelineStepDef[]>;
 
@@ -58,3 +69,19 @@ export const INITIAL_PIPELINE_PROGRESS: PipelineProgress = {
   activeIndex: 0,
   attempts: 0,
 };
+
+/** Rendering knobs for the planning halo (see PipelineHalo). */
+export const PIPELINE_HALO = {
+  /** Points sampled along the line; every shape shares them so they can morph. */
+  samples: 240,
+  /** Duration of the morph between two shapes. */
+  morphMs: 900,
+  /** Faint trailing copies drawn behind the line to fake motion blur. */
+  ghosts: 4,
+  /** Time offset between consecutive trailing copies. */
+  ghostStepMs: 18,
+  /** Stroke width as a fraction of the canvas size (matches the clips). */
+  strokeRatio: 0.017,
+  /** Seconds for a retry jolt / step pulse to fade out. */
+  impulseDecayS: 0.7,
+} as const;
