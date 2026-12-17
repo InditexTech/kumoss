@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.3](https://github.com/InditexTech/kumoss/compare/v1.1.2...v1.1.3) (2026-12-17)
+
+
+### Documentation
+
+* state in the README that OPA policies and the intent check are … ([b99bc78](https://github.com/InditexTech/kumoss/commit/b99bc7835e44a1f65a2d5d51d568ea3b441dc773))
+* state in the README that OPA policies and the intent check are in place ([ab6d9ce](https://github.com/InditexTech/kumoss/commit/ab6d9cebadf84cfedffd85067ad94db9a3e3e4fd))
+
 ## [1.1.2](https://github.com/InditexTech/kumoss/compare/v1.1.1...v1.1.2) (2026-12-11)
 
 ### Highlights
