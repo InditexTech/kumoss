@@ -36,6 +36,21 @@ export const STRINGS = {
     resultsLoadError: "Completed, but results could not be loaded",
   },
 
+  pipelineSteps: {
+    listLabel: "Progress",
+    analyzing: "Analyzing request",
+    preparingWorkspace: "Preparing workspace",
+    generating: "Generating code",
+    validatingPlan: "Validating and planning",
+    validatingImport: "Validating and importing",
+    checkingDrift: "Checking for drift",
+    reconcilingDrift: "Reconciling drift",
+    applying: "Applying changes",
+    report: "Preparing report",
+    attempt: "Attempt",
+    stepOf: "of",
+  },
+
   assistant: {
     answerPlaceholder: "Answer here",
     modifyPrompt: "Do you want to add or modify something?",

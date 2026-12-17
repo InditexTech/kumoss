@@ -12,6 +12,8 @@ vi.mock("lottie-react", () => ({
 }));
 
 Element.prototype.scrollIntoView = vi.fn();
+// jsdom has no canvas backend; components drawing on one must cope with null.
+HTMLCanvasElement.prototype.getContext = vi.fn(() => null);
 
 beforeAll(async () => {
   server.listen({ onUnhandledFrame: 'error' });
