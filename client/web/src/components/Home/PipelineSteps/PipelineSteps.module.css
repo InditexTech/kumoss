@@ -189,14 +189,14 @@
   background: linear-gradient(
       100deg,
       var(--color-text-emphasis) 40%,
-      color-mix(in srgb, var(--color-text-emphasis) 70%, transparent) 50%,
+      color-mix(in srgb, var(--color-text-emphasis) 40%, transparent) 50%,
       var(--color-text-emphasis) 60%
     )
     0 0 / 250% 100%;
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: shimmer 2.4s linear infinite;
+  animation: shimmer 6s linear infinite;
 }
 
 .attempt {
@@ -268,8 +268,10 @@
   to { transform: rotate(360deg); }
 }
 
+/* One 2.4s sweep, then the label rests for the rest of the 6s cycle. */
 @keyframes shimmer {
   from { background-position: 100% 0; }
+  40%,
   to { background-position: -150% 0; }
 }
 
