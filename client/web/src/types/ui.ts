@@ -67,7 +67,7 @@ export type EventStatus = (typeof EVENT_STATUS)[keyof typeof EVENT_STATUS];
 /** Line shapes the planning halo morphs between, one per kind of work. */
 export type HaloShape =
   | "scan"
-  | "write"
+  | "weave"
   | "verify"
   | "reconcile"
   | "apply"

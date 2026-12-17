@@ -22,14 +22,16 @@ function scan(u: number, t: number): HaloPoint {
   return polar(r, a + 0.35 * t, 0.96);
 }
 
-/** Open scribble whose loops travel left to right: writing code. */
-function write(u: number, t: number): HaloPoint {
-  const s = 2 * u - 1;
-  const phase = 2.6 * Math.PI * s - 2.4 * t;
-  const swell = 0.55 + 0.45 * Math.cos(1.3 * Math.PI * s + 0.8 * t);
+/**
+ * Four loops swirling around the centre, spirograph-style (a hypotrochoid
+ * with a travelling phase): pieces of code being woven together.
+ */
+function weave(u: number, t: number): HaloPoint {
+  const a = u * 2 * Math.PI;
+  const swirl = 3 * a + 1.4 * t;
   return [
-    0.74 * s - 0.24 * Math.sin(phase),
-    -0.5 * Math.cos(phase) * swell + 0.1 * s + 0.05 * Math.sin(1.7 * t),
+    0.8 * (0.75 * Math.cos(a) + 0.42 * Math.cos(swirl)),
+    0.8 * (0.75 * Math.sin(a) - 0.42 * Math.sin(swirl)),
   ];
 }
 
@@ -97,8 +99,8 @@ export function haloShape(shape: HaloShape): HaloShapeFn {
   switch (shape) {
     case "scan":
       return scan;
-    case "write":
-      return write;
+    case "weave":
+      return weave;
     case "verify":
       return verify;
     case "reconcile":

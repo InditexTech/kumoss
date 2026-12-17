@@ -10,6 +10,7 @@ import {
   PIPELINE_ATTEMPT_STATUS,
   PIPELINE_STEPS,
   PIPELINE_TERMINAL_STATUSES,
+  PIPELINE_VALIDATION_STATUS,
 } from "@/constants/pipelineSteps";
 import { PHASE } from "@/types/ui";
 import type {
@@ -23,6 +24,9 @@ import type {
  * Fold one SSE status into the checklist. Steps only move forward: the
  * backend loops back (validate → generate, reconcile → generate), and those
  * loops count as attempts on the current step instead of un-checking rows.
+ *
+ * Attempts restart on every new step. A validation proves one generation ran
+ * even if the poller missed it, and each later generation is one more try.
  */
 export function advancePipeline(
   prev: PipelineProgress,
@@ -39,10 +43,9 @@ export function advancePipeline(
   if (index === -1) return { ...prev, status };
 
   const activeIndex = Math.max(prev.activeIndex, index);
-  const advanced = activeIndex > prev.activeIndex;
-  let attempts =
-    advanced && !steps[activeIndex]?.retries ? 0 : prev.attempts;
+  let attempts = activeIndex > prev.activeIndex ? 0 : prev.attempts;
   if (status === PIPELINE_ATTEMPT_STATUS) attempts += 1;
+  if (status === PIPELINE_VALIDATION_STATUS) attempts = Math.max(attempts, 1);
 
   return { status, activeIndex, attempts };
 }

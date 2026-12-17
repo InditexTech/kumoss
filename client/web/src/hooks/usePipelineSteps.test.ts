@@ -66,6 +66,25 @@ describe("advancePipeline", () => {
     expect(progress).toMatchObject({ activeIndex: 1, attempts: 1 });
   });
 
+  it("counts a validation as the first attempt when the poller missed generation", () => {
+    const progress = fold(generate, ["FILTERING", "VALIDATING", "GENERATING"]);
+    expect(progress).toMatchObject({ activeIndex: 2, attempts: 2 });
+  });
+
+  it("counts drift-fix retries on the generate drift check, starting fresh", () => {
+    const progress = fold(generate, [
+      "GENERATING",
+      "VALIDATING",
+      "GENERATING",
+      "VALIDATING",
+      "RECONCILING",
+      "GENERATING",
+      "VALIDATING",
+      "GENERATING",
+    ]);
+    expect(progress).toMatchObject({ activeIndex: 3, attempts: 2 });
+  });
+
   it("completes every step on a terminal status", () => {
     const progress = fold(generate, ["FILTERING", "COMPLETED"]);
     expect(progress.activeIndex).toBe(generate.length);

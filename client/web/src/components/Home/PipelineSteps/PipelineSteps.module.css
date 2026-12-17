@@ -127,7 +127,7 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  color: var(--color-content-muted);
+  color: var(--color-content-secondary);
   transition: color 300ms ease;
 }
 
@@ -170,7 +170,7 @@
   font-size: 1.0625rem;
   line-height: 22px;
   letter-spacing: -0.005em;
-  color: var(--color-content-muted);
+  color: var(--color-content-secondary);
   transition: color 300ms ease;
 }
 
@@ -189,7 +189,7 @@
   background: linear-gradient(
       100deg,
       var(--color-text-emphasis) 40%,
-      color-mix(in srgb, var(--color-text-emphasis) 45%, transparent) 50%,
+      color-mix(in srgb, var(--color-text-emphasis) 70%, transparent) 50%,
       var(--color-text-emphasis) 60%
     )
     0 0 / 250% 100%;
@@ -333,5 +333,14 @@
 
   .label {
     font-size: 1rem;
+  }
+}
+
+/* Stacked on a short screen the halo would push the last steps out of view,
+   so the checklist alone carries the progress. The route still scrolls as a
+   fallback for landscape phones, where even the list is taller. */
+@media screen and (max-width: 599px) and (max-height: 640px) {
+  .halo {
+    display: none;
   }
 }

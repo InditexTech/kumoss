@@ -15,26 +15,36 @@ const S = STRINGS.pipelineSteps;
 export const PIPELINE_STEPS = {
   generate: [
     { label: S.analyzing, statuses: ["STARTED", "FILTERING"], halo: "scan" },
-    { label: S.generating, statuses: ["GENERATING"], halo: "write" },
+    { label: S.generating, statuses: ["GENERATING"], halo: "weave" },
     {
       label: S.validatingPlan,
       statuses: ["VALIDATING"],
       halo: "verify",
       retries: true,
     },
-    { label: S.checkingDrift, statuses: ["RECONCILING"], halo: "reconcile" },
+    {
+      label: S.checkingDrift,
+      statuses: ["RECONCILING"],
+      halo: "reconcile",
+      retries: true,
+    },
     { label: S.report, statuses: ["REPORT"], halo: "settle" },
   ],
   import: [
     { label: S.analyzing, statuses: ["STARTED", "FILTERING"], halo: "scan" },
-    { label: S.generating, statuses: ["GENERATING"], halo: "write" },
+    { label: S.generating, statuses: ["GENERATING"], halo: "weave" },
     {
       label: S.validatingImport,
       statuses: ["VALIDATING"],
       halo: "verify",
       retries: true,
     },
-    { label: S.checkingDrift, statuses: ["RECONCILING"], halo: "reconcile" },
+    {
+      label: S.checkingDrift,
+      statuses: ["RECONCILING"],
+      halo: "reconcile",
+      retries: true,
+    },
     { label: S.report, statuses: ["REPORT"], halo: "settle" },
   ],
   drift: [
@@ -63,6 +73,9 @@ export const PIPELINE_TERMINAL_STATUSES: readonly string[] = [
 
 /** Each new entry into this status is a fresh generation attempt. */
 export const PIPELINE_ATTEMPT_STATUS = "GENERATING";
+
+/** Seeing this status proves at least one generation attempt ran. */
+export const PIPELINE_VALIDATION_STATUS = "VALIDATING";
 
 export const INITIAL_PIPELINE_PROGRESS: PipelineProgress = {
   status: "",

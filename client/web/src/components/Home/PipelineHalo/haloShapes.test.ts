@@ -6,7 +6,7 @@ import { describe, it, expect } from "vitest";
 import { blendShapes, haloShape } from "./haloShapes";
 import type { HaloShape } from "@/types/ui";
 
-const SHAPES: HaloShape[] = ["scan", "write", "verify", "reconcile", "apply", "settle", "done"];
+const SHAPES: HaloShape[] = ["scan", "weave", "verify", "reconcile", "apply", "settle", "done"];
 const SAMPLES = Array.from({ length: 101 }, (_, i) => i / 100);
 const TIMES = [0, 0.37, 1.9, 12.5, 600];
 
@@ -23,7 +23,7 @@ describe("haloShape", () => {
     }
   });
 
-  it.each(["scan", "verify", "reconcile", "apply", "settle"] as HaloShape[])(
+  it.each(["scan", "weave", "verify", "reconcile", "apply", "settle"] as HaloShape[])(
     "%s is a closed loop",
     (shape) => {
       const fn = haloShape(shape);
@@ -34,8 +34,8 @@ describe("haloShape", () => {
   );
 
   it("moves over time, except for the near-static check", () => {
-    const [ax, ay] = haloShape("write")(0.5, 0);
-    const [bx, by] = haloShape("write")(0.5, 0.5);
+    const [ax, ay] = haloShape("weave")(0.5, 0);
+    const [bx, by] = haloShape("weave")(0.5, 0.5);
     expect(Math.hypot(ax - bx, ay - by)).toBeGreaterThan(0.01);
   });
 });

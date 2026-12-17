@@ -7,7 +7,7 @@ import styles from "../HomeScreen.module.css";
 
 export default function PlanningRoute() {
   return (
-    <div className={styles.fullPage}>
+    <div className={`${styles.fullPage} ${styles.fullPageScroll}`}>
       <PipelineSteps />
     </div>
   );
