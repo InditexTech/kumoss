@@ -17,3 +17,17 @@ export function stripCredentials(uri: string): string {
     return uri;
   }
 }
+
+/**
+ * Project name plus the session's root module path, e.g.
+ * `kumossdemo / environments/dev`. A missing, empty or repository-root
+ * path (`.`, `/`) yields the project name alone.
+ */
+export function formatWorkspaceLabel(workspace: {
+  uri: string;
+  root_path: string | null;
+}): string {
+  const project = extractProjectName(workspace.uri);
+  const path = (workspace.root_path ?? "").trim().replace(/^\.?\/+|\/+$/g, "");
+  return path && path !== "." ? `${project} / ${path}` : project;
+}

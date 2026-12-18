@@ -49,7 +49,7 @@ import {
 import { formatDateTime } from "@/utils/datetime";
 import type { ColumnDef, FilterConfig, FetchParams } from "@/components/ui";
 import type { SearchFieldConfig } from "@/components/ui";
-import { extractProjectName } from "./types";
+import { formatWorkspaceLabel } from "./types";
 import SessionData from "./SessionData/SessionData";
 import styles from "./SessionsPage.module.css";
 
@@ -82,6 +82,12 @@ const COMPACT_HIDDEN_COLS = new Set(["created"]);
 const ADMIN_MOBILE_HIDDEN_COLS = new Set(["created", "apply", "id"]);
 const ADMIN_COMPACT_HIDDEN_COLS = new Set(["created", "id"]);
 
+/** Project name with the root module path, e.g. `kumossdemo / environments/dev`. */
+function WorkspaceLabel({ session }: { session: SessionSummary }) {
+  const label = formatWorkspaceLabel(session.workspace);
+  return <span title={label}>{label}</span>;
+}
+
 const baseColumns: ColumnDef<SessionSummary>[] = [
   {
     key: "query",
@@ -96,7 +102,7 @@ const baseColumns: ColumnDef<SessionSummary>[] = [
     header: "Project",
     width: "18%",
     className: styles.secondaryCell,
-    render: (s) => extractProjectName(s.workspace.uri),
+    render: (s) => <WorkspaceLabel session={s} />,
   },
   {
     key: "type",
@@ -162,7 +168,7 @@ function buildAdminColumns(
       header: "Project",
       width: "16%",
       className: styles.secondaryCell,
-      render: (s) => extractProjectName(s.workspace.uri),
+      render: (s) => <WorkspaceLabel session={s} />,
     },
     {
       key: "type",
@@ -468,7 +474,7 @@ export default function SessionsPage({ variant = "user" }: SessionsPageProps) {
         <span className={styles.cardLabel}>Query</span>
         <span className={styles.cardQuery}>{s.first_query || "-"}</span>
         <span className={styles.cardLabel}>Project</span>
-        <span className={styles.cardProject}>{extractProjectName(s.workspace.uri)}</span>
+        <span className={styles.cardProject}>{formatWorkspaceLabel(s.workspace)}</span>
         <div className={styles.cardFooter}>
           <span className={styles.cardOperation}>{s.operation || "-"}</span>
           <StatusBadge variant={s.current_status} />
