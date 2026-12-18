@@ -19,7 +19,11 @@ from src.domains.dto import (
     TerraformPlanDTO,
     ToolResultDTO,
 )
-from src.domains.exceptions import ValidationLoopExceededError
+from src.domains.entities import History
+from src.domains.exceptions import (
+    UnfinisedTaskInferenceException,
+    ValidationLoopExceededError,
+)
 from src.domains.services.terraform_validation_service import (
     TerraformValidationService,
 )
@@ -60,7 +64,7 @@ class TestGenerateAndValidate(unittest.IsolatedAsyncioTestCase):
             name="task_complete",
             tool_call_id="call-1",
             success=True,
-            result={"summary": "done"},
+            result={"status": True, "summary": "done"},
         )
         self.ctx = MagicMock()
         self.service = TerraformValidationService(
@@ -103,6 +107,29 @@ class TestGenerateAndValidate(unittest.IsolatedAsyncioTestCase):
         self.assertIn("boom", queries[1])
         # Only the failures are fed back, not what already imported.
         self.assertNotIn("a.ok", queries[1])
+
+    async def test_a_task_the_model_gives_up_on_stops_before_validating(self):
+        self.llm_svc.generate.return_value = ToolResultDTO(
+            name="task_complete",
+            tool_call_id="call-1",
+            success=True,
+            result={"status": False, "summary": "the module is missing"},
+        )
+        self.ctx.history = History()
+        validator = AsyncMock()
+
+        with self.assertRaises(UnfinisedTaskInferenceException) as raised:
+            _ = await self.__run(validator)
+
+        # Nothing half-done is pushed or validated, and the round keeps the
+        # model's explanation as its answer.
+        self.assertEqual(raised.exception.message, "the module is missing")
+        validator.assert_not_awaited()
+        self.git.commit_and_push.assert_not_awaited()
+        turn = self.ctx.history.get_last_turn()
+        self.assertEqual(len(self.ctx.history), 1)
+        self.assertEqual(turn.user, "create it")
+        self.assertEqual(turn.assistant, "the module is missing")
 
     async def test_the_budget_is_the_callers_and_the_last_result_rides_out(self):
         last = _imports(["a.bad"])

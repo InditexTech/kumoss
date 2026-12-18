@@ -343,9 +343,17 @@ class ToolRegistryStatic(IToolRegistry):
             "explanation": explanation,
         }
 
-    def __handle_task_completion(self, parameters: dict[str, Any]) -> dict[str, str]:
+    def __handle_task_completion(
+        self, parameters: dict[str, Any]
+    ) -> dict[str, str | bool]:
         status = parameters["status"]
         summary = parameters["summary"]
+
+        if not isinstance(status, bool):
+            raise ToolInferenceParamsError(
+                message="'status' must be a boolean",
+                error_code=400,
+            )
 
         return {
             "status": status,

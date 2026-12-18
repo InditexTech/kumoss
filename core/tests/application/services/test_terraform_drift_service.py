@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 from src.application.services.terraform_drift_service import TerraformDriftService
 from src.domains.dto import FilteredOperationsDTO, TerraformDriftDTO, TerraformPlanDTO
+from src.domains.exceptions import UnfinisedTaskInferenceException
 from src.domains.value_objects import PlanRef
 from src.shared.constants import OperationType
 
@@ -246,6 +247,27 @@ class TestTerraformDriftService(unittest.IsolatedAsyncioTestCase):
             for call in self.validation_svc.generate_and_validate.await_args_list
         ]
         self.assertEqual(queries, [str(["op a"]), str(["op b"])])
+
+    async def test_a_group_the_model_gives_up_on_does_not_stop_the_others(self):
+        reconciled = _ref("rev-reconciled")
+        self.terraform_svc.drift.side_effect = [
+            _drift("[drift]", self.round_ref),
+            _drift("[drift b]", reconciled),
+        ]
+        self.split_svc.split_task.return_value = [["op a"], ["op b"]]
+        self.validation_svc.generate_and_validate.side_effect = [
+            _plan(reconciled),
+            UnfinisedTaskInferenceException(message="cannot do b", error_code=400),
+        ]
+
+        result = await self._run(filter_session_changes=False, plan=self.round_ref)
+
+        # The give-up is local to its group: the round goes on, and the
+        # re-read of the last good plan reports the drift left behind.
+        self.assertEqual(self.validation_svc.generate_and_validate.await_count, 2)
+        self.assertEqual(self._drift_refs(), [self.round_ref, reconciled])
+        self.assertFalse(result.in_sync)
+        self.assertEqual(result.drift, "[drift b]")
 
     async def test_the_last_reconciliation_plan_is_what_the_next_round_reads(self):
         reconciled = _ref("rev-reconciled")
