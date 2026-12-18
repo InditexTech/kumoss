@@ -2,4 +2,4 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-export { extractProjectName } from "@/utils/workspace";
+export { extractProjectName, formatWorkspaceLabel } from "@/utils/workspace";

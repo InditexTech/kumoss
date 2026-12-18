@@ -120,6 +120,41 @@ describe("SessionsPage session id column", () => {
   });
 });
 
+describe("SessionsPage project column", () => {
+  beforeEach(() => {
+    mockState.clear();
+  });
+
+  it("shows the root module path next to the project in the admin table", async () => {
+    auth.panelRole = "viewer";
+    mockAdminSession(makeSessionDetail());
+    renderPage("admin", "/admin");
+
+    expect(await screen.findByText("repo / environments/dev")).toBeInTheDocument();
+  });
+
+  it("shows the root module path next to the project in the user view", async () => {
+    auth.panelRole = null;
+    mockState.addSession(makeSessionDetail());
+    renderPage("user", "/user/sessions");
+
+    expect(await screen.findByText("repo / environments/dev")).toBeInTheDocument();
+  });
+
+  it("shows only the project when the session has no root module path", async () => {
+    auth.panelRole = null;
+    const base = makeSessionDetail();
+    mockState.addSession(
+      makeSessionDetail({ workspace: { ...base.workspace, root_path: null } }),
+    );
+    renderPage("user", "/user/sessions");
+
+    await screen.findByText("deploy a VM");
+    expect(screen.getByText("repo")).toBeInTheDocument();
+    expect(screen.queryByText(/repo \//)).toBeNull();
+  });
+});
+
 describe("SessionsPage Langfuse link", () => {
   beforeEach(() => {
     mockState.clear();
