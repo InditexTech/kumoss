@@ -4,9 +4,9 @@
 
 from typing import cast
 
-from src.application.exceptions import RequestFilterException
 from src.domains.dto import ToolResultDTO
 from src.domains.entities.history import History
+from src.domains.exceptions import RequestFilterException
 from src.domains.services import SessionService
 from src.domains.services.llm_service import LLMOrchestrationService
 from src.domains.services.template_service import TemplateOrchestrationService

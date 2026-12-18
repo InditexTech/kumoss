@@ -17,7 +17,6 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 from src.application.exceptions import (
-    RequestFilterException,
     TerraformValidationFailedError,
 )
 from src.application.use_cases.terraform_import_handler import TerraformImportHandler
@@ -29,7 +28,7 @@ from src.domains.dto import (
     TerraformImportDTO,
     TerraformPlanDTO,
 )
-from src.domains.exceptions import ValidationLoopExceededError
+from src.domains.exceptions import RequestFilterException, ValidationLoopExceededError
 from src.domains.value_objects import Conventions, PlanRef, ProviderScope
 from src.shared.config import system_config
 from src.shared.constants import (

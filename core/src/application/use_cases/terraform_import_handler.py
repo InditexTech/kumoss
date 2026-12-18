@@ -8,7 +8,6 @@ from dataclasses import asdict
 from typing import Any
 
 from src.application.exceptions import (
-    RequestFilterException,
     TerraformValidationFailedError,
 )
 from src.application.services.report_service import ReportService
@@ -23,7 +22,7 @@ from src.domains.dto import (
 )
 from src.domains.entities import History
 from src.domains.entities.session import SessionContext
-from src.domains.exceptions import ValidationLoopExceededError
+from src.domains.exceptions import RequestFilterException, ValidationLoopExceededError
 from src.domains.interfaces import ITerraform
 from src.domains.services import (
     SessionService,

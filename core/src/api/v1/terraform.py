@@ -15,7 +15,6 @@ from src.api.deps import (
     get_validated_claims,
     require_operation_role,
 )
-from src.application.exceptions import RequestFilterException
 from src.application.factory import ApplicationFactory
 from src.application.iac_requests import (
     ApplyRequest,
@@ -31,6 +30,7 @@ from src.application.services.session_orchestration_service import (
 )
 from src.clients.authz.models.action_name import ActionName
 from src.domains.entities import SessionContext, User
+from src.domains.exceptions import RequestFilterException
 from src.domains.services.database_service import DatabaseService
 from src.domains.services.manifest_service import Authorize
 from src.domains.services.tracer_service import tracer

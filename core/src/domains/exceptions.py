@@ -192,3 +192,9 @@ class PolicyEvaluationError(ExceptionHandler):
     denied; that is a PolicyDecision with findings."""
 
     pass
+
+
+class RequestFilterException(ExceptionHandler):
+    """Raised when the request filter service has flagged a query as incorrect"""
+
+    pass
