@@ -75,15 +75,17 @@ async function flush(ms = 0) {
 
 function watch(opts: { isApply?: boolean } = {}) {
   const onOutcome = vi.fn<(o: SessionOutcome) => void>();
+  const onUnavailable = vi.fn<(message: string) => void>();
+  const onSession = vi.fn<(detail: unknown) => void>();
   const wrapper = createWrapper({ withAssistantMsg: true });
   const hook = renderHook(
     ({ id }) => {
-      useSessionProgress(id, { ...opts, onOutcome });
+      useSessionProgress(id, { ...opts, onOutcome, onUnavailable, onSession });
       return useAssistantMsg().assistantMsgState;
     },
     { wrapper, initialProps: { id: "sess-1" } },
   );
-  return { ...hook, onOutcome };
+  return { ...hook, onOutcome, onUnavailable, onSession };
 }
 
 // ─── Tests ────────────────────────────────────────────────────
@@ -260,15 +262,47 @@ describe("useSessionProgress", () => {
     expect(mockSubscribe).toHaveBeenCalledTimes(1);
   });
 
-  it("an unknown session settles as a failure", async () => {
-    mockGetSessionDetail.mockRejectedValue(new ApiError(404, { detail: "nope" }));
-    const { onOutcome } = watch();
+  it("hands the server's view of the session over on every sync", async () => {
+    const { onSession } = watch();
     await flush();
 
-    expect(mockSubscribe).not.toHaveBeenCalled();
-    expect(onOutcome).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "failed", message: "Session not found" }),
-    );
+    expect(onSession).toHaveBeenCalledWith(expect.objectContaining({ uuid: "sess-1" }));
+  });
+
+  it.each([400, 404, 422])(
+    "a session that can't exist (%i) is unavailable, not a failed run, and is not retried",
+    async (status) => {
+      mockGetSessionDetail.mockRejectedValue(new ApiError(status, { detail: "nope" }));
+      const { onOutcome, onUnavailable } = watch();
+      await flush();
+      await flush(RECONNECT_BASE_MS * 4);
+
+      expect(mockGetSessionDetail).toHaveBeenCalledTimes(1);
+      expect(mockSubscribe).not.toHaveBeenCalled();
+      expect(onOutcome).not.toHaveBeenCalled();
+      expect(onUnavailable).toHaveBeenCalledWith("Session not found");
+    },
+  );
+
+  it("a forbidden session is unavailable with the server's reason", async () => {
+    mockGetSessionDetail.mockRejectedValue(new ApiError(403, { detail: "Not your session" }));
+    const { onUnavailable } = watch();
+    await flush();
+
+    expect(onUnavailable).toHaveBeenCalledWith("Not your session");
+  });
+
+  it("coming back to the tab re-syncs a live stream that may have died meanwhile", async () => {
+    watch();
+    await flush();
+    const live = lastStream();
+
+    act(() => { window.dispatchEvent(new Event("online")); });
+    await flush();
+
+    expect(live.close).toHaveBeenCalled();
+    expect(mockGetSessionDetail).toHaveBeenCalledTimes(2);
+    expect(mockSubscribe).toHaveBeenCalledTimes(2);
   });
 
   it("leaving closes the stream and stops watching; the run carries on server-side", async () => {
@@ -307,6 +341,29 @@ describe("useSessionProgress", () => {
       await flush();
 
       expect(result.current.isApplyMode).toBe(true);
+    });
+
+    it("detects an apply whose APPLY status fell between two polls", async () => {
+      const { result } = watch();
+      await flush();
+      expect(result.current.isApplyMode).toBe(false);
+
+      mockGetSessionDetail.mockResolvedValue(detail("report", ["started", "apply", "report"]));
+      send(lastStream(), "REPORT", "Summarising the apply");
+      await flush();
+
+      expect(result.current.isApplyMode).toBe(true);
+    });
+
+    it("checks the round history only once", async () => {
+      watch();
+      await flush();
+
+      send(lastStream(), "REPORT");
+      send(lastStream(), "REPORT");
+      await flush();
+
+      expect(mockGetSessionDetail).toHaveBeenCalledTimes(2);
     });
 
     it("detects an apply from the stream", async () => {

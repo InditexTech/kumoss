@@ -30,7 +30,7 @@ import { useBrowserNotification } from "@/hooks/useBrowserNotification";
 import { ApiError } from "@/services/api";
 import { STRINGS } from "@/constants/strings";
 import { PHASE, EVENT_STATUS } from "@/types/ui";
-import type { SessionEventData, SessionStatus } from "@/types/api";
+import type { SessionDetail, SessionEventData, SessionStatus } from "@/types/api";
 
 /** The server sends a status every ~5s: this much silence means a dead stream. */
 export const SSE_INACTIVITY_TIMEOUT_MS = 30_000;
@@ -73,25 +73,37 @@ function backoff(attempt: number): number {
   return Math.min(RECONNECT_BASE_MS * 2 ** (attempt - 1), RECONNECT_MAX_MS);
 }
 
+/** Lookup answers that no retry can turn into a session. */
+const UNAVAILABLE_STATUSES = [400, 403, 404, 422];
+
 interface Options {
   /** Known up front when this tab started an apply; otherwise detected. */
   isApply?: boolean;
+  /** The watched round has ended: its outcome, failures included. */
   onOutcome: (outcome: SessionOutcome) => void;
+  /** The session cannot be watched (unknown, forbidden, malformed id). */
+  onUnavailable: (message: string) => void;
+  /** The server's view of the session, on every successful sync. */
+  onSession?: (detail: SessionDetail) => void;
 }
 
 export function useSessionProgress(
   sessionId: string,
-  { isApply = false, onOutcome }: Options,
+  { isApply = false, onOutcome, onUnavailable, onSession }: Options,
 ): void {
   const { setAssistantMsgState } = useAssistantMsg();
   const { notifyIfHidden } = useBrowserNotification();
 
   // Read through refs so the watcher restarts only when the session changes.
   const onOutcomeRef = useRef(onOutcome);
+  const onUnavailableRef = useRef(onUnavailable);
+  const onSessionRef = useRef(onSession);
   const notifyRef = useRef(notifyIfHidden);
   const isApplyRef = useRef(isApply);
   useEffect(() => {
     onOutcomeRef.current = onOutcome;
+    onUnavailableRef.current = onUnavailable;
+    onSessionRef.current = onSession;
     notifyRef.current = notifyIfHidden;
   });
 
@@ -102,6 +114,8 @@ export function useSessionProgress(
     let stream: SseConnection | null = null;
     let inactivityTimer: ReturnType<typeof setTimeout> | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    // Whether the watched round is known to be an apply.
+    let applyKnown = isApplyRef.current;
     // Consecutive failures (dropped or silent stream, failed sync); any
     // received status resets it. Sets the wait before the next try.
     let attempt = 0;
@@ -170,6 +184,30 @@ export function useSessionProgress(
       settle({ kind: "failed", detail: null, message });
     };
 
+    /** Not a run that failed: there is no run this page can watch. */
+    const unavailable = (message: string) => {
+      done = true;
+      closeStream();
+      clearRetry();
+      if (!disposed) onUnavailableRef.current(message);
+    };
+
+    const markApply = () => {
+      applyKnown = true;
+      setAssistantMsgState((prev) => ({ ...prev, isApplyMode: true }));
+    };
+
+    /** An apply's APPLY status can fall between two polls: past it,
+     *  ask the round history once instead of trusting the stream. */
+    const checkApplyRound = () => {
+      getSessionDetail(sessionId)
+        .then((detail) => {
+          const latest = detail.rounds[detail.rounds.length - 1];
+          if (!disposed && latest && isApplyRound(latest)) markApply();
+        })
+        .catch(() => {});
+    };
+
     /** The round is over: rebuild its outcome from the session. */
     const finish = () => {
       done = true;
@@ -216,9 +254,19 @@ export function useSessionProgress(
           pipelineStep: phase,
           sseStatus: data.status_msg,
           msg: data.detail.message || prev.msg,
-          isApplyMode:
-            prev.isApplyMode || data.status_msg === EVENT_STATUS.APPLY,
         }));
+      }
+
+      if (!applyKnown) {
+        if (data.status_msg === EVENT_STATUS.APPLY) {
+          markApply();
+        } else if (
+          data.status_msg === EVENT_STATUS.REPORT ||
+          data.status_msg === EVENT_STATUS.APPLIED
+        ) {
+          applyKnown = true; // checked once; the answer can't change
+          checkApplyRound();
+        }
       }
 
       switch (data.status_msg) {
@@ -262,10 +310,12 @@ export function useSessionProgress(
         detail = await getSessionDetail(sessionId);
       } catch (err) {
         if (stopped()) return;
-        if (err instanceof ApiError && err.status === 404) {
-          fail(STRINGS.admin.sessionNotFound);
-        } else if (err instanceof ApiError && err.status === 403) {
-          fail(err.detail ?? err.message);
+        if (err instanceof ApiError && UNAVAILABLE_STATUSES.includes(err.status)) {
+          unavailable(
+            err.status === 403
+              ? (err.detail ?? err.message)
+              : STRINGS.admin.sessionNotFound,
+          );
         } else {
           // Offline, a 5xx, an expired token being renewed: try again.
           attempt++;
@@ -275,10 +325,9 @@ export function useSessionProgress(
       }
       if (stopped()) return;
 
+      onSessionRef.current?.(detail);
       const latest = detail.rounds[detail.rounds.length - 1];
-      if (latest && isApplyRound(latest)) {
-        setAssistantMsgState((prev) => ({ ...prev, isApplyMode: true }));
-      }
+      if (latest && isApplyRound(latest)) markApply();
 
       if (TERMINAL.includes(detail.current_status)) {
         finish();
@@ -287,9 +336,11 @@ export function useSessionProgress(
       }
     };
 
-    /** Back on the tab or the network: don't wait out a pending backoff. */
+    /** Back on the tab or the network: don't wait out a pending backoff,
+     *  nor the inactivity timeout of a stream that may have died meanwhile.
+     *  A sync in flight has neither, so it is not started twice. */
     const wake = () => {
-      if (stopped() || retryTimer === null) return;
+      if (stopped() || (retryTimer === null && stream === null)) return;
       if (document.visibilityState === "hidden") return;
       attempt = 0;
       clearRetry();
