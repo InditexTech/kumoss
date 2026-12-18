@@ -5,11 +5,11 @@
 from collections.abc import Callable, Coroutine
 from typing import Any
 
-from src.application.exceptions import RequestFilterException
 from src.application.services.report_service import ReportService
 from src.application.services.requests_filter_service import RequestsFilterService
 from src.application.services.terraform_drift_service import TerraformDriftService
 from src.domains.entities.session import SessionContext
+from src.domains.exceptions import RequestFilterException
 from src.domains.services import (
     SessionService,
     TemplateOrchestrationService,

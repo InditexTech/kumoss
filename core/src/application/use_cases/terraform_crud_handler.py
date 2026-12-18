@@ -6,7 +6,6 @@ from collections.abc import Callable, Coroutine
 from typing import Any, cast
 
 from src.application.exceptions import (
-    RequestFilterException,
     SetLockError,
     TerraformValidationFailedError,
 )
@@ -16,6 +15,7 @@ from src.application.services.terraform_drift_service import TerraformDriftServi
 from src.domains.dto import TerraformPlanDTO, TerraformPlanReport
 from src.domains.entities import History
 from src.domains.entities.session import SessionContext
+from src.domains.exceptions import RequestFilterException
 from src.domains.interfaces import ITerraform, IWorkspace
 from src.domains.services import (
     ComplianceCheckService,

@@ -15,7 +15,6 @@ from src.api.deps import (
     get_validated_claims,
     require_operation_role,
 )
-from src.application.exceptions import RequestFilterException
 from src.application.factory import ApplicationFactory
 from src.application.use_cases.terraform_apply_handler import APPLY_ROUND_QUERY
 from src.application.iac_requests import (
@@ -32,6 +31,7 @@ from src.application.services.session_orchestration_service import (
 )
 from src.clients.authz.models.action_name import ActionName
 from src.domains.entities import SessionContext, User
+from src.domains.exceptions import UncompletedSessionException
 from src.domains.services.database_service import DatabaseService
 from src.domains.services.manifest_service import Authorize
 from src.domains.services.tracer_service import tracer
@@ -240,6 +240,7 @@ def _make_runner(
         # The endpoint claimed the session's in-flight flag (see _claim);
         # the runner owns it from here and releases it when done.
         call_dir: Path | None = None
+        chat_turns = len(ctx.chat_history)
         tracer_token = tracer.set_current_tracer(
             tracer=LangfuseTracer(
                 session_id=ctx.id,
@@ -275,10 +276,16 @@ def _make_runner(
                 await DatabaseService.get_last_status(ctx.id)
             ).status is not SessionStatus.UNCOMPLETED:
                 await DatabaseService.mark_completed(ctx.id, ctx.operation.name)
-        except RequestFilterException:
-            await DatabaseService.mark_uncompleted(
-                ctx.id, ctx.chat_history.get_last_turn().assistant
+        except UncompletedSessionException as e:
+            # No chat turn is added when the handler's reply inference
+            # failed: the last one would be empty or a previous round's,
+            # so fall back to the exception message.
+            msg = (
+                ctx.chat_history.get_last_turn().assistant
+                if len(ctx.chat_history) > chat_turns
+                else e.message
             )
+            await DatabaseService.mark_uncompleted(ctx.id, msg)
         except ExceptionHandler as e:
             msg = f"runner failed: {e.message}"
             logging.error(f"{msg} (session {ctx.id})")

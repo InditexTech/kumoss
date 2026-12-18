@@ -4,6 +4,7 @@
 
 from src.domains.dto import TerraformDriftDTO, TerraformPlanDTO
 from src.domains.entities import History, SessionContext
+from src.domains.exceptions import UnfinisedTaskInferenceException
 from src.domains.interfaces import ITerraform
 from src.domains.services import (
     ArtifactStorageService,
@@ -138,14 +139,23 @@ class TerraformDriftService:
             plan = None
             for idx, group_ops in enumerate(operations):
                 logging.debug(f"Operation {idx + 1}/{len(operations)}: {group_ops}")
-                result = await self.__validation_svc.generate_and_validate(
-                    q=str(group_ops),
-                    ctx=self.__ctx,
-                    conventions=conventions,
-                    operation_type=OperationType.GENERATE,
-                    validator=plan_callback,
-                    max_iterations=system_config.orchestration.max_validation_iteration,
-                )
+                try:
+                    result = await self.__validation_svc.generate_and_validate(
+                        q=str(group_ops),
+                        ctx=self.__ctx,
+                        conventions=conventions,
+                        operation_type=OperationType.GENERATE,
+                        validator=plan_callback,
+                        max_iterations=system_config.orchestration.max_validation_iteration,
+                    )
+                except UnfinisedTaskInferenceException as e:
+                    # One group the model could not reconcile must not abort
+                    # the round: its drift stays and the re-read reports it.
+                    logging.warning(
+                        f"Drift group {idx + 1}/{len(operations)} left "
+                        + f"unreconciled: {e.message}"
+                    )
+                    continue
                 plan = result.plan
 
         if plan is not None and drift.plan is not None and plan != drift.plan:

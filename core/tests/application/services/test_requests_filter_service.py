@@ -6,9 +6,9 @@ import unittest
 
 from unittest.mock import AsyncMock, MagicMock
 
-from src.application.exceptions import RequestFilterException
 from src.application.services.requests_filter_service import RequestsFilterService
 from src.domains.entities.history import History
+from src.domains.exceptions import RequestFilterException
 from src.shared.constants import OperationType, PromptsLibrary
 
 

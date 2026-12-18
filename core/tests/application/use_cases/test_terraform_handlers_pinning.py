@@ -19,13 +19,13 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from src.application.exceptions import (
-    RequestFilterException,
     SetLockError,
     TerraformValidationFailedError,
 )
 from src.application.use_cases.terraform_crud_handler import TerraformCRUDHandler
 from src.application.use_cases.terraform_drift_handler import TerraformDriftHandler
 from src.domains.dto import TerraformDriftDTO, TerraformPlanDTO
+from src.domains.exceptions import RequestFilterException
 from src.domains.services.database_service import DatabaseService
 from src.domains.value_objects import Conventions, PlanRef
 from src.shared.config import system_config
