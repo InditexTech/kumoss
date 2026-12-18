@@ -7,7 +7,10 @@ from dataclasses import dataclass
 from typing import Callable
 
 from src.domains.entities import History, SessionContext
-from src.domains.exceptions import ValidationLoopExceededError
+from src.domains.exceptions import (
+    UnfinisedTaskInferenceException,
+    ValidationLoopExceededError,
+)
 from src.domains.interfaces import IFileSystem
 from src.domains.interfaces.git_interface import IGit
 from src.domains.services import ArtifactStorageService, SessionService
@@ -141,7 +144,16 @@ class TerraformValidationService:
                 history=local_history,
             )
 
-            local_history.append_turn(q, task_complete.result.get("summary"))
+            task_result = task_complete.result
+            local_history.append_turn(q, task_result.get("summary"))
+            if not task_result.get("status"):
+                ctx.history.append_turn(
+                    first_q, local_history.get_last_turn().assistant
+                )
+                raise UnfinisedTaskInferenceException(
+                    message=task_result.get("summary"),
+                    error_code=400,
+                )
 
             await self.__upload_changed_files(ctx)
             await self.__git.commit_and_push(ctx.branch_name)

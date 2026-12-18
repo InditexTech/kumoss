@@ -30,7 +30,7 @@ from src.application.services.session_orchestration_service import (
 )
 from src.clients.authz.models.action_name import ActionName
 from src.domains.entities import SessionContext, User
-from src.domains.exceptions import RequestFilterException
+from src.domains.exceptions import UncompletedSessionException
 from src.domains.services.database_service import DatabaseService
 from src.domains.services.manifest_service import Authorize
 from src.domains.services.tracer_service import tracer
@@ -261,7 +261,7 @@ def _make_runner(
                 await DatabaseService.get_last_status(ctx.id)
             ).status is not SessionStatus.UNCOMPLETED:
                 await DatabaseService.mark_completed(ctx.id, ctx.operation.name)
-        except RequestFilterException:
+        except UncompletedSessionException:
             await DatabaseService.mark_uncompleted(
                 ctx.id, ctx.chat_history.get_last_turn().assistant
             )
