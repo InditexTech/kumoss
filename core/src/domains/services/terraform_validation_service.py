@@ -147,11 +147,10 @@ class TerraformValidationService:
             task_result = task_complete.result
             local_history.append_turn(q, task_result.get("summary"))
             if not task_result.get("status"):
-                ctx.history.append_turn(
-                    first_q, local_history.get_last_turn().assistant
-                )
+                summary = task_result.get("summary") or "Task was not completed."
+                ctx.history.append_turn(first_q, summary)
                 raise UnfinisedTaskInferenceException(
-                    message=task_result.get("summary"),
+                    message=summary,
                     error_code=400,
                 )
 
