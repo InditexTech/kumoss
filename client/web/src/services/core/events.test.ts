@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "@/test/server";
 import { mockState } from "@/test/factories";
-import { subscribeToSession, checkSessionStatus } from "./events";
+import { subscribeToSession } from "./events";
 import { UNAUTHORIZED_EVENT } from "@/services/token";
 
 const encoder = new TextEncoder();
@@ -223,76 +223,5 @@ describe("subscribeToSession", () => {
     conn.close();
     // After close, no more events should arrive
     expect(received).toHaveLength(1);
-  });
-});
-
-describe("checkSessionStatus", () => {
-  it("returns completed when session has current_status=completed", async () => {
-    server.use(
-      http.get("/api/v1/sessions", () => {
-        return HttpResponse.json({ current_status: "completed" });
-      }),
-    );
-
-    const result = await checkSessionStatus("sess-done");
-    expect(result).toEqual({ status: "completed" });
-  });
-
-  it("returns failed when session has current_status=failed", async () => {
-    server.use(
-      http.get("/api/v1/sessions", () => {
-        return HttpResponse.json({ current_status: "failed" });
-      }),
-    );
-
-    const result = await checkSessionStatus("sess-failed");
-    expect(result).toEqual({ status: "failed" });
-  });
-
-  it("returns applied when an apply closed the session", async () => {
-    server.use(
-      http.get("/api/v1/sessions", () => {
-        return HttpResponse.json({ current_status: "applied" });
-      }),
-    );
-
-    const result = await checkSessionStatus("sess-applied");
-    expect(result).toEqual({ status: "applied" });
-  });
-
-  it("returns uncompleted when the round was filter-rejected", async () => {
-    server.use(
-      http.get("/api/v1/sessions", () => {
-        return HttpResponse.json({ current_status: "uncompleted" });
-      }),
-    );
-
-    const result = await checkSessionStatus("sess-rejected");
-    expect(result).toEqual({ status: "uncompleted" });
-  });
-
-  it("returns in_progress when session is still running", async () => {
-    server.use(
-      http.get("/api/v1/sessions", () => {
-        return HttpResponse.json({ current_status: "generating" });
-      }),
-    );
-
-    const result = await checkSessionStatus("sess-running");
-    expect(result).toEqual({ status: "in_progress" });
-  });
-
-  it("returns not_found when session does not exist (404)", async () => {
-    server.use(
-      http.get("/api/v1/sessions", () => {
-        return HttpResponse.json(
-          { detail: "Not found" },
-          { status: 404 },
-        );
-      }),
-    );
-
-    const result = await checkSessionStatus("sess-unknown");
-    expect(result).toEqual({ status: "not_found" });
   });
 });

@@ -13,7 +13,6 @@ import { useCurrentView } from "@/hooks/useCurrentView";
 import { INITIAL_WIZARD_DATA, useWizardNavigation } from "@/hooks/useWizardNavigation";
 import type { WizardData } from "@/hooks/useWizardNavigation";
 import { useRepositoryScan } from "@/hooks/useRepositoryScan";
-import { useWizardTerraform } from "@/hooks/useWizardTerraform";
 import { nextStep } from "@/hooks/wizardFlow";
 import { isMergeOnlySession } from "@/utils/session";
 import { probeManifest } from "@/services/core/manifest";
@@ -41,7 +40,6 @@ export function useHomeWizard() {
 
   const navigation = useWizardNavigation();
   const repo = useRepositoryScan();
-  const { handleOutcome } = useWizardTerraform();
 
   const terraform = useTerraformActions();
 
@@ -65,22 +63,21 @@ export function useHomeWizard() {
     }
   }, [terraform.state.status, homeView, navigate]);
 
+  // Each run starts on /home/planning, which moves on to the session's own
+  // /home/planning/:sessionId once the backend accepts it.
   const start = useCallback(
     (data: WizardData) => {
+      void terraform.run({
+        repoUri: data.repositoryUrl,
+        projectIdentifier: data.projectIdentifier,
+        query: data.query,
+        mode,
+        rootModulePath: data.rootModulePath,
+        ...(data.inputs ? { manifest: data.inputs } : {}),
+      });
       void navigate("/home/planning");
-      terraform.run(
-        {
-          repoUri: data.repositoryUrl,
-          projectIdentifier: data.projectIdentifier,
-          query: data.query,
-          mode,
-          rootModulePath: data.rootModulePath,
-          ...(data.inputs ? { manifest: data.inputs } : {}),
-        },
-        handleOutcome,
-      );
     },
-    [navigate, terraform, mode, handleOutcome],
+    [navigate, terraform, mode],
   );
 
   /**
@@ -232,28 +229,19 @@ export function useHomeWizard() {
     (query: string) => {
       if (!session.uuid) return;
 
+      void terraform.run({ sessionId: session.uuid, query, mode });
       void navigate("/home/planning");
-
-      terraform.run(
-        {
-          sessionId: session.uuid,
-          query,
-          mode,
-        },
-        handleOutcome,
-      );
     },
-    [session.uuid, navigate, terraform, mode, handleOutcome],
+    [session.uuid, navigate, terraform, mode],
   );
 
   const applyAfterPr = useCallback(() => {
     if (!session.uuid) return;
     if (isMergeOnlySession(session)) return;
 
-    navigate("/home/planning");
-
-    terraform.run({ kind: "apply", sessionId: session.uuid }, handleOutcome);
-  }, [session, navigate, terraform, handleOutcome]);
+    void terraform.run({ kind: "apply", sessionId: session.uuid });
+    void navigate("/home/planning");
+  }, [session, navigate, terraform]);
 
   const retry = useCallback(() => {
     if (probeError) {

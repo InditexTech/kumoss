@@ -13,7 +13,7 @@ from src.domains.services.database_service import DatabaseService
 from src.infrastructure.database.database import db
 from src.infrastructure.database.models import Base, User
 from src.infrastructure.redis import redis_client
-from src.shared.constants import OperationType
+from src.shared.constants import OperationType, SessionStatus
 
 
 class TestSessionOrchestration(unittest.IsolatedAsyncioTestCase):
@@ -106,3 +106,39 @@ class TestSessionOrchestration(unittest.IsolatedAsyncioTestCase):
                 self.user_pk,
             )
             self.assertEqual(ctx.root_module_path, ".")
+
+    async def test_a_first_call_runs_in_the_round_create_session_opened(self):
+        ctx = await self.svc.resolve(
+            self._first_request(q="add a vnet"), OperationType.GENERATE, self.user_pk
+        )
+        opened = ctx.round_id
+
+        await self.svc.open_round(ctx, "add a vnet", first_call=True)
+
+        self.assertEqual(ctx.round_id, opened)
+        detail = await DatabaseService.get_session_detail(ctx.id)
+        self.assertEqual([r.number for r in detail.rounds], [1])
+        self.assertEqual(ctx.history.user_queries, ("add a vnet",))
+
+    async def test_a_later_call_opens_a_started_round_and_points_ctx_at_it(self):
+        ctx1 = await self.svc.resolve(
+            self._first_request(q="add a vnet"), OperationType.GENERATE, self.user_pk
+        )
+        await DatabaseService.mark_completed(ctx1.id, "done")
+        ctx2 = await self.svc.resolve(
+            GenerateRequest(session_id=str(ctx1.id), q="and a subnet")
+        )
+
+        await self.svc.open_round(ctx2, "and a subnet", first_call=False)
+
+        detail = await DatabaseService.get_session_detail(ctx2.id)
+        self.assertEqual([r.number for r in detail.rounds], [1, 2])
+        self.assertEqual(ctx2.round_id, detail.rounds[1].id)
+        self.assertEqual(
+            [st.status for st in detail.rounds[1].statuses], [SessionStatus.STARTED]
+        )
+        self.assertIs(
+            (await DatabaseService.get_last_status(ctx2.id)).status,
+            SessionStatus.STARTED,
+        )
+        self.assertIn("and a subnet", ctx2.history.user_queries)

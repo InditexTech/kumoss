@@ -5,7 +5,7 @@
 """Unit tests for TerraformApplyHandler.
 
 All collaborators are mocked: these cover the background task's
-sequencing (next_round → status update → apply → report), the pinned
+sequencing (status update → apply → report), the pinned
 plan lifecycle (no pin → fail before any apply; the slot is always
 discarded when the round ends), the hard-fail path (apply-failure
 notification sent with the report summary, which is also recorded in the
@@ -67,7 +67,6 @@ class TestTerraformApplyHandler(unittest.IsolatedAsyncioTestCase):
         task = await self.handler.handle()
         await task()
 
-        self.session_svc.next_round.assert_awaited_once_with("Terraform apply.")
         status_kwargs = self.session_svc.update_status.await_args.kwargs
         self.assertIs(status_kwargs["status"], SessionStatus.APPLY)
         # The pinned plan is applied as-is: no targets, no other args.
@@ -77,7 +76,8 @@ class TestTerraformApplyHandler(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report_kwargs["content"], "apply output")
         self.notify.assert_not_awaited()
         self.workspace_svc.discard_pinned.assert_called_once_with(self.ctx.id)
-        self.session_svc.save.assert_awaited_once()
+        # The endpoint opened the round under this query; its turn matches.
+        self.session_svc.save.assert_awaited_once_with("Terraform apply.")
 
     async def test_no_pinned_plan_fails_before_any_apply(self):
         self.workspace_svc.pinned_plan_path.return_value = None

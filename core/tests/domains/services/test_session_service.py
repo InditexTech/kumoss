@@ -63,7 +63,6 @@ class _ServiceBase(unittest.IsolatedAsyncioTestCase):
         )
         self.database = patcher.start()
         self.addCleanup(patcher.stop)
-        self.database.create_round.return_value = 2
 
     def chat(self) -> list[dict[str, str]]:
         return self.ctx.chat_history.serialize()
@@ -71,7 +70,6 @@ class _ServiceBase(unittest.IsolatedAsyncioTestCase):
 
 class TestChatTurnIsWrittenOnlyBySave(_ServiceBase):
     async def test_completed_round_stores_the_inferred_reply(self):
-        await self.svc.next_round("add a vnet")
         await self.svc.update_status("generating", SessionStatus.GENERATING)
         await self.svc.update_status("all good", SessionStatus.COMPLETED)
         await self.svc.save("add a vnet")
@@ -84,7 +82,6 @@ class TestChatTurnIsWrittenOnlyBySave(_ServiceBase):
 
     async def test_reply_is_inferred_from_the_internal_history_alone(self):
         self.ctx.history.append_turn("add a vnet", "<raw llm summary>")
-        await self.svc.next_round("add a vnet")
         await self.svc.save("add a vnet")
 
         kwargs = self.llm.generate_text.await_args.kwargs
@@ -93,19 +90,12 @@ class TestChatTurnIsWrittenOnlyBySave(_ServiceBase):
         self.assertIs(kwargs["history"], self.ctx.history)
         self.templates.render.assert_awaited_once_with(PromptsLibrary.CHAT_REPLY)
 
-    async def test_next_round_writes_nothing_on_its_own(self):
-        await self.svc.next_round("add a vnet")
-        self.assertEqual(self.chat(), [])
-        self.llm.generate_text.assert_not_awaited()
-
     async def test_status_updates_write_nothing_on_their_own(self):
-        await self.svc.next_round("add a vnet")
         await self.svc.update_status("working", SessionStatus.GENERATING)
         self.assertEqual(self.chat(), [])
 
     async def test_each_round_adds_exactly_one_turn(self):
         for query in ("add a vnet", "and a subnet"):
-            await self.svc.next_round(query)
             await self.svc.save(query)
 
         self.assertEqual(
@@ -113,25 +103,11 @@ class TestChatTurnIsWrittenOnlyBySave(_ServiceBase):
         )
 
 
-class TestUserQueries(_ServiceBase):
-    async def test_a_round_records_its_query_when_it_starts(self):
-        await self.svc.next_round("add a vnet")
-
-        self.assertEqual(self.ctx.history.user_queries, ("add a vnet",))
-
-    async def test_queries_accumulate_across_rounds(self):
-        for query in ("add a vnet", "and a subnet"):
-            await self.svc.next_round(query)
-
-        self.assertEqual(self.ctx.history.user_queries, ("add a vnet", "and a subnet"))
-
-
 class TestSaveWithGivenReply(_ServiceBase):
     """A reply already written for the user (the request filter's answer to
     an off-topic or informational query) is stored verbatim."""
 
     async def test_given_reply_is_stored_verbatim(self):
-        await self.svc.next_round("what is a terraform module?")
         await self.svc.save(
             "what is a terraform module?", "A module is a container for resources."
         )
@@ -148,7 +124,6 @@ class TestSaveWithGivenReply(_ServiceBase):
         self.database.update_history.assert_awaited_once_with(self.ctx)
 
     async def test_given_reply_skips_chat_reply_inference(self):
-        await self.svc.next_round("what is a terraform module?")
         await self.svc.save("what is a terraform module?", "on-point answer")
 
         self.llm.generate_text.assert_not_awaited()
@@ -158,7 +133,6 @@ class TestSaveWithGivenReply(_ServiceBase):
 class TestSaveEdgeCases(_ServiceBase):
     async def test_an_empty_reply_skips_the_turn(self):
         self.llm.generate_text.return_value = ""
-        await self.svc.next_round("add a vnet")
         await self.svc.save("add a vnet")
 
         self.assertEqual(self.chat(), [])
@@ -168,7 +142,6 @@ class TestSaveEdgeCases(_ServiceBase):
         self.llm.generate_text.side_effect = ExceptionHandler(
             message="LLM down", error_code=500
         )
-        await self.svc.next_round("add a vnet")
         await self.svc.save("add a vnet")
 
         self.assertEqual(self.chat(), [])
@@ -178,7 +151,6 @@ class TestSaveEdgeCases(_ServiceBase):
         # Only domain errors (ExceptionHandler) are swallowed; anything else
         # is a bug and must surface.
         self.llm.generate_text.side_effect = RuntimeError("bug")
-        await self.svc.next_round("add a vnet")
         with self.assertRaises(RuntimeError):
             await self.svc.save("add a vnet")
 
@@ -187,7 +159,6 @@ class TestSaveEdgeCases(_ServiceBase):
     async def test_a_round_that_raised_still_gets_its_turn(self):
         # Use cases call save() from a finally, so the failure path reaches
         # here with the round open and the status already marked FAILED.
-        await self.svc.next_round("add a vnet")
         await self.svc.update_status("boom", SessionStatus.FAILED)
         await self.svc.save("add a vnet")
 

@@ -67,55 +67,6 @@ export function isApplyRound(round: RoundDetail): boolean {
   return round.statuses.some((s) => s.status === "apply");
 }
 
-// ─── Waiting for a new round (stale-terminal guard) ────────────
-// Iteration/apply calls write no status synchronously: the 202 returns
-// before the background runner creates the new round, so subscribing
-// immediately would replay the PREVIOUS round's terminal status.
-
-const NEW_ROUND_POLL_MS = 4_000;
-const NEW_ROUND_TIMEOUT_MS = 5 * 60_000;
-
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
-  });
-}
-
-/**
- * Poll the session until a round beyond `baselineRounds` exists and has
- * written its first status. Throws on timeout or abort.
- */
-export async function waitForNewRound(
-  sessionId: string,
-  baselineRounds: number,
-  signal?: AbortSignal,
-): Promise<void> {
-  const deadline = Date.now() + NEW_ROUND_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-    const detail = await getSessionDetail(sessionId);
-    const latest = detail.rounds[detail.rounds.length - 1];
-    if (
-      detail.rounds.length > baselineRounds &&
-      latest &&
-      latest.statuses.length > 0
-    ) {
-      return;
-    }
-    await sleep(NEW_ROUND_POLL_MS, signal);
-  }
-  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-  throw new Error("Timed out waiting for the new round to start");
-}
-
 // ─── Outcome resolution ────────────────────────────────────────
 
 export interface RoundArtifacts {

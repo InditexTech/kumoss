@@ -13,7 +13,6 @@ import {
   buildApplyResults,
   findSessionPr,
   isApplyRound,
-  waitForNewRound,
 } from "./session_outcome";
 
 const STORAGE = "https://storage.test";
@@ -639,18 +638,6 @@ describe("resolveSessionOutcome", () => {
     expect(outcome.kind).toBe("results");
     if (outcome.kind !== "results") throw new Error("unreachable");
     expect(outcome.report).toEqual({ status: "ok" });
-  });
-});
-
-describe("waitForNewRound", () => {
-  it("returns immediately once the new round has a status", async () => {
-    mockState.addSession(
-      makeSessionDetail({
-        rounds: [makeRound(), makeRound({ statuses: [makeStatus("started")] })],
-      }),
-    );
-
-    await expect(waitForNewRound("sess-1", 1)).resolves.toBeUndefined();
   });
 });
 

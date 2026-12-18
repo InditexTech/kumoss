@@ -17,6 +17,7 @@ from src.api.deps import (
 )
 from src.application.exceptions import RequestFilterException
 from src.application.factory import ApplicationFactory
+from src.application.use_cases.terraform_apply_handler import APPLY_ROUND_QUERY
 from src.application.iac_requests import (
     ApplyRequest,
     BaseIacRequest,
@@ -187,17 +188,30 @@ class _Inputs:
         return authorize_setup
 
 
-async def _claim(ctx: SessionContext) -> None:
-    """Claim the session's in-flight flag before accepting the call.
+async def _claim(ctx: SessionContext, query: str, first_call: bool) -> None:
+    """Claim the session's in-flight flag and open the call's round before
+    accepting the call.
 
     A session that is already running, or is finished, is refused here
     with a 409 rather than accepted and then silently dropped by the
-    runner. Call it right before scheduling the runner, which releases it.
+    runner. The round opens here, not in the background runner, so the
+    session's latest status is already this round's `started` when the
+    202 goes out: a client that subscribes right away (or after a reload)
+    never mistakes the previous round's terminal status for this run's.
+    Call it right before scheduling the runner, which releases the flag.
     """
     try:
         await _orchestration.acquire(ctx.id)
     except ExceptionHandler as e:
         raise HTTPException(status_code=e.error_code, detail=e.message)
+    try:
+        await _orchestration.open_round(ctx, query, first_call)
+    except ExceptionHandler as e:
+        await _orchestration.release(ctx.id)
+        raise HTTPException(status_code=e.error_code, detail=e.message)
+    except BaseException:
+        await _orchestration.release(ctx.id)
+        raise
 
 
 def _make_runner(
@@ -305,7 +319,7 @@ async def generate_infrastructure(
         handler = ApplicationFactory(session_ctx=context).get_terraform_crud_handler()
         return await handler.handle(request.q)
 
-    await _claim(ctx)
+    await _claim(ctx, request.q, first_call=request.session_id is None)
     background_tasks.add_task(
         _make_runner(ctx, build, _Inputs.of(request, claims, OperationType.GENERATE))
     )
@@ -332,7 +346,7 @@ async def drift_detection_remediation(
         handler = ApplicationFactory(session_ctx=context).get_terraform_drift_handler()
         return await handler.handle(request.q, request.is_partial)
 
-    await _claim(ctx)
+    await _claim(ctx, request.q, first_call=request.session_id is None)
     background_tasks.add_task(
         _make_runner(ctx, build, _Inputs.of(request, claims, OperationType.DRIFT))
     )
@@ -368,7 +382,7 @@ async def apply_infrastructure(
         handler = ApplicationFactory(session_ctx=context).get_terraform_apply_handler()
         return await handler.handle()
 
-    await _claim(ctx)
+    await _claim(ctx, APPLY_ROUND_QUERY, first_call=False)
     background_tasks.add_task(
         _make_runner(ctx, build, final_status=SessionStatus.APPLIED)
     )
@@ -395,7 +409,7 @@ async def import_infrastructure(
         handler = ApplicationFactory(session_ctx=context).get_terraform_import_handler()
         return await handler.handle(request.q, request.is_partial)
 
-    await _claim(ctx)
+    await _claim(ctx, request.q, first_call=request.session_id is None)
     background_tasks.add_task(
         _make_runner(ctx, build, _Inputs.of(request, claims, OperationType.IMPORT))
     )

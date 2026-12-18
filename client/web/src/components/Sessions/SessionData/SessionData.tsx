@@ -148,15 +148,18 @@ export default function SessionData({
     return failed?.message || null;
   }, [hasFailure, session.rounds]);
 
-  // `create_session` opens an empty shell round with the same query the
-  // working round gets, so rendering it would duplicate the user's action.
-  // Its message is the only thing worth keeping, and it belongs on Started.
+  // Older sessions open with an empty shell round with the same query the
+  // working round got (see `isBootstrapRound`), so rendering it would
+  // duplicate the user's action. Its message is the only thing worth
+  // keeping, and it belongs on Started.
   const timelineRounds = useMemo(
-    () => session.rounds.filter((r) => !isBootstrapRound(r)),
+    () => session.rounds.filter((r, i, all) => !isBootstrapRound(r, all[i + 1])),
     [session.rounds],
   );
   const bootstrapMessage = useMemo(
-    () => session.rounds.find(isBootstrapRound)?.statuses[0]?.message || null,
+    () =>
+      session.rounds.find((r, i, all) => isBootstrapRound(r, all[i + 1]))
+        ?.statuses[0]?.message || null,
     [session.rounds],
   );
 

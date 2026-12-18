@@ -27,6 +27,7 @@ export default function AppRouter() {
       <Route path="/home" element={<HomeLayout />}>
         <Route index element={<WizardRoute />} />
         <Route path="planning" element={<PlanningRoute />} />
+        <Route path="planning/:sessionId" element={<PlanningRoute />} />
         <Route path="results/:sessionId" element={<ResultsRoute />} />
         <Route path="apply-results/:sessionId" element={<ApplyResultsRoute />} />
       </Route>

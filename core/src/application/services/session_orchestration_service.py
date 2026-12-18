@@ -69,5 +69,20 @@ class SessionOrchestrationService:
     async def acquire(self, session_id: UUID) -> None:
         _ = await DatabaseService.acquire_in_flight(session_id)
 
+    async def open_round(
+        self, ctx: SessionContext, query: str, first_call: bool
+    ) -> None:
+        """Open the round this call runs in and point `ctx` at it.
+
+        A first call runs in the round `create_session` already opened; any
+        later call opens a new one. Either way the round has recorded its
+        `started` status by the time this returns. Call it only while
+        holding the session's in-flight flag (see `acquire`): round
+        numbering relies on it.
+        """
+        if not first_call:
+            ctx.set_round(await DatabaseService.open_round(ctx.id, query))
+        ctx.history.add_user_query(query)
+
     async def release(self, session_id: UUID) -> None:
         _ = await DatabaseService.release_in_flight(session_id)

@@ -310,17 +310,41 @@ describe("roundTitle partial drift", () => {
 });
 
 describe("isBootstrapRound", () => {
-  it("identifies the empty shell round create_session opens", () => {
-    expect(isBootstrapRound(round({ statuses: [status("started", 0)] }))).toBe(
-      true,
-    );
+  // The working round an older session's shell bootstrapped: same query.
+  const working = round({
+    id: 2,
+    number: 2,
+    statuses: [status("filtering", 5)],
+  });
+
+  it("identifies the shell round older sessions open with", () => {
+    expect(
+      isBootstrapRound(round({ statuses: [status("started", 0)] }), working),
+    ).toBe(true);
+  });
+
+  it("keeps a round that has only started, with nothing after it", () => {
+    // Every round now opens with `started`: a live one, or one that crashed
+    // before its next status, looks exactly like a shell on its own.
+    expect(
+      isBootstrapRound(round({ statuses: [status("started", 0)] }), undefined),
+    ).toBe(false);
+  });
+
+  it("keeps a started-only round followed by a different query", () => {
+    expect(
+      isBootstrapRound(
+        round({ statuses: [status("started", 0)] }),
+        round({ id: 2, number: 2, query: "Add a subnet" }),
+      ),
+    ).toBe(false);
   });
 
   it("keeps a statusless round visible", () => {
     // `[].every()` is true, so without the length guard a round that has
     // been INSERTed but whose first status has not landed yet would be
     // filtered out of the timeline and the user would see nothing at all.
-    expect(isBootstrapRound(round({ statuses: [] }))).toBe(false);
+    expect(isBootstrapRound(round({ statuses: [] }), working)).toBe(false);
   });
 
   it("keeps a round that produced an artifact", () => {
@@ -330,6 +354,7 @@ describe("isBootstrapRound", () => {
           statuses: [status("started", 0)],
           code_changes: [change(1, "main.tf", 5)],
         }),
+        working,
       ),
     ).toBe(false);
   });
@@ -338,6 +363,7 @@ describe("isBootstrapRound", () => {
     expect(
       isBootstrapRound(
         round({ statuses: [status("started", 0), status("filtering", 5)] }),
+        working,
       ),
     ).toBe(false);
   });

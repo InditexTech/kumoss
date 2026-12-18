@@ -190,7 +190,6 @@ class TestTerraformImportHandler(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(RequestFilterException):
             await task()
 
-        self.session_svc.next_round.assert_awaited_once_with("create a vnet")
         self.import_svc.get_unmanaged_resources.assert_not_awaited()
 
     # --- Step 1: Discovery ---
