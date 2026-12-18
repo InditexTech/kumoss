@@ -109,7 +109,6 @@ class TerraformImportHandler:
         async def background_task():
             reply: str | None = None
             try:
-                await self.__session_svc.next_round(q)
                 _ = await self.__session_svc.update_status(
                     msg=q,
                     prompt=await self.__template_svc.render(

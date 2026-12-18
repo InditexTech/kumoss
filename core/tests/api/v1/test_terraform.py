@@ -361,6 +361,63 @@ class TestApplyEndpoint(unittest.IsolatedAsyncioTestCase):
             f"Session {sid} has been applied and is closed.",
         )
 
+    def test_the_round_has_started_by_the_time_the_call_returns(self):
+        import asyncio
+        from uuid import uuid4
+
+        from src.domains.services.database_service import DatabaseService
+        from src.domains.services.user_service import UserService
+        from src.infrastructure.redis import redis_client
+        from src.shared.constants import OperationType, SessionStatus
+
+        sid = uuid4()
+
+        async def seed():
+            await db.initialize()
+            await redis_client.initialize()
+            try:
+                user = await UserService.resolve()
+                await DatabaseService.create_session(
+                    session_id=sid,
+                    user_pk=user.id,
+                    operation=OperationType.GENERATE,
+                    repo_uri=_bare_remote(self.tmp),
+                    branch_name="Kumoss/apply-started",
+                    query="seed",
+                    root_module_path="",
+                )
+                await DatabaseService.mark_completed(sid, "GENERATE")
+            finally:
+                await redis_client.close()
+                await db.close()
+
+        async def read():
+            await db.initialize()
+            await redis_client.initialize()
+            try:
+                return (
+                    await DatabaseService.get_last_status(sid),
+                    await DatabaseService.get_session_detail(sid),
+                )
+            finally:
+                await redis_client.close()
+                await db.close()
+
+        asyncio.run(seed())
+        # The runner never runs here (_no_runner): whatever the session
+        # shows was written before the 202.
+        with TestClient(app) as client:
+            resp = client.post("/v1/iac/apply", json={"session_id": str(sid)})
+        self.assertEqual(resp.status_code, 202, resp.text)
+
+        status, detail = asyncio.run(read())
+        self.assertIs(status.status, SessionStatus.STARTED)
+        self.assertEqual([r.number for r in detail.rounds], [1, 2])
+        self.assertEqual(detail.rounds[1].query, "Terraform apply.")
+        self.assertEqual(
+            [st.status for st in detail.rounds[1].statuses], [SessionStatus.STARTED]
+        )
+
 
 class TestInFlightConflict(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):

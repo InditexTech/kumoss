@@ -112,6 +112,9 @@ _TTL_PR = 7 * 24 * 60 * 60  # pull requests; written through on add
 # outlive this TTL (+ jitter) — its config validator enforces a 30h floor.
 _TTL_DETAIL = 24 * 60 * 60
 
+# The ``started`` message every round opens with (see ``open_round``).
+ROUND_STARTED_MESSAGE = "Preparing your workspace…"
+
 # Session-level end states. Once a session's latest status is terminal it
 # never changes again (enforced by acquire_in_flight), so anything derived
 # from it is safe to cache aggressively. APPLIED closes a session after any
@@ -559,13 +562,7 @@ class DatabaseService:
             project_identifier=project_identifier,
         )
         _ = await db.create(History, session_id=session.id, first_query=query)
-        round_id = await DatabaseService.create_round(session_id, query)
-        _ = await DatabaseService.__create_status(
-            session_id=session_id,
-            status=SessionStatus.STARTED,
-            msg="Preparing your workspace…",
-            round_id=round_id,
-        )
+        _ = await DatabaseService.open_round(session_id, query)
 
         await redis_client.set_json_many(
             [
@@ -1203,6 +1200,25 @@ class DatabaseService:
             Round, session_id=sid, number=number, query=query
         )
         return round_.id
+
+    @staticmethod
+    async def open_round(session_id: UUID, query: str) -> int:
+        """Open the next round and record its ``started`` status, returning
+        the round's pk.
+
+        Every round opens this way, before the call that starts it returns:
+        the session's latest status is then the new round's ``started``, never
+        the previous round's terminal status, so a client watching the session
+        can tell from the very first status that the new run is underway.
+        """
+        round_id = await DatabaseService.create_round(session_id, query)
+        await DatabaseService.mark_session_status(
+            session_id=session_id,
+            status=SessionStatus.STARTED,
+            msg=ROUND_STARTED_MESSAGE,
+            round_id=round_id,
+        )
+        return round_id
 
     @staticmethod
     async def __create_artifact(

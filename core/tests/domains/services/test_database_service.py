@@ -333,6 +333,22 @@ class TestRounds(_SessionBase):
         # The cheap latest-status field the list view polls stays.
         self.assertIs(detail.current_status, SessionStatus.GENERATING)
 
+    async def test_open_round_supersedes_the_previous_terminal_status(self):
+        await DatabaseService.mark_completed(self.sid, "done")
+
+        rid = await DatabaseService.open_round(self.sid, "add a vnet")
+
+        # A watcher subscribing right now sees the new run, not the old end.
+        status = await DatabaseService.get_last_status(self.sid)
+        self.assertIs(status.status, SessionStatus.STARTED)
+        detail = await DatabaseService.get_session_detail(self.sid)
+        self.assertEqual([r.number for r in detail.rounds], [1, 2])
+        self.assertEqual(detail.rounds[1].id, rid)
+        self.assertEqual(detail.rounds[1].query, "add a vnet")
+        self.assertEqual(
+            [st.status for st in detail.rounds[1].statuses], [SessionStatus.STARTED]
+        )
+
 
 class TestInFlightEnforcement(_SessionBase):
     async def test_acquire_is_a_real_cas(self):

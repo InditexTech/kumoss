@@ -22,6 +22,11 @@ from src.shared.constants import (
     SessionStatus,
 )
 
+# An apply round has no user prompt: this stands in as its query. The
+# endpoint opens the round with it, and the round's chat turn is saved
+# under it.
+APPLY_ROUND_QUERY = "Terraform apply."
+
 
 class TerraformApplyHandler:
     """Apply the session's pinned plan — nothing more.
@@ -53,10 +58,8 @@ class TerraformApplyHandler:
         ctx = self.__ctx
 
         async def background_task():
-            round_query = "Terraform apply."
             try:
                 q = "Apply the IaC session changes"
-                await self.__session_svc.next_round(round_query)
                 _ = await self.__session_svc.update_status(
                     msg=q,
                     prompt=await self.__template_svc.render(
@@ -87,6 +90,6 @@ class TerraformApplyHandler:
                     )
             finally:
                 self.__workspace_svc.discard_pinned(ctx.id)
-                await self.__session_svc.save(round_query)
+                await self.__session_svc.save(APPLY_ROUND_QUERY)
 
         return background_task
