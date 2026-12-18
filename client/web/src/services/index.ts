@@ -10,7 +10,7 @@ export {
   applyInfrastructure,
 } from "./core/iac_actions";
 
-export { subscribeToSession, checkSessionStatus } from "./core/events";
+export { subscribeToSession } from "./core/events";
 
 export {
   createPullRequest,

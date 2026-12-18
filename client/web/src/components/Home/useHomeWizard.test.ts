@@ -44,13 +44,6 @@ vi.mock("@/services/core/manifest", () => ({
   probeManifest: (request: ManifestProbeRequest) => mockProbeManifest(request),
 }));
 
-const mockHandleOutcome = vi.fn();
-vi.mock("@/hooks/useWizardTerraform", () => ({
-  useWizardTerraform: () => ({
-    handleOutcome: mockHandleOutcome,
-  }),
-}));
-
 vi.mock("@/hooks/use_terraform_actions", () => ({
   useTerraformActions: () => ({
     state: mockTerraformState(),
@@ -355,7 +348,6 @@ describe("useHomeWizard — repository scan", () => {
         mode: "generate",
         rootModulePath: "environments/pro",
       },
-      mockHandleOutcome,
     );
   });
 
@@ -852,7 +844,6 @@ describe("useHomeWizard — root module inputs", () => {
         rootModulePath: "environments/dev",
         manifest: { variables: [{ name: "region", value: "westeurope" }] },
       },
-      mockHandleOutcome,
     );
   });
 

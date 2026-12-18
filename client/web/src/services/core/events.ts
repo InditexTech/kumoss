@@ -2,7 +2,6 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { apiFetch, ApiError } from "@/services/api";
 import { getAccessToken, UNAUTHORIZED_EVENT } from "@/services/token";
 
 const BASE = "/api/v1/events";
@@ -122,37 +121,4 @@ export function subscribeToSession(
   })();
 
   return connection;
-}
-
-export type SessionCheckResult =
-  | { status: "completed" }
-  | { status: "uncompleted" }
-  | { status: "applied" }
-  | { status: "failed" }
-  | { status: "in_progress" }
-  | { status: "not_found" };
-
-/**
- * Check whether a session's last round has finished without subscribing
- * to SSE. `uncompleted` is a resting terminal state (round rejected by
- * the filter — no `completed` ever follows it).
- */
-export async function checkSessionStatus(
-  sessionId: string,
-): Promise<SessionCheckResult> {
-  try {
-    const data = await apiFetch<{ current_status: string }>(
-      `/api/v1/sessions?id=${encodeURIComponent(sessionId)}`,
-    );
-    if (data.current_status === "completed") return { status: "completed" };
-    if (data.current_status === "uncompleted")
-      return { status: "uncompleted" };
-    if (data.current_status === "applied") return { status: "applied" };
-    if (data.current_status === "failed") return { status: "failed" };
-    return { status: "in_progress" };
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 404)
-      return { status: "not_found" };
-    throw err;
-  }
 }

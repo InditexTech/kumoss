@@ -184,19 +184,28 @@ export function roundMeta(events: TimelineEvent[]): string[] {
 }
 
 /**
- * `create_session` opens a round carrying only the user's query and a
- * `started` status, then the handler immediately opens a second round with
- * the *same* query where all work happens. So one user action renders as two
- * timeline entries with identical text unless the shell is collapsed.
+ * Sessions created before rounds opened synchronously start with a shell:
+ * `create_session` opened a round carrying only the user's query and a
+ * `started` status, then the handler immediately opened a second round with
+ * the *same* query where all the work happened. So one user action renders
+ * as two timeline entries with identical text unless the shell is collapsed.
  *
- * `statuses.length > 0` is load-bearing: `[].every()` is `true`, and a round
- * that has been INSERTed but not yet had its first status written is a real
- * state. Such a round must stay visible, not be mistaken for the shell.
- * Working rounds never write `started` — they open at `filtering` or
- * `apply` — so this cannot swallow one.
+ * Every round now opens with `started` and does its work in place, so a
+ * `started`-only round on its own is just one that has not got further yet
+ * (live, or crashed early) and must stay visible. Only the one followed by
+ * the working round it bootstrapped — `next`, with the same query — is a
+ * shell.
+ *
+ * `statuses.length > 0` is load-bearing: `[].every()` is `true`, and a
+ * statusless round must not be mistaken for the shell either.
  */
-export function isBootstrapRound(round: RoundDetail): boolean {
+export function isBootstrapRound(
+  round: RoundDetail,
+  next: RoundDetail | undefined,
+): boolean {
   return (
+    next !== undefined &&
+    next.query === round.query &&
     round.reports.length === 0 &&
     round.compliance_checks.length === 0 &&
     round.plans.length === 0 &&
