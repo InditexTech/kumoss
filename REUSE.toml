@@ -45,6 +45,13 @@ path = ["core/prompts/seed/**/*.rego"]
 SPDX-FileCopyrightText = "2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)"
 SPDX-License-Identifier = "Apache-2.0"
 
+# Evaluation fixture repositories and plans: kept free of license comments
+# so Terraform/HCL fixtures and plan JSON snapshots match real inputs.
+[[annotations]]
+path = ["core/evals/fixtures/**"]
+SPDX-FileCopyrightText = "2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)"
+SPDX-License-Identifier = "Apache-2.0"
+
 [[annotations]]
 path = [
     "docs/**/*.adoc",

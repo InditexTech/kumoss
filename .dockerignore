@@ -29,6 +29,7 @@ client/web/dist
 
 # Not needed by any image at runtime
 **/tests
+core/evals/
 contracts/
 docs/
 LICENSES/
