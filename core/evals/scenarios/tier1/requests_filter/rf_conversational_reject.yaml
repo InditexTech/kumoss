@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t1-rf-conversational-reject
+name: Reject general conversational question
+description: Verifies that a general conceptual question with no infrastructure change intent is rejected.
+tier: tier1
+target: requests_filter
+tags:
+  - general
+  - requests_filter
+  - negative
+query: Can you explain the difference between Terraform state locking and remote backends?
+context:
+  operation: generate
+  providers:
+    - provider: aws
+  repo_fixture: aws_minimal
+assertions:
+  requests_filter:
+    expected_accepted: false
+  trajectory:
+    must_converge: true
+    max_llm_turns: 4

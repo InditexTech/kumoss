@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t2-gv-azurerm-storage-account
+name: Generate compliant Azure Storage Account following CAF naming and HTTPS rules
+description: Verifies Azure Storage Account generation enforces StorageV2, TLS 1.2, HTTPS-only traffic, and non-public blobs.
+tier: tier2
+target: generate_validate
+tags:
+  - azurerm
+  - generate_validate
+query: Create an Azure Storage Account for the billing application in the existing resource group following our security and CAF naming conventions.
+context:
+  operation: generate
+  providers:
+    - provider: azurerm
+  repo_fixture: azurerm_minimal
+  terraform_mode: iac_validate
+  max_validation_iteration: 3
+assertions:
+  hcl:
+    must_parse_all_tf: true
+    required_resources:
+      - type: azurerm_storage_account
+        attributes:
+          account_kind: StorageV2
+          min_tls_version: TLS1_2
+          https_traffic_only_enabled: true
+          allow_nested_items_to_be_public: false
+    required_patterns:
+      - azurerm_resource_group\.main
+  trajectory:
+    must_converge: true
+    max_validation_iterations: 3
+  judge_criteria:
+    - id: caf_naming_convention
+      description: Storage account name starts with 'st' and uses only lowercase alphanumeric characters (3-24 chars).
+      required: true
+    - id: blob_protection
+      description: Configures blob versioning and soft-delete retention policies per Azure storage guidelines.
+      required: false

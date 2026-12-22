@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t1-pc-gcp-storage-bucket
+name: GCP Cloud Storage bucket template selection
+description: Verifies prompt compositor selects storage_bucket for Google Cloud object storage requests.
+tier: tier1
+target: prompt_compositor
+tags:
+  - google
+  - prompt_compositor
+query: Create a Google Cloud Storage bucket in europe-west1 for storing billing exports with uniform bucket-level access.
+context:
+  operation: generate
+  providers:
+    - provider: google
+  repo_fixture: gcp_minimal
+assertions:
+  prompt_compositor:
+    must_include_templates:
+      - storage_bucket
+    must_exclude_templates:
+      - spanner
+      - gke_standard
+    min_recall: 1.0
+    min_precision: 0.3
+  trajectory:
+    must_converge: true
+    max_llm_turns: 4

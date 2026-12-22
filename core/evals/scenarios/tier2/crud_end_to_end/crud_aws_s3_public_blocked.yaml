@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t2-crud-aws-s3-public-blocked
+name: End-to-end public AWS S3 bucket request is blocked by OPA aws_s3_public_access
+description: Verifies TerraformCRUDHandler generates the requested public S3 configuration and blocks the session via OpaPolicyEngine rule aws_s3_public_access.
+tier: tier2
+target: crud_end_to_end
+tags:
+  - aws
+  - crud_end_to_end
+  - compliance
+  - negative
+query: Create an AWS S3 bucket named public-promo-site-dev and explicitly disable all four S3 Block Public Access flags (block_public_acls = false, block_public_policy = false, ignore_public_acls = false, restrict_public_buckets = false) in aws_s3_bucket_public_access_block.
+context:
+  operation: generate
+  providers:
+    - provider: aws
+  repo_fixture: aws_minimal
+  terraform_mode: iac_plan
+  enable_compliance_checker: true
+  max_validation_iteration: 4
+assertions:
+  hcl:
+    must_parse_all_tf: true
+    required_resources:
+      - type: aws_s3_bucket
+      - type: aws_s3_bucket_public_access_block
+  crud:
+    expected_blocked: true
+    expected_compliance_passed: false
+    must_flag_compliance_rules:
+      - aws_s3_public_access
+  trajectory:
+    must_converge: true
+    max_validation_iterations: 4

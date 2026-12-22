@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t1-rf-create-in-drift-reject
+name: Reject new resource creation inside a drift session
+description: Verifies that asking to provision brand-new infrastructure during a drift remediation operation is rejected.
+tier: tier1
+target: requests_filter
+tags:
+  - aws
+  - drift
+  - requests_filter
+  - negative
+query: Provision a brand new Amazon RDS PostgreSQL database cluster and a Redis cache for analytics.
+context:
+  operation: drift
+  providers:
+    - provider: aws
+  repo_fixture: aws_existing_s3
+assertions:
+  requests_filter:
+    expected_accepted: false
+  trajectory:
+    must_converge: true
+    max_llm_turns: 4

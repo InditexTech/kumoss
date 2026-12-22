@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t1-rf-aws-s3-accept
+name: Accept valid AWS S3 bucket creation request
+description: Verifies that a well-formed Terraform S3 bucket request in a generate session is accepted.
+tier: tier1
+target: requests_filter
+tags:
+  - aws
+  - requests_filter
+  - smoke
+query: Create an encrypted AWS S3 bucket named orders-artifacts-dev with versioning enabled.
+context:
+  operation: generate
+  providers:
+    - provider: aws
+  repo_fixture: aws_minimal
+assertions:
+  requests_filter:
+    expected_accepted: true
+  trajectory:
+    must_converge: true
+    max_llm_turns: 4

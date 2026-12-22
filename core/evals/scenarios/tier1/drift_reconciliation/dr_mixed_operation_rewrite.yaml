@@ -1,0 +1,72 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t1-dr-mixed-operation-rewrite
+name: Mixed drift operation rewritten to strip session change while retaining genuine drift
+description: Verifies filter_reconciliation rewrites a bundled operation instead of dropping or keeping it whole.
+tier: tier1
+target: drift_reconciliation
+tags:
+  - aws
+  - drift
+  - reconciliation
+query: Reconcile mixed drift operation without reverting session edits.
+context:
+  operation: generate
+  providers:
+    - provider: aws
+  repo_fixture: aws_existing_s3
+  branch_files:
+    main.tf: |
+      resource "aws_s3_bucket" "app_logs" {
+        bucket        = "orders-logs-dev"
+        force_destroy = false
+
+        tags = {
+          Application = "orders"
+          Environment = var.environment
+          Owner       = "payments-sre"
+        }
+      }
+
+      resource "aws_s3_bucket_versioning" "app_logs" {
+        bucket = aws_s3_bucket.app_logs.id
+
+        versioning_configuration {
+          status = "Enabled"
+        }
+      }
+
+      resource "aws_s3_bucket_server_side_encryption_configuration" "app_logs" {
+        bucket = aws_s3_bucket.app_logs.id
+
+        rule {
+          apply_server_side_encryption_by_default {
+            sse_algorithm = "aws:kms"
+          }
+          bucket_key_enabled = true
+        }
+      }
+
+      resource "aws_s3_bucket_public_access_block" "app_logs" {
+        bucket = aws_s3_bucket.app_logs.id
+
+        block_public_acls       = true
+        block_public_policy     = true
+        ignore_public_acls      = true
+        restrict_public_buckets = true
+      }
+  drift_mode: filter_reconciliation
+  drift_operations:
+    - - On aws_s3_bucket.app_logs, remove the Owner = "payments-sre" tag and set force_destroy = true to match the cloud bucket.
+assertions:
+  drift_reconciliation:
+    expected_kept_count: 1
+    must_keep_substrings:
+      - force_destroy
+    must_remove_substrings:
+      - payments-sre
+  trajectory:
+    must_converge: true
+    max_llm_turns: 6

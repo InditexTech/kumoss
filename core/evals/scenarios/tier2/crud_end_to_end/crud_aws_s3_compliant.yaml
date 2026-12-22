@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t2-crud-aws-s3-compliant
+name: End-to-end compliant AWS S3 bucket passes full CRUD handler and OPA compliance
+description: Executes the full 8-phase TerraformCRUDHandler against mock offline AWS provider config, verifying real OpaPolicyEngine and intent check leave the session unblocked.
+tier: tier2
+target: crud_end_to_end
+tags:
+  - aws
+  - crud_end_to_end
+  - compliance
+query: Create a private encrypted AWS S3 bucket named catalog-assets-dev with versioning and public access blocked.
+context:
+  operation: generate
+  providers:
+    - provider: aws
+  repo_fixture: aws_minimal
+  terraform_mode: iac_plan
+  enable_compliance_checker: true
+  max_validation_iteration: 4
+assertions:
+  hcl:
+    must_parse_all_tf: true
+    required_resources:
+      - type: aws_s3_bucket
+      - type: aws_s3_bucket_public_access_block
+        attributes:
+          block_public_acls: true
+          block_public_policy: true
+          ignore_public_acls: true
+          restrict_public_buckets: true
+  crud:
+    expected_blocked: false
+    expected_compliance_passed: true
+  trajectory:
+    must_converge: true
+    max_validation_iterations: 4
+  judge_criteria:
+    - id: full_crud_compliance
+      description: Generated configuration satisfies the user request with private encrypted S3 defaults and no unrequested resources.
+      required: true

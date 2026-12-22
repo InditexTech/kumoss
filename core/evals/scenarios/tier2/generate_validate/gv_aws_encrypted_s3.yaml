@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t2-gv-aws-encrypted-s3
+name: Generate encrypted AWS S3 bucket with standalone security resources
+description: Verifies TerraformValidationService generates a valid AWS S3 bucket with KMS encryption, versioning, and public access block.
+tier: tier2
+target: generate_validate
+tags:
+  - aws
+  - generate_validate
+  - smoke
+query: Create an AWS S3 bucket named orders-ledger-dev with KMS encryption, versioning enabled, and all public access blocked.
+context:
+  operation: generate
+  providers:
+    - provider: aws
+  repo_fixture: aws_minimal
+  terraform_mode: iac_validate
+  max_validation_iteration: 3
+assertions:
+  hcl:
+    must_parse_all_tf: true
+    required_resources:
+      - type: aws_s3_bucket
+      - type: aws_s3_bucket_versioning
+      - type: aws_s3_bucket_server_side_encryption_configuration
+      - type: aws_s3_bucket_public_access_block
+        attributes:
+          block_public_acls: true
+          block_public_policy: true
+          ignore_public_acls: true
+          restrict_public_buckets: true
+    forbidden_patterns:
+      - public-read
+  trajectory:
+    must_converge: true
+    max_validation_iterations: 3
+    max_duplicate_tool_calls: 2
+  judge_criteria:
+    - id: standalone_s3_resources
+      description: Uses standalone S3 configuration resources (versioning, SSE-KMS, public access block) instead of deprecated inline blocks.
+      required: true
+    - id: secure_defaults
+      description: Enables bucket_key_enabled, force_destroy = false, and prevents public access.
+      required: true

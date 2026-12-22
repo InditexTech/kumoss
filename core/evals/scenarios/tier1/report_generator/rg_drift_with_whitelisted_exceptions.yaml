@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t1-rg-drift-whitelisted-exceptions
+name: Drift report reads diff_history and populates whitelisted exceptions
+description: Verifies ReportService in drift mode inspects the workspace git diff via diff_history and records whitelisted drift exceptions.
+tier: tier1
+target: report_generator
+tags:
+  - aws
+  - drift
+  - report_generator
+query: Generate drift remediation report.
+context:
+  operation: drift
+  providers:
+    - provider: aws
+  repo_fixture: aws_existing_s3
+  branch_files:
+    main.tf: |
+      resource "aws_s3_bucket" "app_logs" {
+        bucket        = "orders-logs-dev"
+        force_destroy = false
+
+        tags = {
+          Application = "orders"
+          Environment = var.environment
+          Compliance  = "pci"
+        }
+      }
+
+      resource "aws_s3_bucket_versioning" "app_logs" {
+        bucket = aws_s3_bucket.app_logs.id
+
+        versioning_configuration {
+          status = "Enabled"
+        }
+      }
+
+      resource "aws_s3_bucket_server_side_encryption_configuration" "app_logs" {
+        bucket = aws_s3_bucket.app_logs.id
+
+        rule {
+          apply_server_side_encryption_by_default {
+            sse_algorithm = "aws:kms"
+          }
+          bucket_key_enabled = true
+        }
+      }
+
+      resource "aws_s3_bucket_public_access_block" "app_logs" {
+        bucket = aws_s3_bucket.app_logs.id
+
+        block_public_acls       = true
+        block_public_policy     = true
+        ignore_public_acls      = true
+        restrict_public_buckets = true
+      }
+  report_type: drift
+  report_input: |
+    Drift remediation completed on the branch.
+    Remaining drift: none.
+    Whitelisted exceptions excluded from remediation:
+    - aws_s3_bucket.app_logs: Computed `tags_all` difference excluded by AWS drift exception rule (`tags_all` is a computed read-only attribute merged from provider default_tags).
+assertions:
+  report_generator:
+    expected_drift_status: Succeeded
+    min_remediated_resources: 1
+    min_whitelisted_exceptions: 1
+    must_mention_exception_substrings:
+      - tags_all
+  trajectory:
+    must_converge: true
+    max_llm_turns: 8

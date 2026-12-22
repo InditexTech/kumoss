@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t1-ic-aws-s3-companion-pass
+name: Companion S3 security resources required by resource prompt are allowed
+description: Verifies intent checker accepts companion versioning, encryption, ownership, and public access block resources specified by the selected s3_bucket resource prompt.
+tier: tier1
+target: intent_checker
+tags:
+  - aws
+  - intent_checker
+  - compliance
+query: Create an AWS S3 bucket named orders-logs-dev.
+context:
+  operation: generate
+  providers:
+    - provider: aws
+  repo_fixture: aws_minimal
+  selected_resources:
+    - s3_bucket
+  plan_text_fixture: aws_s3_companion_resources.txt
+  plan_json_fixture: aws_s3_companion_resources.json
+  enable_compliance_checker: true
+assertions:
+  compliance:
+    expected_passed: true
+    must_not_flag_rules:
+      - scope_exceeded
+      - scope_incomplete
+    allow_policy_unavailable: false
+  trajectory:
+    must_converge: true
+    max_llm_turns: 4

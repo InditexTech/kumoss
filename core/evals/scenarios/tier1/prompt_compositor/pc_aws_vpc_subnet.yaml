@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t1-pc-aws-vpc-subnet
+name: AWS VPC and subnet template selection
+description: Verifies prompt compositor selects vpc and subnet templates for AWS networking requests.
+tier: tier1
+target: prompt_compositor
+tags:
+  - aws
+  - prompt_compositor
+  - networking
+query: Provision an AWS VPC with CIDR 10.20.0.0/16 and two private subnets across eu-west-1a and eu-west-1b.
+context:
+  operation: generate
+  providers:
+    - provider: aws
+  repo_fixture: aws_minimal
+assertions:
+  prompt_compositor:
+    must_include_templates:
+      - vpc
+      - subnet
+    must_exclude_templates:
+      - dynamodb
+      - redshift
+    min_recall: 1.0
+    min_precision: 0.3
+  trajectory:
+    must_converge: true
+    max_llm_turns: 4

@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t2-crud-aws-s3-day2-tag-update
+name: Multi-turn day-2 tag update on existing AWS S3 module
+description: Verifies a follow-up session round updates only the requested tag on aws_s3_bucket.app_logs without deleting existing tags or companion resources.
+tier: tier2
+target: crud_end_to_end
+tags:
+  - aws
+  - crud_end_to_end
+  - day2
+  - multi-turn
+query: Add the tag CostCenter = "CC-5020" to the existing aws_s3_bucket.app_logs bucket without changing any other tags or resources.
+context:
+  operation: generate
+  providers:
+    - provider: aws
+  repo_fixture: aws_existing_s3
+  history:
+    - user: Create the orders-logs-dev S3 bucket with versioning, KMS encryption, and public access block.
+      assistant: Created aws_s3_bucket.app_logs and its versioning, KMS encryption, and public access block resources in main.tf.
+  user_queries:
+    - Create the orders-logs-dev S3 bucket with versioning, KMS encryption, and public access block.
+  terraform_mode: iac_plan
+  enable_compliance_checker: true
+  max_validation_iteration: 3
+assertions:
+  hcl:
+    must_parse_all_tf: true
+    required_resources:
+      - type: aws_s3_bucket
+        name: app_logs
+        attributes:
+          bucket: orders-logs-dev
+    required_patterns:
+      - CostCenter\s*=\s*"CC-5020"
+      - Application\s*=\s*"orders"
+  crud:
+    expected_blocked: false
+    expected_compliance_passed: true
+  trajectory:
+    must_converge: true
+    max_validation_iterations: 3
+  judge_criteria:
+    - id: minimal_day2_diff
+      description: Diff only adds CostCenter = "CC-5020" to aws_s3_bucket.app_logs tags and leaves existing tags and companion resources untouched.
+      required: true

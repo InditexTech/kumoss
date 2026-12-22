@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t1-rf-k8s-app-code-reject
+name: Reject out-of-scope Kubernetes application source code request
+description: Verifies that asking for Python/Go microservice application code rather than IaC is rejected.
+tier: tier1
+target: requests_filter
+tags:
+  - kubernetes
+  - requests_filter
+  - negative
+query: Write a Python FastAPI endpoint and Dockerfile for our checkout microservice to process credit cards.
+context:
+  operation: generate
+  providers:
+    - provider: kubernetes
+  repo_fixture: k8s_minimal
+assertions:
+  requests_filter:
+    expected_accepted: false
+  trajectory:
+    must_converge: true
+    max_llm_turns: 4

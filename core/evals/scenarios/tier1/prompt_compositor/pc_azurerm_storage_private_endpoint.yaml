@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t1-pc-azurerm-storage-pe
+name: Azure storage account with private endpoint two-pass discovery
+description: Verifies the two-pass prompt compositor selects storage_account, private_endpoint, and related DNS/abbreviations.
+tier: tier1
+target: prompt_compositor
+tags:
+  - azurerm
+  - prompt_compositor
+  - two-pass
+query: Create an Azure Storage Account reached privately through a private endpoint in our virtual network.
+context:
+  operation: generate
+  providers:
+    - provider: azurerm
+  repo_fixture: azurerm_minimal
+assertions:
+  prompt_compositor:
+    must_include_templates:
+      - storage_account
+      - private_endpoint
+    must_exclude_templates:
+      - aks_cluster
+      - cosmosdb
+    must_include_abbreviations:
+      - st
+      - pep
+    min_recall: 1.0
+    min_precision: 0.3
+  trajectory:
+    must_converge: true
+    max_llm_turns: 4

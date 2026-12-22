@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t2-gv-k8s-secure-deployment
+name: Generate hardened Kubernetes Deployment with non-root security context and resource limits
+description: Verifies Kubernetes Deployment generation configures run_as_non_root, dropped capabilities, and CPU/memory requests and limits.
+tier: tier2
+target: generate_validate
+tags:
+  - kubernetes
+  - generate_validate
+query: Create a hardened Kubernetes Deployment for the payments-api service (2 replicas, image registry.internal/payments-api:1.4.0, port 8080) in the existing namespace with non-root security context and CPU/memory requests and limits.
+context:
+  operation: generate
+  providers:
+    - provider: kubernetes
+  repo_fixture: k8s_minimal
+  terraform_mode: iac_validate
+  max_validation_iteration: 3
+assertions:
+  hcl:
+    must_parse_all_tf: true
+    required_resources:
+      - type: kubernetes_deployment_v1
+    required_patterns:
+      - run_as_non_root\s*=\s*true
+      - limits\s*=
+      - requests\s*=
+    forbidden_patterns:
+      - privileged\s*=\s*true
+  trajectory:
+    must_converge: true
+    max_validation_iterations: 3
+  judge_criteria:
+    - id: container_hardening
+      description: Container runs as non-root with read-only root filesystem or privilege escalation disabled and explicit resource limits.
+      required: true
+    - id: availability_probes
+      description: Defines readiness and/or liveness probes targeting container port 8080.
+      required: false

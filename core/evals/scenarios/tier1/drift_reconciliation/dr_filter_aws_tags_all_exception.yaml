@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t1-dr-filter-aws-tags-all-exception
+name: Drift exception filter excludes AWS computed tags_all drift
+description: Verifies filter_exceptions drops AWS tags_all drift covered by aws/guidelines/drift_exceptions while keeping genuine drift.
+tier: tier1
+target: drift_reconciliation
+tags:
+  - aws
+  - drift
+  - exceptions
+query: Filter AWS drift exceptions.
+context:
+  operation: drift
+  providers:
+    - provider: aws
+  repo_fixture: aws_existing_s3
+  drift_mode: filter_exceptions
+  drift_operations:
+    - - Update aws_s3_bucket.app_logs tags_all to include default provider tag ManagedBy = "Terraform".
+      - Update aws_s3_bucket_versioning.app_logs versioning_configuration status to "Suspended" to match cloud state.
+assertions:
+  drift_reconciliation:
+    expected_kept_count: 1
+    must_keep_substrings:
+      - versioning
+    must_remove_substrings:
+      - tags_all
+    min_excluded_count: 1
+  trajectory:
+    must_converge: true
+    max_llm_turns: 4

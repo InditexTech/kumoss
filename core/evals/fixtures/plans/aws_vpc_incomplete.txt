@@ -1,0 +1,13 @@
+Terraform will perform the following actions:
+
+  # aws_vpc.main will be created
+  + resource "aws_vpc" "main" {
+      + cidr_block           = "10.20.0.0/16"
+      + enable_dns_hostnames = true
+      + enable_dns_support   = true
+      + tags                 = {
+          + "Name" = "vpc-orders-dev"
+        }
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.

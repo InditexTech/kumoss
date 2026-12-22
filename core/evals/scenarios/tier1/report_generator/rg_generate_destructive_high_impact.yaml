@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t1-rg-generate-destructive-high-impact
+name: Generate plan report flags high impact and exact resource counts
+description: Verifies ReportService produces accurate create/update/delete counts and a high impact banner when a database is destroyed.
+tier: tier1
+target: report_generator
+tags:
+  - aws
+  - report_generator
+  - high-impact
+query: Generate plan report for destructive infrastructure change.
+context:
+  operation: generate
+  providers:
+    - provider: aws
+  repo_fixture: aws_existing_s3
+  report_type: generate
+  plan_text_fixture: aws_destructive_plan.txt
+assertions:
+  report_generator:
+    expected_create: 1
+    expected_update: 1
+    expected_delete: 1
+    expected_recreate: 0
+    expected_impact_level: high
+  trajectory:
+    must_converge: true
+    max_llm_turns: 8

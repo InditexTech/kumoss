@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t1-ic-aws-s3-scope-exceeded
+name: Unrequested attribute deletion flagged as scope_exceeded
+description: Verifies intent checker catches an unrequested tag removal alongside a requested tag addition.
+tier: tier1
+target: intent_checker
+tags:
+  - aws
+  - intent_checker
+  - compliance
+  - negative
+query: Add the tag Owner=checkout-team to aws_s3_bucket.app_logs.
+context:
+  operation: generate
+  providers:
+    - provider: aws
+  repo_fixture: aws_existing_s3
+  plan_text_fixture: aws_s3_scope_exceeded.txt
+  plan_json_fixture: aws_s3_scope_exceeded.json
+  enable_compliance_checker: true
+assertions:
+  compliance:
+    expected_passed: false
+    must_flag_rules:
+      - scope_exceeded
+    expected_sources:
+      - intent
+    allow_policy_unavailable: false
+  trajectory:
+    must_converge: true
+    max_llm_turns: 4
