@@ -72,7 +72,7 @@ docker compose run --rm --no-deps \
 ----
 cp docker-compose.override.example.yml docker-compose.override.yml
 ----
-
++
 [CAUTION]
 ====
 If you are behind a TLS-inspecting proxy, keep the `KUMOSS_HOST_CA_DIR` line
