@@ -70,7 +70,6 @@ class TestLangfuseEvalClient(unittest.IsolatedAsyncioTestCase):
                 data_type="BOOLEAN",
                 value=1.0,
                 comment="Converged on first try",
-                dataset_run_id=run_id,
             )
             await client.create_score(
                 score_id="s-num",
@@ -78,7 +77,6 @@ class TestLangfuseEvalClient(unittest.IsolatedAsyncioTestCase):
                 name="latency_ms",
                 data_type="NUMERIC",
                 value=123.4,
-                dataset_run_id=run_id,
             )
             await client.create_score(
                 score_id="s-cat",
@@ -86,11 +84,28 @@ class TestLangfuseEvalClient(unittest.IsolatedAsyncioTestCase):
                 name="outcome",
                 data_type="CATEGORICAL",
                 string_value="PASS",
-                dataset_run_id=run_id,
             )
+            await client.create_score(
+                score_id="s-run",
+                dataset_run_id=run_id,
+                name="run_pass_rate",
+                data_type="NUMERIC",
+                value=1.0,
+            )
+            with self.assertRaises(ValueError):
+                await client.create_score(
+                    score_id="s-invalid",
+                    trace_id="0" * 31 + "1",
+                    dataset_run_id=run_id,
+                    name="both_targets",
+                    data_type="NUMERIC",
+                    value=1.0,
+                )
 
         self.assertEqual(mem.scores["s-bool"]["value"], 1)
         self.assertEqual(mem.scores["s-bool"]["dataType"], "BOOLEAN")
-        self.assertEqual(mem.scores["s-bool"]["datasetRunId"], run_id)
+        self.assertNotIn("datasetRunId", mem.scores["s-bool"])
         self.assertEqual(mem.scores["s-num"]["value"], 123.4)
         self.assertEqual(mem.scores["s-cat"]["stringValue"], "PASS")
+        self.assertEqual(mem.scores["s-run"]["datasetRunId"], run_id)
+        self.assertNotIn("traceId", mem.scores["s-run"])

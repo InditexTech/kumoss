@@ -612,6 +612,9 @@ class EvalRunner:
         )
         dataset_run_id = run_item.get("datasetRunId")
 
+        # Attach per-scenario scores to trace_id only: Langfuse v4 rejects
+        # payloads that set both traceId and datasetRunId, and aggregates trace
+        # scores onto the dataset run automatically via dataset-run-items.
         await lf_client.create_score(
             score_id=f"{run_name}:{spec.id}:overall_passed",
             trace_id=trace_id,
@@ -621,7 +624,6 @@ class EvalRunner:
             comment="All scenario gates passed"
             if passed
             else "One or more gates failed",
-            dataset_run_id=dataset_run_id,
         )
         for score in scores:
             await lf_client.create_score(
@@ -632,7 +634,6 @@ class EvalRunner:
                 value=score.value,
                 string_value=score.string_value,
                 comment=score.comment,
-                dataset_run_id=dataset_run_id,
             )
         return str(dataset_run_id) if dataset_run_id else None
 

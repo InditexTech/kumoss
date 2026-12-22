@@ -143,22 +143,36 @@ class LangfuseEvalClient:
     async def create_score(
         self,
         score_id: str,
-        trace_id: str,
         name: str,
         data_type: LangfuseScoreDataType,
         *,
+        trace_id: str | None = None,
         value: float | None = None,
         string_value: str | None = None,
         comment: str | None = None,
         dataset_run_id: str | None = None,
     ) -> None:
-        """Upload one typed score attached to ``trace_id`` (and optionally ``dataset_run_id``)."""
+        """Upload one typed score attached to either ``trace_id`` or ``dataset_run_id``.
+
+        Langfuse v4 rejects payloads that specify both ``traceId`` and
+        ``datasetRunId`` (400 Bad Request). Per-scenario scores attach to
+        ``trace_id``; run-level aggregate scores attach to ``dataset_run_id``.
+        """
+        if bool(trace_id) == bool(dataset_run_id):
+            raise ValueError(
+                "Exactly one of 'trace_id' or 'dataset_run_id' must be provided"
+            )
+
         payload: dict[str, Any] = {
             "id": score_id,
-            "traceId": trace_id,
             "name": name,
             "dataType": data_type,
         }
+        if trace_id:
+            payload["traceId"] = trace_id
+        elif dataset_run_id:
+            payload["datasetRunId"] = dataset_run_id
+
         if data_type == "BOOLEAN":
             payload["value"] = 1 if value else 0
         elif data_type == "NUMERIC":
@@ -172,8 +186,11 @@ class LangfuseEvalClient:
 
         if comment:
             payload["comment"] = comment
-        if dataset_run_id:
-            payload["datasetRunId"] = dataset_run_id
 
         response = await self._client.post("scores", json=payload)
-        _ = response.raise_for_status()
+        if response.is_error:
+            raise httpx.HTTPStatusError(
+                f"Langfuse POST /scores failed ({response.status_code}): {response.text}",
+                request=response.request,
+                response=response,
+            )

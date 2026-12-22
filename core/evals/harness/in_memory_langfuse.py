@@ -299,6 +299,17 @@ class InMemoryLangfuseTransport:
         if request.method != "POST":
             return httpx.Response(405, json={"message": "Method not allowed"})
         body = json.loads(request.content)
+        targets = [k for k in ("traceId", "sessionId", "datasetRunId") if body.get(k)]
+        if len(targets) != 1:
+            return httpx.Response(
+                400,
+                json={
+                    "message": (
+                        "Score must reference exactly one of traceId, sessionId, "
+                        + f"or datasetRunId (got {targets})"
+                    )
+                },
+            )
         score_id = body.get("id") or f"score-{uuid4().hex[:12]}"
         record = {**body, "id": score_id}
         self.scores[score_id] = record
