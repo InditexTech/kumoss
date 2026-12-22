@@ -185,26 +185,37 @@ async def _cmd_doctor() -> int:
         )
     )
 
+    effective_models = {
+        str(entry.get("model_name", "")): str(
+            cast(dict[str, Any], entry.get("litellm_params") or {}).get("model", "")
+        )
+        for entry in system_config.llm._effective_model_list()  # pyright: ignore[reportPrivateUsage]
+    }
     for label, model_id in (
         ("llm:main", system_config.llm.model),
         ("llm:small", system_config.llm.small_model),
     ):
-        val = cast(dict[str, Any], litellm.validate_environment(model=model_id))
+        resolved_model = effective_models.get(model_id) or model_id
+        val = cast(dict[str, Any], litellm.validate_environment(model=resolved_model))
         missing_raw = cast(list[Any], val.get("missing_keys") or [])
-        present_raw = cast(list[Any], val.get("keys_in_environment") or [])
         missing: list[str] = [str(k) for k in missing_raw]
-        present: list[str] = [str(k) for k in present_raw]
-        is_placeholder = any(
-            os.environ.get(k, "") == "eval-placeholder-key" for k in present
+        keys_in_env = bool(val.get("keys_in_environment", not missing))
+        is_placeholder = (
+            resolved_model.startswith("anthropic/")
+            and os.environ.get("ANTHROPIC_API_KEY") == "eval-placeholder-key"
         )
-        ok = not missing and not is_placeholder
+        ok = keys_in_env and not missing and not is_placeholder
         detail = (
             f"{model_id} (missing: {', '.join(missing)})"
             if missing
             else (
                 f"{model_id} (placeholder key set — configure real API key for live runs)"
                 if is_placeholder
-                else f"{model_id} (credentials present)"
+                else (
+                    f"{model_id} (credentials present)"
+                    if keys_in_env
+                    else f"{model_id} (credentials not confirmed)"
+                )
             )
         )
         checks.append((label, ok, detail))

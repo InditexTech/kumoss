@@ -9,9 +9,10 @@ import unittest
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, override
+from unittest.mock import AsyncMock, patch
 
 import evals  # noqa: F401 - ensures bootstrap env defaults
-from evals.cli import build_parser
+from evals.cli import _cmd_doctor, build_parser
 from evals.factory import EvalAppFactory, EvalRunConfig
 from evals.harness.in_memory_langfuse import (
     DEFAULT_PUBLIC_KEY,
@@ -271,3 +272,21 @@ class TestEvalRunner(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(args.no_judge)
         self.assertEqual(args.concurrency, 4)
         self.assertTrue(args.keep_workspaces)
+
+    async def test_doctor_handles_boolean_keys_in_environment(self) -> None:
+        with (
+            patch(
+                "evals.cli._probe_http",
+                new=AsyncMock(return_value=(True, "HTTP 200")),
+            ),
+            patch(
+                "evals.cli.LangfuseEvalClient.health_check",
+                new=AsyncMock(return_value=True),
+            ),
+            patch(
+                "evals.cli.litellm.validate_environment",
+                return_value={"keys_in_environment": True, "missing_keys": []},
+            ),
+        ):
+            rc = await _cmd_doctor()
+        self.assertEqual(rc, 0)
