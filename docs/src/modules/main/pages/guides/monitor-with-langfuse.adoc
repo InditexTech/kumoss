@@ -285,8 +285,11 @@ is flat.
 * *Prompt links.* Generations are not linked to the Langfuse prompt
   versions they were built from: the core renders several prompts into
   one system prompt.
-* *Scores, evaluations, datasets.* Langfuse's evaluation features are
-  available in the UI but nothing in Kumoss populates them.
+* *Scores, evaluations, datasets.* Live user sessions do not populate
+  Langfuse's datasets or scores. For offline and online prompt/model
+  benchmarking that syncs Git scenarios to Langfuse Datasets, links unified
+  scenario traces to Dataset Runs, and uploads deterministic and LLM-judge
+  scores, see xref:main:guides/evaluate-and-benchmark.adoc[Evaluate and benchmark].
 * *Logs.* Application logs go to the container's standard output and
   are not correlated with traces.
 * *Sidecar activity.* The sidecars are not instrumented; engine commands

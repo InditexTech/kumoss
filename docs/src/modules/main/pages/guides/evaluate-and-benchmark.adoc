@@ -1,0 +1,323 @@
+= Evaluate and benchmark
+:description: Run offline and online LLM evaluations for Kumoss prompts, models, and agent loops, extend the golden scenario suite, and analyze experiment runs in Langfuse.
+
+Kumoss ships an opt-in evaluation and benchmarking harness under `core/evals/`
+for measuring how prompt changes, model upgrades, and orchestration edits
+behave across both isolated components (Tier 1) and full Terraform generation
+and compliance workflows (Tier 2).
+
+The harness is excluded from `core/Dockerfile` (via `.dockerignore`) so
+published release images stay unchanged. Instead, you mount `core/evals/` into
+the `core` container at development time so evaluations run with the exact
+container toolchain (`git`, `rg`, `opa`), the shared `/workspaces` volume for
+the `iac` sidecar, and in-network access to Langfuse.
+
+== How the harness works
+
+Every evaluation run executes Kumoss's real domain services inside an isolated
+in-memory persistence shim (no writes to PostgreSQL, Redis, or object storage):
+
+* *Tier 1 (component evaluations)* exercise individual decision chains in
+  isolation: `requests_filter`, `prompt_compositor`, `intent_checker` (with
+  real `OpaPolicyEngine`), `drift_reconciliation` (`TaskService`), and
+  `report_generator`.
+* *Tier 2 (end-to-end generation evaluations)* materialize an isolated Git
+  repository with a local bare `origin.git` remote under `/workspaces/_evals/`
+  and drive either `TerraformValidationService` (`generate_validate`) or the
+  full 8-phase `TerraformCRUDHandler` (`crud_end_to_end`).
+* *Three Tier 2 Terraform backends* let you trade fidelity for speed and
+  credential requirements:
+** `offline_hcl`: parses every `.tf` file with `python-hcl2` — zero sidecar
+   calls, zero cloud credentials.
+** `iac_validate`: submits `init` and `validate` jobs to the `iac` sidecar
+   without running `plan` — validates real provider schemas with zero cloud
+   credentials.
+** `iac_plan`: runs the production `Terraform` adapter (`init`, `validate`,
+   `plan -out`, `show -json`) against the `iac` sidecar, enabling real OPA
+   policy and intent compliance checks end to end.
+* *Hybrid scoring* combines deterministic evaluators (trajectory metrics,
+  Tier 1 verdicts, HCL AST checks, `DeepDiff` plan assertions, real OPA policy
+  evaluation) with an optional `temperature=0.0` LLM-as-Judge rubric.
+
+== Prerequisites and container setup
+
+Start the development stack (at minimum `core`, `iac`, and `langfuse-web` /
+`langfuse-worker` when recording runs in Langfuse):
+
+[source,bash]
+----
+docker compose up -d
+----
+
+Choose one of two ways to make `core/evals/` visible inside the `core`
+container:
+
+=== Option 1: Ad-hoc one-liner (`docker compose run`)
+
+Run any harness command without modifying `docker-compose.override.yml`:
+
+[source,bash]
+----
+docker compose run --rm --no-deps \
+  -v "./core/evals:/usr/src/app/evals:ro" \
+  core python -m evals doctor
+----
+
+=== Option 2: Persistent opt-in mount (`docker-compose.override.yml`)
+
+Copy the tracked Compose override template if you do not have one yet (see
+xref:main:guides/development.adoc#local-compose-overrides[Local Compose overrides]):
+
+[source,bash]
+----
+cp docker-compose.override.example.yml docker-compose.override.yml
+----
+
+Uncomment the `volumes:` block under `services.core` in
+`docker-compose.override.yml`:
+
+[source,yaml]
+----
+services:
+  core:
+    <<: *host-ca
+    volumes:
+      - ${KUMOSS_HOST_CA_DIR:-/usr/local/share/ca-certificates}:/usr/local/share/ca-certificates/host:ro
+      - ./core/evals:/usr/src/app/evals:ro
+----
+
+Keep the `KUMOSS_HOST_CA_DIR` entry when behind a TLS-inspecting proxy,
+because defining `volumes:` overrides the list inherited from `*host-ca`.
+Recreate `core` so the mount takes effect:
+
+[source,bash]
+----
+docker compose up -d core
+----
+
+== Running evaluations
+
+=== 1. Check environment readiness
+
+Run `doctor` first to verify Python 3.15, `git`, `rg`, `opa`, `/workspaces`
+writability, the `iac` sidecar `/v1/health` probe, Langfuse authentication,
+and configured LLM API keys:
+
+[source,bash]
+----
+docker compose exec core python -m evals doctor
+----
+
+=== 2. Inspect and sync datasets
+
+List all discovered scenarios (16 Tier 1 and 7 Tier 2 in the baseline catalog)
+and optionally sync them to Langfuse Datasets ahead of a run (`run` also
+syncs automatically whenever Langfuse is enabled):
+
+[source,bash]
+----
+docker compose exec core python -m evals list
+docker compose exec core python -m evals sync-datasets
+----
+
+=== 3. Run Tier 1 component evaluations
+
+Tier 1 runs finish quickly and verify filtering, two-pass template selection,
+compliance checks, drift reconciliation, and report generation:
+
+[source,bash]
+----
+docker compose exec core python -m evals run \
+  --tier tier1 \
+  --prompts seed \
+  --run-name tier1-seed-baseline
+----
+
+To run completely offline without touching Langfuse, pass `--langfuse off`:
+
+[source,bash]
+----
+docker compose exec core python -m evals run \
+  --tier tier1 \
+  --tag smoke \
+  --prompts seed \
+  --langfuse off
+----
+
+=== 4. Run Tier 2 generation, self-repair, and CRUD evaluations
+
+Run the `generate_validate` suite (including the broken-HCL self-repair
+scenario) against the `iac` sidecar with zero cloud credentials:
+
+[source,bash]
+----
+docker compose exec core python -m evals run \
+  --tier tier2 \
+  --target generate_validate \
+  --terraform-mode iac_validate \
+  --run-name tier2-validate-baseline
+----
+
+Run the full 8-phase `TerraformCRUDHandler` suite (using the offline mock AWS
+provider fixture so `plan`, `OpaPolicyEngine`, and `INTENT_CHECKER` all run
+without live AWS credentials):
+
+[source,bash]
+----
+docker compose exec core python -m evals run \
+  --tier tier2 \
+  --target crud_end_to_end \
+  --run-name tier2-crud-baseline
+----
+
+Pass `--no-judge` to skip LLM-as-Judge rubric calls, `--keep-workspaces` to
+inspect generated files under `/workspaces/_evals/<run_name>/<scenario_id>/repo`,
+or `--output-json /workspaces/_evals/report.json` to save the machine-readable
+report.
+
+=== 5. Compare prompts (A/B testing)
+
+Switch prompt and Rego policy sources with `--prompts`:
+
+* `--prompts seed` (default) loads disk seeds from `core/prompts/seed/` into an
+  in-memory Langfuse transport.
+* `--prompts langfuse:<label>` fetches live prompts and policies carrying
+  `<label>` from Langfuse (works with arbitrary experiment labels such as
+  `exp-v2`, not just `development`/`staging`/`production`).
+
+[source,bash]
+----
+# Run A: current Git seeds
+docker compose exec core python -m evals run \
+  --tier tier1 \
+  --prompts seed \
+  --run-name ab-prompts-seed
+
+# Run B: candidate prompt versions labelled "exp-v2" in Langfuse
+docker compose exec core python -m evals run \
+  --tier tier1 \
+  --prompts langfuse:exp-v2 \
+  --run-name ab-prompts-exp-v2
+----
+
+=== 6. Benchmark models
+
+Override `--main-model`, `--small-model`, and `--judge-model` on the CLI
+without editing `config.yaml` (ensure the corresponding provider API key is
+present in `core/.env`):
+
+[source,bash]
+----
+docker compose exec core python -m evals run \
+  --tier tier2 \
+  --target generate_validate \
+  --main-model anthropic/claude-sonnet-4-6 \
+  --small-model anthropic/claude-haiku-4-5 \
+  --judge-model anthropic/claude-sonnet-4-6 \
+  --run-name model-sonnet-4-6
+----
+
+== Extending the scenario base
+
+=== 1. Add a repository or plan fixture (when needed)
+
+* Repository fixtures live in `core/evals/fixtures/repos/<fixture_name>/`.
+  Keep them minimal and deterministic; use mock provider settings (like
+  `aws_minimal/providers.tf`) when targeting `iac_plan` without cloud access.
+* Plan fixtures live in `core/evals/fixtures/plans/<name>.{txt,json}`.
+* Files under `core/evals/fixtures/**` are covered by `REUSE.toml`, so do not
+  add license comment headers to fixture `.tf` or `.json` files.
+
+=== 2. Author a YAML scenario
+
+Create a `.yaml` file under `core/evals/scenarios/{tier1,tier2}/<target>/`
+with the standard SPDX header and a unique `id`. See `core/evals/README.md`
+for the complete field reference.
+
+Choose assertions in this order:
+
+1. *Deterministic checks first* (`requests_filter`, `prompt_compositor`,
+   `compliance`, `drift_reconciliation`, `report_generator`, `hcl`,
+   `plan_diff`, `opa`, `crud`, and `trajectory` iteration/token limits).
+   They are fast, free, and reproducible.
+2. *LLM-as-Judge criteria second* (`judge_criteria`) for qualitative design
+   properties that cannot be expressed cleanly as AST or regex rules (for
+   example, minimal day-2 diff hygiene or naming clarity). Mark blocking
+   criteria `required: true` and informational ones `required: false`.
+
+=== 3. Validate the catalog and sync to Langfuse
+
+Run the offline unit and catalog integrity tests (which verify every scenario
+loads, every fixture path resolves, every ID is unique, and every YAML carries
+the SPDX header):
+
+[source,bash]
+----
+cd core
+uv run --group tooling pytest tests/evals/ -v
+uv run --group tooling basedpyright evals
+----
+
+Then push the updated scenarios to Langfuse:
+
+[source,bash]
+----
+docker compose exec core python -m evals sync-datasets
+----
+
+== Inspecting results in Langfuse
+
+Open the Langfuse UI at `\http://localhost:3000` (see
+xref:main:guides/monitor-with-langfuse.adoc[Monitor with Langfuse] for login
+details). When `--langfuse` is active (`auto` or `on`), the harness populates
+four complementary views:
+
+=== Datasets view
+
+Open *Datasets* in the left navigation bar. Scenarios are organized by tier
+and target (`kumoss/tier1/requests_filter`, `kumoss/tier1/intent_checker`,
+`kumoss/tier2/generate_validate`, `kumoss/tier2/crud_end_to_end`, and so on).
+Each item stores the scenario input payload, expected assertions, tags, and
+provider metadata.
+
+=== Comparing runs side by side
+
+Select a dataset and open its *Runs* tab:
+
+* Pick two or more experiment runs (for example `ab-prompts-seed` vs
+  `ab-prompts-exp-v2`, or two model runs) to compare aggregate pass rates,
+  per-score averages, latency, and token cost side by side.
+* Each run item carries metadata (`prompt_source`, `main_model`,
+  `small_model`, `terraform_mode`) so you can verify exactly what produced
+  every number.
+
+=== Unified scenario trace tree
+
+Click any dataset run item's linked trace to open its observation tree.
+Unlike live production sessions (where each chain starts a separate trace),
+the evaluation harness opens a single root span `Eval - <scenario_id>` with
+tags `eval`, `<tier>`, `<target>`, and `<providers>`, and parents every child
+observation under it:
+
+* `Chain - *` agent spans (`REQUESTS_FILTER`, `PROMPT_COMPOSITOR`,
+  `IAC_GENERATOR`, `TARGET_GENERATOR`, `INTENT_CHECKER`, `REPORT_GENERATOR`)
+* `Async Inference` generation spans with full prompts, model usage, and cost
+* `Tool call - *` observations (failed tool calls highlighted as `ERROR`)
+* `Terraform plan - True/False` and `Terraform drift - True/False` evaluator
+  spans
+* The `LLMJudgeEvaluator` chain and `submit_eval_verdict` verdict when
+  judging is enabled
+
+=== Filtering by scores
+
+Open *Scores* (or filter inside *Traces* / *Dataset Runs*) to slice results by
+any emitted metric:
+
+* `overall_passed` (`BOOLEAN`) — overall scenario gate verdict
+* `converged` (`BOOLEAN`) and `validation_iterations` (`NUMERIC`) — self-repair
+  and convergence behavior
+* `duplicate_tool_calls`, `tool_errors`, `nudges_triggered`, `total_tokens`,
+  `latency_ms` (`NUMERIC`) — agent loop efficiency
+* Component and code checks (`compositor_template_recall`, `hcl_parse_valid`,
+  `opa_policy_passed`, `crud_session_blocked`, `judge.<criterion_id>`,
+  `judge_pass_rate`)

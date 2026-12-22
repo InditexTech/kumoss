@@ -48,6 +48,7 @@
 ** xref:main:guides/monitor-with-langfuse.adoc[Monitor with Langfuse]
 ** Develop
 ** xref:main:guides/development.adoc[Development]
+** xref:main:guides/evaluate-and-benchmark.adoc[Evaluate and benchmark]
 * Reference
 * xref:main:reference-overview.adoc[Overview]
 * Reference

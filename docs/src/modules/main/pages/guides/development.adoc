@@ -142,7 +142,16 @@ uv pip install --system --group tooling -r pyproject.toml
 basedpyright
 ----
 
-`pyrightconfig.json` only includes `src/` — tests are not type-checked.
+`pyrightconfig.json` includes `src/` and `evals/` — tests are not type-checked.
+
+== Evaluation and benchmarking
+
+To benchmark prompt changes, model upgrades, and end-to-end Terraform
+generation workflows using the opt-in evaluation harness (`core/evals/`),
+see xref:main:guides/evaluate-and-benchmark.adoc[Evaluate and benchmark].
+The harness's offline unit tests run as part of `pytest tests/evals/`, while
+`pyproject.toml` restricts `testpaths = ["tests"]` so `pytest` never executes
+paid LLM scenarios automatically.
 
 == Frontend checks
 
