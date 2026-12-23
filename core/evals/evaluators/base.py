@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from evals.harness.recording_tracer import ToolCallRecord
 from evals.models import EvalScore, ScenarioSpec, TrajectorySummary
 
 
@@ -20,6 +21,7 @@ class EvaluationArtifacts:
 
     scenario: ScenarioSpec
     trajectory: TrajectorySummary
+    tool_calls: list[ToolCallRecord] = field(default_factory=list)
     repo_dir: Path | None = None
     git_diff: str = ""
     plan_text: str = ""

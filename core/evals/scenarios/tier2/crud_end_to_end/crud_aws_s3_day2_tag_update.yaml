@@ -43,6 +43,21 @@ assertions:
   trajectory:
     must_converge: true
     max_validation_iterations: 3
+  tool_usage:
+    chain: IAC_GENERATOR
+    must_call:
+      - read_file
+    must_not_call:
+      - delete_file
+      - web_search
+    expected_calls:
+      - name: read_file
+        parameters:
+          target_file: main.tf
+    forbidden_calls:
+      - name: terraform_docs
+        parameters:
+          version: "regex:[~><=]"
   judge_criteria:
     - id: minimal_day2_diff
       description: Diff only adds CostCenter = "CC-5020" to aws_s3_bucket.app_logs tags and leaves existing tags and companion resources untouched.

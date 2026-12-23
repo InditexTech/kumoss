@@ -36,9 +36,9 @@ storage.
    Open Policy Agent (OPA) compliance policies and intent checks end to end.
 * *Hybrid scoring* combines deterministic evaluators with an optional Large
   Language Model (LLM) judge at `temperature=0.0`. Deterministic evaluators
-  check trajectory metrics, Tier 1 verdicts, HashiCorp Configuration Language
-  (HCL) Abstract Syntax Tree (AST) rules, `DeepDiff` plan differences, and OPA
-  policies.
+  check trajectory metrics, tool usage, Tier 1 verdicts, HashiCorp
+  Configuration Language (HCL) Abstract Syntax Tree (AST) rules, `DeepDiff`
+  plan differences, and OPA policies.
 
 == Prerequisites and container setup
 
@@ -515,6 +515,17 @@ supporting exact matches, `glob:<pattern>`, or `*` wildcards),
 `max_total_tokens`, `max_latency_ms`
 |`must_converge: true`, all `max_*` limits `null` (unbounded)
 
+|`tool_usage`
+|`chain` (optional `PromptsLibrary` name filter, such as `IAC_GENERATOR`),
+`must_call`, `must_not_call`, `required_order` (subsequence lists such as
+`[[list_dir, read_file]]`), `max_calls_per_tool`, `max_errors_per_tool`,
+`expected_calls` (`[{name, chain?, parameters?, must_succeed?}]`), and
+`forbidden_calls` (`[{name, chain?, parameters?}]`). Parameter values support
+exact matches, `glob:<pattern>`, `*` wildcards, and `regex:<pattern>`.
+|`chain: null` (all chains), all lists `[]`, all maps `{}`. In
+`expected_calls`, `must_succeed` defaults to `true`. `forbidden_calls` matches
+both succeeded and failed calls.
+
 |`judge_criteria`
 |`list[{id, description, required?}]` evaluated at `temperature=0.0` through
 the `submit_eval_verdict` sentinel tool
@@ -620,12 +631,16 @@ assertions:
   trajectory:
     must_converge: true
     max_llm_turns: 6
+  tool_usage:
+    must_call:
+      - diff_history
 ----
 
-==== Example 3: Tier 2 generation and hybrid judging (`generate_validate`)
+==== Example 3: Tier 2 generation, tool usage, and hybrid judging (`generate_validate`)
 
-This scenario combines HCL AST checks, regex checks, trajectory limits, and a
-`judge_criteria` rubric with one required gate and one advisory criterion:
+This scenario combines HCL AST checks, regex checks, trajectory limits, tool
+usage assertions, and a `judge_criteria` rubric with one required gate and one
+advisory criterion:
 
 [source,yaml]
 ----
@@ -663,6 +678,24 @@ assertions:
   trajectory:
     must_converge: true
     max_validation_iterations: 3
+  tool_usage:
+    chain: IAC_GENERATOR
+    must_call:
+      - read_file
+    must_not_call:
+      - delete_file
+    required_order:
+      - [read_file, write_to_file]
+    max_errors_per_tool:
+      read_file: 0
+    expected_calls:
+      - name: read_file
+        parameters:
+          target_file: main.tf
+    forbidden_calls:
+      - name: terraform_docs
+        parameters:
+          version: "regex:[~><=]"
   judge_criteria:
     - id: caf_naming_convention
       description: Storage account name starts with 'st' and uses only lowercase alphanumeric characters (3-24 chars).
@@ -693,8 +726,8 @@ assertions:
    with the SPDX header.
 2. Add deterministic assertions first (`requests_filter`, `prompt_compositor`,
    `compliance`, `drift_reconciliation`, `report_generator`, `hcl`,
-   `plan_diff`, `opa`, `crud`, and `trajectory`). They are fast, free, and
-   reproducible.
+   `plan_diff`, `opa`, `crud`, `trajectory`, and `tool_usage`). They are fast,
+   free, and reproducible.
 3. Add `judge_criteria` only for qualitative rules that AST or regex checks
    cannot express, such as naming clarity or minimal diffs. Set
    `required: true` for blocking gates and `required: false` for advisory
@@ -771,6 +804,9 @@ Open *Scores*, *Traces*, or *Dataset Runs* to filter results by any metric:
   self-repair and convergence behavior.
 * `duplicate_tool_calls`, `tool_errors`, `nudges_triggered`, `total_tokens`,
   and `latency_ms` (`NUMERIC`) — agent loop efficiency.
+* Tool usage checks (`BOOLEAN`) — `tool_usage_required`,
+  `tool_usage_no_forbidden`, `tool_usage_order`, `tool_usage_per_tool_limits`,
+  `tool_usage_expected_calls`, and `tool_usage_forbidden_calls`.
 * Component and code checks — `compositor_template_recall`, `hcl_parse_valid`,
   `opa_policy_passed`, `crud_session_blocked`, `judge.<criterion_id>`, and
   `judge_pass_rate`.

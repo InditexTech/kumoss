@@ -46,6 +46,8 @@ class ToolCallRecord:
     success: bool
     error_message: str | None
     latency_ms: float
+    parameters: dict[str, Any] = field(default_factory=dict)
+    chain_type: str | None = None
 
 
 @dataclass
@@ -71,6 +73,7 @@ class RecordingTracer(ITracer):
         self.tool_calls: list[ToolCallRecord] = []
         self.terraform_calls: list[TerraformCallRecord] = []
         self._span_to_chain: dict[int, ChainRecord] = {}
+        self._current_chain_type: str | None = None
 
     @override
     def trace_terraform(
@@ -112,6 +115,7 @@ class RecordingTracer(ITracer):
             completed=False,
         )
         self.chains.append(record)
+        self._current_chain_type = chain_type
         span = (
             self._delegate.trace_chain(**kwargs)
             if self._delegate is not None
@@ -178,6 +182,7 @@ class RecordingTracer(ITracer):
     ) -> Span:
         tool_call: ToolCallDTO | None = kwargs.get("tool_call")
         name = tool_call.name if tool_call is not None else "undefined"
+        params = dict(tool_call.parameters) if tool_call is not None else {}
         success = output.success if isinstance(output, ToolResultDTO) else True
         error_msg = output.error_message if isinstance(output, ToolResultDTO) else None
         self.tool_calls.append(
@@ -186,6 +191,8 @@ class RecordingTracer(ITracer):
                 success=success,
                 error_message=error_msg,
                 latency_ms=_elapsed_ms(start_time),
+                parameters=params,
+                chain_type=self._current_chain_type,
             )
         )
         if self._delegate is None:

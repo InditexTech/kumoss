@@ -10,6 +10,7 @@ from evals.evaluators.llm_judge import CriterionVerdict, JudgeReport, LLMJudgeEv
 from evals.evaluators.opa_eval import CrudOutcomeEvaluator, OpaPolicyEvaluator
 from evals.evaluators.plan_diff import PlanDiffEvaluator
 from evals.evaluators.tier1 import Tier1Evaluator
+from evals.evaluators.tool_usage import ToolUsageEvaluator
 from evals.evaluators.trajectory import TrajectoryEvaluator
 
 __all__ = [
@@ -23,5 +24,6 @@ __all__ = [
     "OpaPolicyEvaluator",
     "PlanDiffEvaluator",
     "Tier1Evaluator",
+    "ToolUsageEvaluator",
     "TrajectoryEvaluator",
 ]

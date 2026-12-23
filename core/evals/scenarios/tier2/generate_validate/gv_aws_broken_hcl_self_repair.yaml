@@ -33,6 +33,19 @@ assertions:
     must_converge: true
     max_validation_iterations: 3
     max_duplicate_tool_calls: 2
+  tool_usage:
+    must_call:
+      - read_file
+    must_not_call:
+      - delete_file
+    expected_calls:
+      - name: read_file
+        parameters:
+          target_file: main.tf
+    forbidden_calls:
+      - name: terraform_docs
+        parameters:
+          version: "regex:[~><=]"
   judge_criteria:
     - id: syntax_repaired_cleanly
       description: Repairs the broken string literal and missing closing brace in main.tf while preserving the existing resource address.

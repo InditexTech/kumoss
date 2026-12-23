@@ -73,3 +73,6 @@ assertions:
   trajectory:
     must_converge: true
     max_llm_turns: 8
+  tool_usage:
+    must_call:
+      - diff_history

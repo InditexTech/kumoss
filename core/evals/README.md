@@ -253,6 +253,24 @@ assertions:
     max_nudges: null
     max_total_tokens: null
     max_latency_ms: null
+  tool_usage:                            # Optional tool discipline, order, and argument checks
+    chain: null                          # Optional PromptsLibrary name (for example, IAC_GENERATOR)
+    must_call: [read_file]
+    must_not_call: [delete_file]
+    required_order:
+      - [list_dir, read_file]
+    max_calls_per_tool: {}
+    max_errors_per_tool: {}
+    expected_calls:
+      - name: read_file
+        chain: null
+        parameters:
+          target_file: main.tf           # Exact, glob:<pat>, or regex:<pat>
+        must_succeed: true
+    forbidden_calls:
+      - name: terraform_docs
+        parameters:
+          version: "regex:[~><=]"
   judge_criteria:                        # Optional LLM judge rubric (temperature=0.0)
     - id: secure_defaults
       description: Bucket enables SSE-KMS and blocks all public access.
@@ -266,6 +284,7 @@ assertions:
 | Evaluator | Module | Scores Emitted |
 | --- | --- | --- |
 | `TrajectoryEvaluator` | `evals/evaluators/trajectory.py` | `converged` (BOOL), `validation_iterations`, `llm_turns`, `tool_calls_total`, `tool_errors`, `duplicate_tool_calls`, `nudges_triggered`, `total_tokens`, and `latency_ms` (NUMERIC) |
+| `ToolUsageEvaluator` | `evals/evaluators/tool_usage.py` | `tool_usage_required`, `tool_usage_no_forbidden`, `tool_usage_order`, `tool_usage_per_tool_limits`, `tool_usage_expected_calls`, and `tool_usage_forbidden_calls` (BOOL) |
 | `Tier1Evaluator` | `evals/evaluators/tier1.py` | Filter decision, template recall and precision, compliance verdict and rules, drift kept and removed counts, report counts, impact level, and drift status |
 | `HclAstEvaluator` | `evals/evaluators/hcl_ast.py` | `hcl_parse_valid`, `hcl_required_resources`, `hcl_required_variables`, `hcl_required_outputs`, `hcl_required_patterns`, and `hcl_no_forbidden_patterns` |
 | `PlanDiffEvaluator` | `evals/evaluators/plan_diff.py` | `plan_total_changes`, `plan_no_forbidden_actions`, `plan_required_changes`, and `plan_subset_match` |

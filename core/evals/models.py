@@ -158,6 +158,28 @@ class TrajectoryThresholds(BaseModel):
     max_latency_ms: float | None = None
 
 
+class ToolCallMatcher(BaseModel):
+    """Expected or forbidden tool call pattern with optional parameter subset matching."""
+
+    name: str
+    chain: str | None = None
+    parameters: dict[str, Any] = Field(default_factory=dict)
+    must_succeed: bool = True
+
+
+class ToolUsageAssertion(BaseModel):
+    """Assertions on which tools the agent called, their order, budgets, and arguments."""
+
+    chain: str | None = None
+    must_call: list[str] = Field(default_factory=list)
+    must_not_call: list[str] = Field(default_factory=list)
+    required_order: list[list[str]] = Field(default_factory=list)
+    max_calls_per_tool: dict[str, int] = Field(default_factory=dict)
+    max_errors_per_tool: dict[str, int] = Field(default_factory=dict)
+    expected_calls: list[ToolCallMatcher] = Field(default_factory=list)
+    forbidden_calls: list[ToolCallMatcher] = Field(default_factory=list)
+
+
 class JudgeCriterion(BaseModel):
     id: str
     description: str
@@ -175,6 +197,7 @@ class AssertionsSpec(BaseModel):
     opa: OpaAssertion | None = None
     crud: CrudAssertion | None = None
     trajectory: TrajectoryThresholds | None = None
+    tool_usage: ToolUsageAssertion | None = None
     judge_criteria: list[JudgeCriterion] = Field(default_factory=list)
 
 

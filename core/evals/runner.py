@@ -33,6 +33,7 @@ from evals.evaluators import (
     OpaPolicyEvaluator,
     PlanDiffEvaluator,
     Tier1Evaluator,
+    ToolUsageEvaluator,
     TrajectoryEvaluator,
 )
 from evals.factory import EvalAppFactory, EvalRunConfig, EvalServiceBundle
@@ -331,6 +332,7 @@ class EvalRunner:
                 artifacts = EvaluationArtifacts(
                     scenario=spec,
                     trajectory=trajectory,
+                    tool_calls=list(recording_tracer.tool_calls),
                     repo_dir=ws.repo_dir,
                     git_diff=git_diff,
                     plan_text=plan_text,
@@ -394,6 +396,7 @@ class EvalRunner:
             return list(self._custom_evaluators)
         evaluators: list[BaseEvaluator] = [
             TrajectoryEvaluator(),
+            ToolUsageEvaluator(),
             Tier1Evaluator(),
             HclAstEvaluator(),
             PlanDiffEvaluator(),
