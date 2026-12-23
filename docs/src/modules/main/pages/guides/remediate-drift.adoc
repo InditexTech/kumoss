@@ -58,6 +58,15 @@ partial drift request with an empty text.
   background run — and is re-run automatically when the engine's output
   asks for `terraform init`, for example after a remediation cycle adds a
   provider or module block.
++
+When the plan fails only because objects read by `data` sources were
+deleted outside Terraform, that is treated as drift too: the round
+removes those data sources and what referenced them, adds the attributes
+they fed to `ignore_changes`, and plans again. This is decided from the
+plan's own errors, for the AWS, Azure and Google providers, and never for
+a permission error, a timeout or throttling. If an exception rule
+protects one of the data sources, or a required argument depends on it,
+the round ends as uncompleted and says why.
 . *Report.* A `drift` JSON report with a summary, an outcome
   (`Succeeded`, `Partial`, `Failed`) and the remediated resources, plus
   two blocks that appear only when they apply: `unreconciled_drift` for
@@ -162,6 +171,9 @@ A drift round's *Report* tab shows a *Drift Summary*, an outcome
 
 * *Remediated Resources*: each resource Kumoss reconciled, with the file,
   the change, and the reason.
+  Data sources removed because their object no longer exists are listed
+  here and named in the summary. Check each one before merging: it may
+  have fed credentials or access settings.
 * *Drift Not Reconciled*: drift Kumoss could *not* fix, because the
   remediation ran out of iterations or the drift could not be read. Each
   entry gives the reason and what still differs. This is what makes an

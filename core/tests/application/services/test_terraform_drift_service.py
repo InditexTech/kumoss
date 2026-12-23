@@ -8,7 +8,11 @@ from unittest.mock import AsyncMock, MagicMock
 
 from src.application.services.terraform_drift_service import TerraformDriftService
 from src.domains.dto import FilteredOperationsDTO, TerraformDriftDTO, TerraformPlanDTO
-from src.domains.exceptions import UnfinisedTaskInferenceException
+from src.domains.entities import History
+from src.domains.exceptions import (
+    UncompletedSessionException,
+    UnfinisedTaskInferenceException,
+)
 from src.domains.value_objects import PlanRef
 from src.shared.constants import OperationType
 
@@ -16,6 +20,17 @@ from src.shared.constants import OperationType
 WORKSPACE = Path("/workspaces/demo")
 
 TARGETS = ["module.kvt_001"]
+
+
+SECRET = "data.azurerm_key_vault_secret.app_client_id"
+
+SECRET_GONE = f"""
+Error: KeyVault Secret "app-client-id" (KeyVault URI "https://kv/") does not exist
+
+  with {SECRET},
+  on main.tf line 5, in data "azurerm_key_vault_secret" "app_client_id":
+   5: data "azurerm_key_vault_secret" "app_client_id" {{
+"""
 
 
 def _ref(commit: str, stdout: str = "plan output") -> PlanRef:
@@ -28,10 +43,14 @@ def _ref(commit: str, stdout: str = "plan output") -> PlanRef:
     )
 
 
-def _plan(plan: PlanRef | None, stdout: str = "plan output") -> TerraformPlanDTO:
+def _plan(
+    plan: PlanRef | None,
+    stdout: str = "plan output",
+    feedback: str = "Error: plan failed",
+) -> TerraformPlanDTO:
     return TerraformPlanDTO(
         ok=plan is not None,
-        feedback="" if plan is not None else "Error: plan failed",
+        feedback="" if plan is not None else feedback,
         stdout=stdout,
         targets=TARGETS,
         plan=plan,
@@ -156,6 +175,79 @@ class TestTerraformDriftService(unittest.IsolatedAsyncioTestCase):
         self.split_svc.filter_exceptions.assert_not_awaited()
         self.assertEqual(self._drift_refs(), [fixed])
         self.assertTrue(result.in_sync)
+
+    async def test_a_deleted_data_source_is_taken_out_of_the_code(self):
+        fixed = _ref("rev-fixed")
+        self.ctx.history = History()
+        self.terraform_svc.plan.return_value = _plan(None, feedback=SECRET_GONE)
+        self.validation_svc.generate_and_validate.return_value = _plan(fixed)
+        self.terraform_svc.drift.return_value = _drift("", fixed)
+
+        result = await self._run(filter_session_changes=False, plan=None)
+
+        # The splitter is told that a missing object has no code fix, which
+        # is what kept the loop re-planning the same error.
+        self.split_svc.split_errors.assert_not_awaited()
+        query = self.validation_svc.generate_and_validate.await_args.kwargs["q"]
+        self.assertIn(f"Remove the data source `{SECRET}`", query)
+        self.assertIn("ignore_changes", query)
+        self.assertTrue(result.in_sync)
+        self.assertEqual(result.missing_data_sources, [SECRET])
+        # The pull request is written from the history alone.
+        self.assertIn(SECRET, str(self.ctx.history))
+
+    async def test_a_deleted_data_source_found_on_a_retry_is_taken_out_too(self):
+        self.ctx.history = History()
+        self.terraform_svc.plan.return_value = _plan(None)
+        self.split_svc.split_errors.return_value = "1. declare var.sku"
+        retries: list[str] = []
+
+        async def generate(refine_feedback, **_) -> TerraformPlanDTO:
+            retries.append(await refine_feedback(SECRET_GONE))
+            retries.append(await refine_feedback(SECRET_GONE))
+            return _plan(self.round_ref)
+
+        self.validation_svc.generate_and_validate.side_effect = generate
+        self.terraform_svc.drift.return_value = _drift("", self.round_ref)
+
+        result = await self._run(filter_session_changes=False, plan=None)
+
+        self.split_svc.split_errors.assert_awaited_once()
+        for query in retries:
+            self.assertIn(f"Remove the data source `{SECRET}`", query)
+        self.assertEqual(result.missing_data_sources, [SECRET])
+
+    async def test_a_forbidden_data_source_is_not_taken_out_of_the_code(self):
+        fixed = _ref("rev-fixed")
+        denied = SECRET_GONE.replace("does not exist", "403 Forbidden")
+        self.terraform_svc.plan.return_value = _plan(None, feedback=denied)
+        self.split_svc.split_errors.return_value = "1. ask for access"
+        self.validation_svc.generate_and_validate.return_value = _plan(fixed)
+        self.terraform_svc.drift.return_value = _drift("", fixed)
+
+        result = await self._run(filter_session_changes=False, plan=None)
+
+        gen_kwargs = self.validation_svc.generate_and_validate.await_args.kwargs
+        self.assertEqual(gen_kwargs["q"], "1. ask for access")
+        self.assertEqual(result.missing_data_sources, [])
+
+    async def test_an_exception_rule_keeps_a_deleted_data_source(self):
+        self.ctx.history = History()
+        self.terraform_svc.plan.return_value = _plan(None, feedback=SECRET_GONE)
+        self.split_svc.filter_exceptions.side_effect = lambda operations: _filtered(
+            kept=[], excluded=operations[0], explanation="rule 1 protects the secret"
+        )
+
+        with self.assertRaises(UncompletedSessionException) as raised:
+            await self._run(filter_session_changes=False, plan=None)
+
+        # No plan can succeed while it stays, so the round ends at once and
+        # says why instead of spending the validation budget.
+        self.validation_svc.generate_and_validate.assert_not_awaited()
+        self.terraform_svc.plan.assert_awaited_once()
+        self.assertIn(SECRET, raised.exception.message)
+        self.assertIn("rule 1 protects the secret", raised.exception.message)
+        self.assertIn("rule 1 protects the secret", str(self.ctx.history))
 
     async def test_synchronized_resources_skip_splitting(self):
         self.terraform_svc.drift.return_value = _drift("", self.round_ref)

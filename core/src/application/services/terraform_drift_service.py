@@ -4,7 +4,10 @@
 
 from src.domains.dto import TerraformDriftDTO, TerraformPlanDTO
 from src.domains.entities import History, SessionContext
-from src.domains.exceptions import UnfinisedTaskInferenceException
+from src.domains.exceptions import (
+    UncompletedSessionException,
+    UnfinisedTaskInferenceException,
+)
 from src.domains.interfaces import ITerraform
 from src.domains.services import (
     ArtifactStorageService,
@@ -20,6 +23,15 @@ from src.shared.constants import (
     SessionStatus,
 )
 from src.shared.logger import logging
+from src.shared.utils.plan_errors import missing_data_sources
+
+# What follows the list of data sources in the generation query.
+_MISSING_DATA_SOURCES_RULES = """
+Their objects were deleted outside Terraform. The cloud is the source of truth, so align the code with it:
+- Remove each data source and every reference to it. When the address ends in an instance key, or the module is called more than once, remove only the instances listed above and keep the others working.
+- When a managed resource takes a value from it, drop that argument and add it to the resource's `ignore_changes`, so the deployed value stays as it is.
+- Never replace the lookup with a hard-coded or placeholder value. If the code cannot do without one, leave the task uncompleted and say why.
+- Change nothing else."""
 
 
 class TerraformDriftService:
@@ -62,15 +74,23 @@ class TerraformDriftService:
         """
         drift = TerraformDriftDTO.empty()
         exclusions: list[str] = []
+        missing: list[str] = []
 
         def resolved(result: TerraformDriftDTO) -> TerraformDriftDTO:
             result.excluded = exclusions
+            result.missing_data_sources = missing
             return result
 
         async def plan_callback(history: History) -> TerraformPlanDTO:
             return await self.__terraform_svc.plan(targets=targets)
 
-        async def split_errors(errors: str) -> str:
+        async def fix_query(errors: str) -> str:
+            # A data source whose object is gone is drift, not broken code,
+            # and the splitter is told not to invent a fix for those.
+            if addresses := missing_data_sources(errors):
+                query = await self.__missing_data_sources_query(addresses)
+                missing.extend(a for a in addresses if a not in missing)
+                return query
             return await self.__split_svc.split_errors(
                 errors=errors, operation_type=OperationType.GENERATE
             )
@@ -87,14 +107,21 @@ class TerraformDriftService:
                 plan_result = await self.__terraform_svc.plan(targets=targets)
                 if plan_result.plan is None:
                     plan_result = await self.__validation_svc.generate_and_validate(
-                        q=await split_errors(plan_result.feedback),
+                        q=await fix_query(plan_result.feedback),
                         ctx=self.__ctx,
                         conventions=conventions,
                         operation_type=OperationType.GENERATE,
                         validator=plan_callback,
                         max_iterations=system_config.orchestration.max_validation_iteration,
-                        refine_feedback=split_errors,
+                        refine_feedback=fix_query,
                     )
+                    if missing:
+                        # The pull request is written from the history.
+                        self.__ctx.history.append_turn(
+                            "Which data sources were removed because their object "
+                            + "was deleted outside Terraform?",
+                            ", ".join(f"`{address}`" for address in missing),
+                        )
                 plan = plan_result.plan
 
             drift = await self.__terraform_svc.drift(plan=plan)
@@ -168,6 +195,30 @@ class TerraformDriftService:
             logging.warning(remaining)
 
         return resolved(drift)
+
+    async def __missing_data_sources_query(self, addresses: list[str]) -> str:
+        """The generation query that takes ``addresses`` out of the code.
+
+        The drift exception rules apply here as to any other drift. No plan
+        succeeds while a protected data source stays, so one is enough to
+        end the round.
+        """
+        operations = [
+            f"Remove the data source `{address}` from the code: the object it "
+            + "reads no longer exists in the cloud."
+            for address in addresses
+        ]
+        filtered = await self.__split_svc.filter_exceptions(operations=[operations])
+        if filtered.excluded:
+            message = (
+                "Drift cannot be read. These data sources look up objects that no "
+                + f"longer exist in the cloud: {', '.join(addresses)}. The drift "
+                + "exception rules keep Kumoss from removing them: "
+                + (filtered.explanation or "; ".join(filtered.excluded))
+            )
+            self.__ctx.history.append_turn("Reconcile the drift.", message)
+            raise UncompletedSessionException(message=message, error_code=400)
+        return "\n".join(operations) + "\n" + _MISSING_DATA_SOURCES_RULES
 
     async def __store_drift(
         self,
