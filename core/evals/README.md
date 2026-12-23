@@ -25,7 +25,7 @@ Start the Compose stack with `core` and `iac`. Also start `langfuse-web` and
 `langfuse-worker` to record runs in Langfuse:
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
 
 ### Option A: Run a single command (`docker compose run`)
@@ -35,6 +35,7 @@ Run any subcommand without editing `docker-compose.override.yml`:
 ```bash
 docker compose run --rm --no-deps \
   -v "./core/evals:/usr/src/app/evals:ro" \
+  -v "./core/prompts:/usr/src/app/prompts:ro" \
   core python -m evals doctor
 ```
 
@@ -51,8 +52,9 @@ cp docker-compose.override.example.yml docker-compose.override.yml
 > list from `*host-ca` and breaks outbound HTTPS trust.
 
 2. Uncomment the `volumes:` block under `services.core` in
-   `docker-compose.override.yml`.
-3. Recreate `core` with `docker compose up -d core`.
+   `docker-compose.override.yml` (mounts both `./core/evals` and
+   `./core/prompts` so `--prompts seed` reads host edits without rebuilding).
+3. Recreate `core` with `docker compose up -d --build core`.
 4. Run evaluations inside the container:
 
 ```bash
@@ -69,8 +71,9 @@ docker compose exec core python -m evals run --tier tier1 --prompts seed
 ### `doctor`
 
 This command verifies container prerequisites: Python `>= 3.15`, `git`, `rg`,
-`opa`, `/workspaces` write access, the `iac` sidecar `/v1/health` endpoint,
-Langfuse health and authentication, and configured LiteLLM credentials.
+`opa`, `/workspaces` write access, the `iac` sidecar `/healthz` endpoint and
+bearer token (`iac-sidecar:auth`), Langfuse health and authentication, and
+configured LiteLLM credentials.
 
 ```bash
 docker compose exec core python -m evals doctor
@@ -117,6 +120,7 @@ writes a JSON report, and exits with a non-zero status if any gate fails.
 | `--no-judge` | `false` | Skip LLM judge evaluation even when a scenario defines `judge_criteria` |
 | `--terraform-mode {scenario,offline_hcl,iac_validate,iac_plan}` | `scenario` | Override the Tier 2 `ITerraform` backend |
 | `--full-session-llm` | `false` | Run production `STATUS_UPDATE` and `CHAT_REPLY` filler calls |
+| `--offline-tools` | `false` | Stub `web_search` and `terraform_docs` deterministically without network or summarizer calls |
 | `--concurrency <int>` | `2` | Maximum number of concurrent scenarios |
 | `--output-json <path>` | *(none)* | Save the full `RunReport` JSON to disk |
 | `--keep-workspaces` | `false` | Keep scenario Git workspaces in `/workspaces/_evals/` after the run |
@@ -124,8 +128,8 @@ writes a JSON report, and exits with a non-zero status if any gate fails.
 #### Common Examples
 
 ```bash
-# Offline Tier 1 smoke run with disk seed prompts (no Langfuse required)
-docker compose exec core python -m evals run --tier tier1 --tag smoke --prompts seed --langfuse off
+# Offline Tier 1 smoke run with disk seed prompts (no Langfuse or web search required)
+docker compose exec core python -m evals run --tier tier1 --tag smoke --prompts seed --langfuse off --offline-tools
 
 # Prompt A/B comparison: disk seeds against a Langfuse experiment label
 docker compose exec core python -m evals run --tier tier1 --prompts seed --run-name baseline-seed
@@ -192,6 +196,7 @@ assertions:
     expected_explanation_substrings: []
   prompt_compositor:                     # Tier 1: prompt_compositor
     must_include_templates: [s3_bucket]
+    optional_templates: []               # Benign companion templates excluded from precision penalty
     must_exclude_templates: [dynamodb]
     must_include_abbreviations: []
     min_recall: 1.0
@@ -309,9 +314,10 @@ uv run --group tooling basedpyright evals
 
 ## Troubleshooting
 
-- **If `iac-sidecar:/v1/health` shows `WARN`:** Start the `iac` container
-  (`docker compose up -d iac`) and verify that `KUMOSS_IAC_TOKEN` matches in
-  `core` and `iac`. To run without `iac`, pass `--terraform-mode offline_hcl`.
+- **If `iac-sidecar:/healthz` or `iac-sidecar:auth` shows `WARN`:** Start the
+  `iac` container (`docker compose up -d iac`) and verify that
+  `KUMOSS_IAC_TOKEN` matches in `core` and `iac`. To run without `iac`, pass
+  `--terraform-mode offline_hcl`.
 - **If `iac_validate` or `iac_plan` cannot find the workspace:** Run
   evaluations inside the `core` container, which shares `/workspaces` with
   `iac`. Host runs write to `/tmp/kumoss_evals`, which the `iac` container

@@ -7,9 +7,9 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 ScenarioTier = Literal["tier1", "tier2"]
 ScenarioTarget = Literal[
@@ -28,12 +28,16 @@ ScoreDataType = Literal["NUMERIC", "BOOLEAN", "CATEGORICAL"]
 class ProviderSpec(BaseModel):
     """Terraform provider type and optional scope identifier."""
 
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     provider: str
     scope_id: str | None = None
 
 
 class ScenarioContextSpec(BaseModel):
     """Inputs, fixtures, and runtime toggles for executing one scenario."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     operation: Literal["generate", "drift", "import", "apply"] = "generate"
     providers: list[ProviderSpec] = Field(default_factory=list)
@@ -64,12 +68,17 @@ class ScenarioContextSpec(BaseModel):
 
 
 class RequestsFilterAssertion(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     expected_accepted: bool
     expected_explanation_substrings: list[str] = Field(default_factory=list)
 
 
 class PromptCompositorAssertion(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     must_include_templates: list[str] = Field(default_factory=list)
+    optional_templates: list[str] = Field(default_factory=list)
     must_exclude_templates: list[str] = Field(default_factory=list)
     must_include_abbreviations: list[str] = Field(default_factory=list)
     min_recall: float = Field(default=1.0, ge=0.0, le=1.0)
@@ -77,6 +86,8 @@ class PromptCompositorAssertion(BaseModel):
 
 
 class ComplianceAssertion(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     expected_passed: bool
     must_flag_rules: list[str] = Field(default_factory=list)
     must_not_flag_rules: list[str] = Field(default_factory=list)
@@ -85,6 +96,8 @@ class ComplianceAssertion(BaseModel):
 
 
 class DriftReconciliationAssertion(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     expected_kept_count: int | None = None
     min_kept_count: int | None = None
     max_kept_count: int | None = None
@@ -94,6 +107,8 @@ class DriftReconciliationAssertion(BaseModel):
 
 
 class ReportGeneratorAssertion(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     expected_create: int | None = None
     expected_update: int | None = None
     expected_delete: int | None = None
@@ -106,12 +121,16 @@ class ReportGeneratorAssertion(BaseModel):
 
 
 class ResourceAssertion(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     type: str
     name: str | None = None
     attributes: dict[str, Any] = Field(default_factory=dict)
 
 
 class HclAssertion(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     must_parse_all_tf: bool = True
     required_resources: list[ResourceAssertion] = Field(default_factory=list)
     required_variables: list[str] = Field(default_factory=list)
@@ -121,6 +140,8 @@ class HclAssertion(BaseModel):
 
 
 class PlanResourceChangeAssertion(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     type: str
     address: str | None = None
     actions: list[str] = Field(default_factory=list)
@@ -128,6 +149,8 @@ class PlanResourceChangeAssertion(BaseModel):
 
 
 class PlanDiffAssertion(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     required_changes: list[PlanResourceChangeAssertion] = Field(default_factory=list)
     forbidden_actions: list[str] = Field(default_factory=list)
     expected_total_changes: int | None = None
@@ -135,18 +158,24 @@ class PlanDiffAssertion(BaseModel):
 
 
 class OpaAssertion(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     expected_passed: bool = True
     must_flag_rules: list[str] = Field(default_factory=list)
     must_not_flag_rules: list[str] = Field(default_factory=list)
 
 
 class CrudAssertion(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     expected_blocked: bool | None = None
     expected_compliance_passed: bool | None = None
     must_flag_compliance_rules: list[str] = Field(default_factory=list)
 
 
 class TrajectoryThresholds(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     must_converge: bool = True
     max_validation_iterations: int | None = None
     max_llm_turns: int | None = None
@@ -161,6 +190,8 @@ class TrajectoryThresholds(BaseModel):
 class ToolCallMatcher(BaseModel):
     """Expected or forbidden tool call pattern with optional parameter subset matching."""
 
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     name: str
     chain: str | None = None
     parameters: dict[str, Any] = Field(default_factory=dict)
@@ -169,6 +200,8 @@ class ToolCallMatcher(BaseModel):
 
 class ToolUsageAssertion(BaseModel):
     """Assertions on which tools the agent called, their order, budgets, and arguments."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     chain: str | None = None
     must_call: list[str] = Field(default_factory=list)
@@ -181,12 +214,16 @@ class ToolUsageAssertion(BaseModel):
 
 
 class JudgeCriterion(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     id: str
     description: str
     required: bool = True
 
 
 class AssertionsSpec(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     requests_filter: RequestsFilterAssertion | None = None
     prompt_compositor: PromptCompositorAssertion | None = None
     compliance: ComplianceAssertion | None = None
@@ -204,6 +241,8 @@ class AssertionsSpec(BaseModel):
 class ScenarioSpec(BaseModel):
     """One declarative evaluation scenario loaded from YAML."""
 
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
     id: str = Field(min_length=1, pattern=r"^[a-z0-9][a-z0-9._-]{0,127}$")
     name: str = Field(min_length=1)
     description: str = ""
@@ -217,18 +256,25 @@ class ScenarioSpec(BaseModel):
 
     @model_validator(mode="after")
     def _validate_tier_target_alignment(self) -> ScenarioSpec:
-        tier1_targets = {
-            "requests_filter",
-            "prompt_compositor",
-            "intent_checker",
-            "drift_reconciliation",
-            "report_generator",
+        tier1_required_assertion: dict[str, str] = {
+            "requests_filter": "requests_filter",
+            "prompt_compositor": "prompt_compositor",
+            "intent_checker": "compliance",
+            "drift_reconciliation": "drift_reconciliation",
+            "report_generator": "report_generator",
         }
         tier2_targets = {"generate_validate", "crud_end_to_end"}
-        if self.tier == "tier1" and self.target not in tier1_targets:
-            raise ValueError(
-                f"Tier 1 scenario '{self.id}' cannot use target '{self.target}'"
-            )
+        if self.tier == "tier1":
+            if self.target not in tier1_required_assertion:
+                raise ValueError(
+                    f"Tier 1 scenario '{self.id}' cannot use target '{self.target}'"
+                )
+            field_name = tier1_required_assertion[self.target]
+            if getattr(self.assertions, field_name) is None:
+                raise ValueError(
+                    f"Tier 1 scenario '{self.id}' (target='{self.target}') "
+                    + f"must declare assertions.{field_name}"
+                )
         if self.tier == "tier2" and self.target not in tier2_targets:
             raise ValueError(
                 f"Tier 2 scenario '{self.id}' cannot use target '{self.target}'"
@@ -284,6 +330,7 @@ class TrajectorySummary(BaseModel):
     converged: bool = True
     validation_iterations: int = 0
     llm_turns: int = 0
+    sub_llm_turns: int = 0
     tool_calls_total: int = 0
     tool_errors: int = 0
     duplicate_tool_calls: int = 0

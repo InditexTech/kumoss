@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import fnmatch
+import io
 import re
 from pathlib import Path
 from typing import Any, cast, override
@@ -43,8 +44,7 @@ class HclAstEvaluator(BaseEvaluator):
             content = path.read_text(encoding="utf-8", errors="replace")
             raw_texts.append(content)
             try:
-                with path.open("r", encoding="utf-8") as fh:
-                    doc = cast(dict[str, Any], hcl2.load(fh))
+                doc = cast(dict[str, Any], hcl2.load(io.StringIO(content)))
                 parsed_docs.append(doc)
             except (LarkError, OSError, ValueError, TypeError) as exc:
                 rel = _relpath(path, artifacts.repo_dir)
@@ -283,10 +283,9 @@ def _value_matches(actual: Any, expected: Any) -> bool:
             any(_value_matches(a, e) for a in actual_list) for e in expected_list
         )
     if isinstance(expected, str):
-        pattern = expected.removeprefix("glob:")
         actual_text = _unquote(str(cast(object, actual)))
-        if expected.startswith("glob:") or "*" in expected or "?" in expected:
-            return fnmatch.fnmatch(actual_text, pattern)
+        if expected.startswith("glob:"):
+            return fnmatch.fnmatch(actual_text, expected.removeprefix("glob:"))
         return actual_text == expected
     return actual == expected
 

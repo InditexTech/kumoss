@@ -66,7 +66,7 @@ class OpaPolicyEvaluator(BaseEvaluator):
             EvalScore(
                 name="opa_policy_passed",
                 data_type="BOOLEAN",
-                value=1.0 if actual_passed else 0.0,
+                value=1.0 if verdict_ok else 0.0,
                 passed=verdict_ok,
                 comment=(
                     f"opa_passed={actual_passed}, expected={assertion.expected_passed}, "

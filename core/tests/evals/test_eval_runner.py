@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock, patch
 
 import evals  # noqa: F401 - ensures bootstrap env defaults
 from evals.cli import _cmd_doctor, build_parser
-from evals.factory import EvalAppFactory, EvalRunConfig
+from evals.factory import EvalAppFactory, EvalRunConfig, EvalToolRegistryWorkspace
 from evals.harness.in_memory_langfuse import (
     DEFAULT_PUBLIC_KEY,
     DEFAULT_SECRET_KEY,
@@ -21,20 +21,36 @@ from evals.harness.in_memory_langfuse import (
 )
 from evals.harness.langfuse_client import LangfuseEvalClient
 from evals.harness.otel_bridge import ExperimentAttr, build_eval_tracer_provider
+from evals.harness.terraform_adapters import RecordingTerraformProxy
 from evals.models import ScenarioSpec
 from evals.runner import EvalRunner
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from src.domains.dto import (
+    ComplianceViolation,
     LLMMetadata,
     LLMResponseDTO,
+    PolicyDecision,
+    TerraformApplyDTO,
+    TerraformDiscoveryDTO,
+    TerraformDriftDTO,
+    TerraformImportResourceDTO,
+    TerraformPlanDTO,
     ToolCallDTO,
     ToolDefinitionDTO,
     ToolResultDTO,
 )
 from src.domains.entities.history import History
 from src.domains.interfaces.llm_interface import ILLMProvider
-from src.domains.services.tracer_service import trace_llm
+from src.domains.interfaces.terraform_interface import ITerraform
+from src.domains.services.tracer_service import trace_llm, trace_terraform
+from src.domains.value_objects import PlanRef, ProviderScope
+from src.infrastructure.external.search_summarizer_service import (
+    SearchResultsSummarizer,
+)
+from src.infrastructure.filesystem import FileSystemUtils, GitUtils
+from src.infrastructure.templates.template_adapter import TemplateAdapter
+from src.shared.constants import GitProviderName
 
 
 class _ScriptedLLM(ILLMProvider):
@@ -307,6 +323,7 @@ class TestEvalRunner(unittest.IsolatedAsyncioTestCase):
                 "--no-judge",
                 "--terraform-mode",
                 "offline_hcl",
+                "--offline-tools",
                 "--concurrency",
                 "4",
                 "--keep-workspaces",
@@ -317,6 +334,7 @@ class TestEvalRunner(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(args.prompts, "langfuse:exp-v2")
         self.assertEqual(args.langfuse, "off")
         self.assertTrue(args.no_judge)
+        self.assertTrue(args.offline_tools)
         self.assertEqual(args.concurrency, 4)
         self.assertTrue(args.keep_workspaces)
 
@@ -325,9 +343,13 @@ class TestEvalRunner(unittest.IsolatedAsyncioTestCase):
             patch(
                 "evals.cli._probe_http",
                 new=AsyncMock(return_value=(True, "HTTP 200")),
+            ) as mock_probe,
+            patch(
+                "evals.cli._probe_iac_auth",
+                new=AsyncMock(return_value=(True, "token accepted")),
             ),
             patch(
-                "evals.cli.LangfuseEvalClient.health_check",
+                "evals.harness.langfuse_client.LangfuseEvalClient.health_check",
                 new=AsyncMock(return_value=True),
             ),
             patch(
@@ -337,3 +359,412 @@ class TestEvalRunner(unittest.IsolatedAsyncioTestCase):
         ):
             rc = await _cmd_doctor()
         self.assertEqual(rc, 0)
+        called_url = mock_probe.call_args.args[0]
+        self.assertTrue(called_url.endswith("/healthz"))
+
+    async def test_offline_tools_stubs_web_search_and_terraform_docs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_dir = Path(tmp)
+            mock_llm = _ScriptedLLM(
+                lambda _turn, _msg: _tool_response("task_complete", {"status": "done", "summary": "ok"}, "c1")
+            )
+            registry = EvalToolRegistryWorkspace(
+                filesystem=FileSystemUtils(root=repo_dir),
+                git=GitUtils(
+                    uri="https://github.com/inditextech/kumoss-eval-test.git",
+                    git_provider=GitProviderName.GITHUB,
+                    cwd=repo_dir,
+                ),
+                summarizer=SearchResultsSummarizer(
+                    llm=mock_llm,
+                    templates=TemplateAdapter(providers=("aws",), cwd=repo_dir.as_posix()),
+                ),
+                offline_tools=True,
+            )
+            ws_res = await registry.execute_tool(
+                ToolCallDTO(
+                    id="ws-1",
+                    name="web_search",
+                    parameters={"query": "aws rds pricing"},
+                )
+            )
+            self.assertTrue(ws_res.success)
+            self.assertIn("--offline-tools", str(ws_res.result))
+
+            td_res = await registry.execute_tool(
+                ToolCallDTO(
+                    id="td-1",
+                    name="terraform_docs",
+                    parameters={
+                        "provider": "hashicorp/aws",
+                        "resource_type": "aws_s3_bucket",
+                        "focus": "encryption",
+                    },
+                )
+            )
+            self.assertTrue(td_res.success)
+            self.assertIn("--offline-tools", str(td_res.result))
+            self.assertEqual(mock_llm.turn, 0)
+
+    async def test_concurrent_crud_end_to_end_isolates_artifacts_and_captures_plan_json(
+        self,
+    ) -> None:
+        class _FakePlanTerraform(ITerraform):
+            def __init__(self, workspace_path: Path, plan_json: dict[str, Any]) -> None:
+                self._workspace_path = workspace_path
+                self._plan_json = plan_json
+
+            @trace_terraform
+            @override
+            async def plan(self, targets: list[str]) -> TerraformPlanDTO:
+                return TerraformPlanDTO(
+                    ok=True,
+                    feedback="",
+                    stdout="Plan: 1 to add, 0 to change, 0 to destroy.",
+                    targets=targets,
+                    plan=PlanRef(
+                        workspace=self._workspace_path,
+                        plan_file="session.plan",
+                        targets=tuple(targets),
+                        commit="abc123",
+                        stdout="Plan: 1 to add, 0 to change, 0 to destroy.",
+                    ),
+                )
+
+            @trace_terraform
+            @override
+            async def drift(self, plan: PlanRef) -> TerraformDriftDTO:
+                return TerraformDriftDTO(
+                    in_sync=True,
+                    drift="",
+                    feedback="",
+                    stdout=plan.stdout,
+                    plan=plan,
+                    plan_json=self._plan_json,
+                )
+
+            @override
+            async def apply(self) -> TerraformApplyDTO:
+                return TerraformApplyDTO(ok=True, stdout="", feedback="")
+
+            @override
+            async def state_resource_ids(self) -> TerraformDiscoveryDTO:
+                return TerraformDiscoveryDTO(resource_ids=[])
+
+            @override
+            async def scope_resource_ids(
+                self, scope: ProviderScope
+            ) -> TerraformDiscoveryDTO:
+                _ = scope
+                return TerraformDiscoveryDTO(resource_ids=[])
+
+            @override
+            async def import_resource(
+                self, address: str, resource_id: str
+            ) -> TerraformImportResourceDTO:
+                _ = (address, resource_id)
+                return TerraformImportResourceDTO(ok=True, stdout="", feedback="")
+
+        class _RoutingScriptedLLM(ILLMProvider):
+            def __init__(self) -> None:
+                self._last_invocation_params: dict[str, Any] | None = {}
+
+            @property
+            def model(self) -> str:
+                return "mock/crud-router"
+
+            @trace_llm
+            @override
+            async def inference(
+                self,
+                msg: str | list[ToolResultDTO],
+                system_prompt: str | None = None,
+                tools: list[ToolDefinitionDTO] | None = None,
+                history: History | None = None,
+                thinking: bool = False,
+                notice: str | None = None,
+            ) -> LLMResponseDTO:
+                _ = (system_prompt, history, thinking, notice)
+                tool_names = {t.name for t in (tools or [])}
+                if "requests_filter" in tool_names:
+                    return _tool_response(
+                        "requests_filter", {"status": True, "explanation": "ok"}, "rf"
+                    )
+                if "construct_information" in tool_names:
+                    return _tool_response(
+                        "construct_information",
+                        {"templates": ["s3_bucket"], "abbreviations": ["s3"]},
+                        "pc",
+                    )
+                if "task_complete" in tool_names:
+                    if isinstance(msg, str):
+                        return _tool_response(
+                            "write_to_file",
+                            {
+                                "target_file": "main.tf",
+                                "content": 'resource "aws_s3_bucket" "b" {\n  bucket = "demo-bucket"\n}\n',
+                            },
+                            "wf",
+                        )
+                    return _tool_response(
+                        "task_complete", {"status": "done", "summary": "wrote s3"}, "tc"
+                    )
+                if "generate_terraform_targets" in tool_names:
+                    return _tool_response(
+                        "generate_terraform_targets",
+                        {"targets": ["aws_s3_bucket.b"], "explanation": "target b"},
+                        "tg",
+                    )
+                if "generate_terraform_plan_report" in tool_names:
+                    return _tool_response(
+                        "generate_terraform_plan_report",
+                        {
+                            "summary": {
+                                "create": 1,
+                                "update": 0,
+                                "delete": 0,
+                                "recreate": 0,
+                            },
+                            "detailed_changes": [
+                                {
+                                    "name": "aws_s3_bucket.b",
+                                    "action": "create",
+                                    "notes": "",
+                                    "summary": "create bucket",
+                                    "details": "creates bucket",
+                                }
+                            ],
+                            "potential_impact": {
+                                "banner": {
+                                    "level": "low",
+                                    "title": "Low",
+                                    "description": "New bucket",
+                                },
+                                "summary": "Low impact",
+                                "bullet_points": [],
+                            },
+                            "estimated_costs": {
+                                "currency": "USD",
+                                "total_fixed_monthly_cost": 0.0,
+                                "introduction_paragraph": "Usage based",
+                                "breakdown": [],
+                            },
+                        },
+                        "rg",
+                    )
+                if "report_intent_findings" in tool_names:
+                    return _tool_response(
+                        "report_intent_findings",
+                        {
+                            "violations": [],
+                            "summary": "Matches user intent",
+                            "checked_rules": ["scope_exceeded", "scope_incomplete"],
+                        },
+                        "ic",
+                    )
+                if "submit_eval_verdict" in tool_names:
+                    return _tool_response(
+                        "submit_eval_verdict",
+                        {
+                            "verdicts": [
+                                {
+                                    "criterion_id": "clean_bucket",
+                                    "passed": True,
+                                    "rationale": "Created bucket cleanly.",
+                                }
+                            ]
+                        },
+                        "jg",
+                    )
+                raise AssertionError(f"Unexpected tool set: {tool_names}")
+
+        plan_by_id: dict[str, dict[str, Any]] = {
+            "crud-compliant": {
+                "format_version": "1.2",
+                "resource_changes": [
+                    {
+                        "address": "aws_s3_bucket.b",
+                        "mode": "managed",
+                        "type": "aws_s3_bucket",
+                        "name": "b",
+                        "change": {
+                            "actions": ["create"],
+                            "before": None,
+                            "after": {"bucket": "demo-bucket"},
+                        },
+                    }
+                ],
+            },
+            "crud-public-blocked": {
+                "format_version": "1.2",
+                "resource_changes": [
+                    {
+                        "address": "aws_s3_bucket_public_access_block.b",
+                        "mode": "managed",
+                        "type": "aws_s3_bucket_public_access_block",
+                        "name": "b",
+                        "change": {
+                            "actions": ["create"],
+                            "before": None,
+                            "after": {
+                                "block_public_acls": False,
+                                "block_public_policy": False,
+                                "ignore_public_acls": False,
+                                "restrict_public_buckets": False,
+                            },
+                        },
+                    }
+                ],
+            },
+        }
+
+        class _TestCrudFactory(EvalAppFactory):
+            @override
+            def build_bundle(
+                self, spec: ScenarioSpec, repo_dir: Path, branch_name: str
+            ) -> Any:
+                bundle = super().build_bundle(spec, repo_dir, branch_name)
+                fake_tf = RecordingTerraformProxy(
+                    _FakePlanTerraform(repo_dir, plan_by_id[spec.id])
+                )
+                bundle.terraform_svc = fake_tf
+                bundle.crud_handler._TerraformCRUDHandler__terraform_svc = fake_tf  # pyright: ignore[reportAttributeAccessIssue]
+                bundle.crud_handler._TerraformCRUDHandler__drift_svc._TerraformDriftService__terraform_svc = fake_tf  # pyright: ignore[reportAttributeAccessIssue]
+                return bundle
+
+        spec_ok = ScenarioSpec.model_validate(
+            {
+                "id": "crud-compliant",
+                "name": "Compliant CRUD",
+                "tier": "tier2",
+                "target": "crud_end_to_end",
+                "query": "Create S3 bucket",
+                "context": {
+                    "providers": [{"provider": "aws", "scope_id": "123456789012"}],
+                    "enable_compliance_checker": True,
+                },
+                "assertions": {
+                    "plan_diff": {
+                        "expected_total_changes": 1,
+                        "required_changes": [
+                            {
+                                "type": "aws_s3_bucket",
+                                "actions": ["create"],
+                                "after_subset": {"bucket": "demo-bucket"},
+                            }
+                        ],
+                    },
+                    "crud": {
+                        "expected_blocked": False,
+                        "expected_compliance_passed": True,
+                    },
+                    "judge_criteria": [
+                        {
+                            "id": "clean_bucket",
+                            "description": "Creates bucket cleanly",
+                            "required": True,
+                        }
+                    ],
+                },
+            }
+        )
+        spec_blocked = ScenarioSpec.model_validate(
+            {
+                "id": "crud-public-blocked",
+                "name": "Blocked CRUD",
+                "tier": "tier2",
+                "target": "crud_end_to_end",
+                "query": "Create public S3 bucket",
+                "context": {
+                    "providers": [{"provider": "aws", "scope_id": "123456789012"}],
+                    "enable_compliance_checker": True,
+                },
+                "assertions": {
+                    "opa": {
+                        "expected_passed": False,
+                        "must_flag_rules": ["aws_s3_public_access"],
+                    },
+                    "crud": {
+                        "expected_blocked": True,
+                        "expected_compliance_passed": False,
+                        "must_flag_compliance_rules": ["aws_s3_public_access"],
+                    },
+                },
+            }
+        )
+
+        llm = _RoutingScriptedLLM()
+        mem = InMemoryLangfuseTransport()
+        exporter = InMemorySpanExporter()
+        otel_provider = build_eval_tracer_provider(
+            extra_processors=[SimpleSpanProcessor(exporter)],
+            export_otlp=False,
+        )
+        config = EvalRunConfig(
+            prompt_source="seed",
+            langfuse_mode="on",
+            run_name="test-concurrent-crud",
+            enable_judge=True,
+            concurrency=2,
+            offline_tools=True,
+        )
+        factory = _TestCrudFactory(
+            config,
+            main_llm_provider=llm,
+            small_llm_provider=llm,
+            judge_llm_provider=llm,
+        )
+
+        async def _fake_opa_evaluate(
+            _self: Any, plan_json: dict[str, Any], providers: Any
+        ) -> PolicyDecision:
+            _ = providers
+            violations: list[ComplianceViolation] = []
+            for rc in plan_json.get("resource_changes") or []:
+                after = (rc.get("change") or {}).get("after") or {}
+                if after.get("block_public_acls") is False:
+                    violations.append(
+                        ComplianceViolation(
+                            rule_id="aws_s3_public_access",
+                            severity="error",
+                            resource=str(rc.get("address") or ""),
+                            message="Public access disabled",
+                            source="opa",
+                        )
+                    )
+            return PolicyDecision(
+                violations=violations,
+                checked_rules=["aws_s3_public_access"],
+                revisions=["aws/policies/compliance@1"],
+            )
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch(
+                "src.infrastructure.policy.OpaPolicyEngine.evaluate",
+                new=_fake_opa_evaluate,
+            ),
+        ):
+            async with LangfuseEvalClient(
+                base_url="http://langfuse.invalid/",
+                public_key=DEFAULT_PUBLIC_KEY,
+                secret_key=DEFAULT_SECRET_KEY,
+                transport=mem.as_httpx_transport(),
+            ) as lf_client:
+                runner = EvalRunner(
+                    config,
+                    factory=factory,
+                    langfuse_client=lf_client,
+                    otel_provider=otel_provider,
+                    workspaces_base_dir=Path(tmp),
+                )
+                report = await runner.run([spec_ok, spec_blocked])
+
+        self.assertEqual(report.total, 2)
+        self.assertEqual(report.passed, 2, msg=str(report.results))
+        self.assertEqual(report.failed, 0)
+
+        # Verify LLM judge span was renamed to Chain - LLM_JUDGE
+        spans = exporter.get_finished_spans()
+        span_names = {s.name for s in spans}
+        self.assertIn("Chain - LLM_JUDGE", span_names)

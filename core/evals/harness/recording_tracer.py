@@ -7,17 +7,75 @@
 from __future__ import annotations
 
 import time
+from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, override
+from typing import Any, final, override
 
-from opentelemetry.trace import INVALID_SPAN, Span
-from src.domains.dto import LLMResponseDTO, ToolCallDTO, ToolResultDTO
+from opentelemetry.trace import (
+    INVALID_SPAN,
+    INVALID_SPAN_CONTEXT,
+    NonRecordingSpan,
+    Span,
+)
+from src.domains.dto import (
+    LLMResponseDTO,
+    ToolCallDTO,
+    ToolDefinitionDTO,
+    ToolResultDTO,
+)
+from src.domains.entities.history import History
+from src.domains.interfaces.llm_interface import ILLMProvider
 from src.domains.interfaces.tracer_interface import ITracer, TracedTerraformResult
 
 from evals.models import TrajectorySummary
 
 _DUPLICATE_PREFIX = "Duplicate call:"
 _NO_TOOL_NUDGE_PREFIX = "You replied without calling a tool"
+
+in_sub_inference: ContextVar[bool] = ContextVar("eval_in_sub_inference", default=False)
+
+
+@final
+class _NoopSpan(NonRecordingSpan):
+    """Unique no-op span handle returned per chain when telemetry delegation is off."""
+
+    def __init__(self) -> None:
+        super().__init__(INVALID_SPAN_CONTEXT)
+
+
+@final
+class SubInferenceLLMWrapper(ILLMProvider):
+    """Tags auxiliary tool LLM calls (e.g. SearchResultsSummarizer) as sub-inferences."""
+
+    def __init__(self, inner: ILLMProvider) -> None:
+        self._inner: ILLMProvider = inner
+
+    @property
+    def model(self) -> str:
+        return str(getattr(self._inner, "model", ""))
+
+    @override
+    async def inference(
+        self,
+        msg: str | list[ToolResultDTO],
+        system_prompt: str | None = None,
+        tools: list[ToolDefinitionDTO] | None = None,
+        history: History | None = None,
+        thinking: bool = False,
+        notice: str | None = None,
+    ) -> LLMResponseDTO:
+        token = in_sub_inference.set(True)
+        try:
+            return await self._inner.inference(
+                msg=msg,
+                system_prompt=system_prompt,
+                tools=tools,
+                history=history,
+                thinking=thinking,
+                notice=notice,
+            )
+        finally:
+            in_sub_inference.reset(token)
 
 
 @dataclass
@@ -37,6 +95,7 @@ class LLMCallRecord:
     latency_ms: float
     had_nudge: bool
     duplicate_tool_calls: int
+    is_sub_inference: bool = False
     tool_call_names: list[str] = field(default_factory=list)
 
 
@@ -73,7 +132,10 @@ class RecordingTracer(ITracer):
         self.tool_calls: list[ToolCallRecord] = []
         self.terraform_calls: list[TerraformCallRecord] = []
         self._span_to_chain: dict[int, ChainRecord] = {}
+        self._chain_stack: list[ChainRecord] = []
         self._current_chain_type: str | None = None
+        self._recorded_tool_call_ids: set[str] = set()
+        self._pending_tool_calls: dict[str, tuple[ToolCallDTO, str | None]] = {}
 
     @override
     def trace_terraform(
@@ -115,11 +177,12 @@ class RecordingTracer(ITracer):
             completed=False,
         )
         self.chains.append(record)
+        self._chain_stack.append(record)
         self._current_chain_type = chain_type
-        span = (
+        span: Span = (
             self._delegate.trace_chain(**kwargs)
             if self._delegate is not None
-            else INVALID_SPAN
+            else _NoopSpan()
         )
         self._span_to_chain[id(span)] = record
         return span
@@ -135,6 +198,11 @@ class RecordingTracer(ITracer):
         if record is not None:
             record.completed = True
             record.output_summary = _summarize_output(output)
+            if record in self._chain_stack:
+                self._chain_stack.remove(record)
+            self._current_chain_type = (
+                self._chain_stack[-1].chain_type if self._chain_stack else None
+            )
         if self._delegate is None:
             return span
         return self._delegate.trace_chain_output(span, output)
@@ -150,10 +218,14 @@ class RecordingTracer(ITracer):
     ) -> Span:
         msg = kwargs.get("msg")
         notice = kwargs.get("notice")
+        self._record_untraced_tool_results(msg)
         duplicate_count = _count_duplicate_tool_results(msg)
         had_nudge = bool(notice) or (
             isinstance(msg, str) and msg.startswith(_NO_TOOL_NUDGE_PREFIX)
         )
+        for tc in response.tool_calls:
+            if tc.id:
+                self._pending_tool_calls[tc.id] = (tc, self._current_chain_type)
         self.llm_calls.append(
             LLMCallRecord(
                 model=model,
@@ -163,6 +235,7 @@ class RecordingTracer(ITracer):
                 latency_ms=_elapsed_ms(start_time),
                 had_nudge=had_nudge,
                 duplicate_tool_calls=duplicate_count,
+                is_sub_inference=in_sub_inference.get(),
                 tool_call_names=[tc.name for tc in response.tool_calls],
             )
         )
@@ -176,6 +249,34 @@ class RecordingTracer(ITracer):
             **kwargs,
         )
 
+    def _record_untraced_tool_results(self, msg: Any) -> None:
+        """Capture tool errors rejected before ``@trace_tool`` (e.g. invalid params/duplicates)."""
+        if not isinstance(msg, list):
+            return
+        for item in msg:
+            if not isinstance(item, ToolResultDTO):
+                continue
+            call_id = item.tool_call_id or ""
+            if call_id and call_id in self._recorded_tool_call_ids:
+                continue
+            if item.success:
+                continue
+            orig_pair = self._pending_tool_calls.get(call_id)
+            orig_call = orig_pair[0] if orig_pair else None
+            orig_chain = orig_pair[1] if orig_pair else self._current_chain_type
+            self.tool_calls.append(
+                ToolCallRecord(
+                    name=item.name,
+                    success=False,
+                    error_message=item.error_message,
+                    latency_ms=0.0,
+                    parameters=dict(orig_call.parameters) if orig_call else {},
+                    chain_type=orig_chain,
+                )
+            )
+            if call_id:
+                self._recorded_tool_call_ids.add(call_id)
+
     @override
     def trace_tool(
         self, start_time: int, output: Any, *args: Any, **kwargs: Any
@@ -185,6 +286,13 @@ class RecordingTracer(ITracer):
         params = dict(tool_call.parameters) if tool_call is not None else {}
         success = output.success if isinstance(output, ToolResultDTO) else True
         error_msg = output.error_message if isinstance(output, ToolResultDTO) else None
+        call_id = (
+            (output.tool_call_id if isinstance(output, ToolResultDTO) else None)
+            or (tool_call.id if tool_call is not None else None)
+            or ""
+        )
+        if call_id:
+            self._recorded_tool_call_ids.add(call_id)
         self.tool_calls.append(
             ToolCallRecord(
                 name=name,
@@ -206,10 +314,13 @@ class RecordingTracer(ITracer):
         input_tokens = sum(c.input_tokens for c in self.llm_calls)
         output_tokens = sum(c.output_tokens for c in self.llm_calls)
         plan_calls = sum(1 for t in self.terraform_calls if t.operation == "plan")
+        agent_turns = sum(1 for c in self.llm_calls if not c.is_sub_inference)
+        sub_turns = sum(1 for c in self.llm_calls if c.is_sub_inference)
         return TrajectorySummary(
             converged=converged,
             validation_iterations=plan_calls,
-            llm_turns=len(self.llm_calls),
+            llm_turns=agent_turns,
+            sub_llm_turns=sub_turns,
             tool_calls_total=len(self.tool_calls),
             tool_errors=sum(1 for t in self.tool_calls if not t.success),
             duplicate_tool_calls=sum(c.duplicate_tool_calls for c in self.llm_calls),

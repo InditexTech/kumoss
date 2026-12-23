@@ -15,11 +15,16 @@ context:
   operation: generate
   providers:
     - provider: google
+      scope_id: "eval-demo-project"
   repo_fixture: gcp_minimal
 assertions:
   prompt_compositor:
     must_include_templates:
       - storage_bucket
+    optional_templates:
+      - cloud_kms
+      - project
+      - service_account
     must_exclude_templates:
       - spanner
       - gke_standard

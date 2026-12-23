@@ -13,12 +13,13 @@ Docker.
 
 from __future__ import annotations
 
+import asyncio
 import os
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Generator
-from contextlib import contextmanager
+from collections.abc import AsyncGenerator, Generator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -108,6 +109,38 @@ class WorkspaceFixtureBuilder:
         finally:
             if not self._keep_workspaces and scenario_dir.exists():
                 shutil.rmtree(scenario_dir, ignore_errors=True)
+
+    @asynccontextmanager
+    async def build_async(
+        self, scenario: ScenarioSpec
+    ) -> AsyncGenerator[MaterializedWorkspace]:
+        """Async variant of ``build`` offloading blocking git/filesystem I/O to a worker thread."""
+        safe_id = scenario.id.replace("/", "_")
+        scenario_dir = self._base_dir / self._run_id / safe_id
+        origin_dir = scenario_dir / "origin.git"
+        repo_dir = scenario_dir / "repo"
+        branch_name = f"eval/{safe_id}"
+
+        def _setup() -> None:
+            if scenario_dir.exists():
+                shutil.rmtree(scenario_dir)
+            scenario_dir.mkdir(parents=True, exist_ok=True)
+            self._init_git_repos(scenario, origin_dir, repo_dir, branch_name)
+
+        def _teardown() -> None:
+            if not self._keep_workspaces and scenario_dir.exists():
+                shutil.rmtree(scenario_dir, ignore_errors=True)
+
+        try:
+            await asyncio.to_thread(_setup)
+            yield MaterializedWorkspace(
+                scenario_dir=scenario_dir,
+                origin_dir=origin_dir,
+                repo_dir=repo_dir,
+                branch_name=branch_name,
+            )
+        finally:
+            await asyncio.to_thread(_teardown)
 
     def _init_git_repos(
         self,

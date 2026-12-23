@@ -16,12 +16,20 @@ context:
   operation: generate
   providers:
     - provider: azurerm
+      scope_id: "00000000-0000-0000-0000-000000000000"
   repo_fixture: azurerm_minimal
 assertions:
   prompt_compositor:
     must_include_templates:
       - storage_account
       - private_endpoint
+    optional_templates:
+      - private_dns_zone
+      - virtual_network
+      - subnet
+      - resource_group
+      - network_security_group
+      - diagnostic_setting
     must_exclude_templates:
       - aks_cluster
       - cosmosdb

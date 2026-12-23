@@ -19,7 +19,7 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
-from typing import override
+from typing import Any, final, override
 from uuid import UUID
 
 import hcl2
@@ -164,11 +164,11 @@ class IacValidateTerraform(ITerraform):
         workspace_path: Path,
         git: IGit,
         scopes: Sequence[ProviderScope],
-        backend: TerraformBackend,
+        backend: TerraformBackend | None = None,
     ) -> None:
         self._workspace_path: Path = workspace_path
         self._git: IGit = git
-        self._backend: TerraformBackend = backend
+        self._backend: TerraformBackend | None = backend
         scoped = [
             (SCOPE_BINDINGS[p.provider], p.scope_id)
             for p in scopes
@@ -305,8 +305,6 @@ class IacValidateTerraform(ITerraform):
     ) -> OperationResult | None:
         if self._initialized:
             return None
-        if system_config.storage.state_bucket:
-            self._backend.apply(self._workspace_path)
         init_res = await self._run_op(
             client,
             init_op,
@@ -378,3 +376,41 @@ def _problem_text(error: Problem | Unset | None) -> str:
     if error.detail and error.detail is not UNSET:
         return f"{error.title}: {error.detail}"
     return error.title
+
+
+@final
+class RecordingTerraformProxy(ITerraform):
+    """Thin ``ITerraform`` proxy capturing ``plan_json`` from ``drift()`` calls."""
+
+    def __init__(self, inner: ITerraform) -> None:
+        self._inner: ITerraform = inner
+        self.last_plan_json: dict[str, Any] | None = None
+
+    @override
+    async def plan(self, targets: list[str]) -> TerraformPlanDTO:
+        return await self._inner.plan(targets)
+
+    @override
+    async def drift(self, plan: PlanRef) -> TerraformDriftDTO:
+        res = await self._inner.drift(plan)
+        if res.plan_json is not None:
+            self.last_plan_json = res.plan_json
+        return res
+
+    @override
+    async def apply(self) -> TerraformApplyDTO:
+        return await self._inner.apply()
+
+    @override
+    async def state_resource_ids(self) -> TerraformDiscoveryDTO:
+        return await self._inner.state_resource_ids()
+
+    @override
+    async def scope_resource_ids(self, scope: ProviderScope) -> TerraformDiscoveryDTO:
+        return await self._inner.scope_resource_ids(scope)
+
+    @override
+    async def import_resource(
+        self, address: str, resource_id: str
+    ) -> TerraformImportResourceDTO:
+        return await self._inner.import_resource(address, resource_id)

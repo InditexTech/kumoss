@@ -13,8 +13,10 @@ the shared `/workspaces` volume, and Langfuse.
 == How the harness works
 
 Each evaluation run executes real Kumoss domain services inside an in-memory
-persistence shim. Evaluations do not write to PostgreSQL, Redis, or object
-storage.
+persistence shim. Evaluations do not write to PostgreSQL or Redis, suppress
+outbound notifications, and avoid object storage in `offline_hcl` and
+`iac_validate` modes (`iac_plan` uses an isolated per-scenario remote state
+key when `storage.terraform_state_bucket` is configured).
 
 * *Tier 1 (component evaluations)* test individual decision chains in
   isolation: `requests_filter`, `prompt_compositor`, `intent_checker` (with
@@ -47,10 +49,11 @@ Langfuse, also start `langfuse-web` and `langfuse-worker`:
 
 [source,bash]
 ----
-docker compose up -d
+docker compose up -d --build
 ----
 
-Choose one of two options to mount `core/evals/` inside the `core` container.
+Choose one of two options to mount `core/evals/` and `core/prompts/` inside
+the `core` container.
 
 === Option 1: Run a single command with `docker compose run`
 
@@ -60,6 +63,7 @@ Run any harness command without changing `docker-compose.override.yml`:
 ----
 docker compose run --rm --no-deps \
   -v "./core/evals:/usr/src/app/evals:ro" \
+  -v "./core/prompts:/usr/src/app/prompts:ro" \
   core python -m evals doctor
 ----
 
@@ -81,7 +85,9 @@ breaks outbound HTTPS trust.
 ====
 
 2. Uncomment the `volumes:` block under `services.core` in
-   `docker-compose.override.yml`:
+   `docker-compose.override.yml` (mounting `./core/prompts` ensures
+   `--prompts seed` picks up host prompt and Rego edits without rebuilding
+   `core`):
 +
 [source,yaml]
 ----
@@ -91,13 +97,14 @@ services:
     volumes:
       - ${KUMOSS_HOST_CA_DIR:-/usr/local/share/ca-certificates}:/usr/local/share/ca-certificates/host:ro
       - ./core/evals:/usr/src/app/evals:ro
+      - ./core/prompts:/usr/src/app/prompts:ro
 ----
 
-3. Recreate `core` to apply the mount:
+3. Recreate `core` to apply the mounts:
 +
 [source,bash]
 ----
-docker compose up -d core
+docker compose up -d --build core
 ----
 
 == Running evaluations
@@ -116,13 +123,14 @@ The `doctor` command checks these items:
 * Python 3.15 or newer
 * `git`, `rg`, and `opa` binaries on `PATH`
 * Write access to `/workspaces`
-* The `/v1/health` endpoint on the `iac` sidecar
+* The `/healthz` endpoint and bearer token authentication (`iac-sidecar:auth`)
+  on the `iac` sidecar
 * Langfuse health and authentication
 * API keys for the configured LLMs
 
 === 2. List and upload datasets
 
-List the available scenarios (16 Tier 1 and 7 Tier 2 in the baseline catalog):
+List the available Tier 1 and Tier 2 scenarios:
 
 [source,bash]
 ----
@@ -151,7 +159,8 @@ docker compose exec core python -m evals run \
   --run-name tier1-seed-baseline
 ----
 
-To run completely offline without Langfuse, pass `--langfuse off`:
+To run without Langfuse and stub external `web_search` and `terraform_docs`
+calls deterministically, pass `--langfuse off --offline-tools`:
 
 [source,bash]
 ----
@@ -159,7 +168,8 @@ docker compose exec core python -m evals run \
   --tier tier1 \
   --tag smoke \
   --prompts seed \
-  --langfuse off
+  --langfuse off \
+  --offline-tools
 ----
 
 === 4. Run Tier 2 generation, self-repair, and end-to-end evaluations
@@ -191,6 +201,8 @@ docker compose exec core python -m evals run \
 Add these optional flags to `run`:
 
 * `--no-judge` to skip LLM judge evaluation.
+* `--offline-tools` to stub `web_search` and `terraform_docs` without network
+  or summarizer LLM calls.
 * `--keep-workspaces` to keep generated files in
   `/workspaces/_evals/<run_name>/<scenario_id>/repo`.
 * `--output-json /workspaces/_evals/report.json` to save the JSON report.
@@ -380,15 +392,15 @@ alternative to `branch_files`.
 |`string` or `null`
 |`null`
 |Human-readable Terraform plan text for `intent_checker` and
-`report_generator`. Provide a file path in `core/evals/fixtures/plans/` or an
-inline string.
+`report_generator`. Provide a filename relative to `core/evals/fixtures/plans/`
+(for example, `aws_s3_clean.txt`) or an inline string.
 
 |`plan_json_fixture` or `plan_json`
 |`string`, object, or `null`
 |`null`
 |A parsed `terraform show -json` payload for `OpaPolicyEngine` and
-`PlanDiffEvaluator`. Provide a file path in `core/evals/fixtures/plans/` or an
-inline object.
+`PlanDiffEvaluator`. Provide a filename relative to `core/evals/fixtures/plans/`
+(for example, `aws_s3_clean.json`) or an inline object.
 
 |`selected_resources`
 |`list[string]`
@@ -465,7 +477,7 @@ even when `assertions.trajectory` is omitted.
 |`expected_explanation_substrings: []`
 
 |`prompt_compositor`
-|`must_include_templates`, `must_exclude_templates`,
+|`must_include_templates`, `optional_templates`, `must_exclude_templates`,
 `must_include_abbreviations`, `min_recall` (`0.0–1.0`), `min_precision`
 (`0.0–1.0`)
 |`min_recall: 1.0`, `min_precision: 0.0`, all lists `[]`
@@ -489,8 +501,9 @@ even when `assertions.trajectory` is omitted.
 |All scalars `null`, `must_mention_exception_substrings: []`
 
 |`hcl`
-|`must_parse_all_tf`, `required_resources` (`[{type, name?, attributes?}]`
-supporting exact matches, `glob:<pattern>`, or `*` wildcards),
+|`must_parse_all_tf`, `required_resources` (`[{type, name?, attributes?}]`;
+`name` supports `fnmatch` globs and attribute values support exact matches or
+`glob:<pattern>`),
 `required_variables`, `required_outputs`, `required_patterns` (regex),
 `forbidden_patterns` (regex)
 |`must_parse_all_tf: true`, all lists `[]`
@@ -521,7 +534,7 @@ supporting exact matches, `glob:<pattern>`, or `*` wildcards),
 `[[list_dir, read_file]]`), `max_calls_per_tool`, `max_errors_per_tool`,
 `expected_calls` (`[{name, chain?, parameters?, must_succeed?}]`), and
 `forbidden_calls` (`[{name, chain?, parameters?}]`). Parameter values support
-exact matches, `glob:<pattern>`, `*` wildcards, and `regex:<pattern>`.
+exact matches, `glob:<pattern>`, and `regex:<pattern>`.
 |`chain: null` (all chains), all lists `[]`, all maps `{}`. In
 `expected_calls`, `must_succeed` defaults to `true`. `forbidden_calls` matches
 both succeeded and failed calls.
@@ -648,7 +661,7 @@ advisory criterion:
 #
 # SPDX-License-Identifier: Apache-2.0
 
-id: t2-gv-azurerm-storage-account
+id: t2-gv-azurerm-storage-strict-tools
 name: Generate compliant Azure Storage Account following CAF naming and HTTPS rules
 tier: tier2
 target: generate_validate
@@ -660,6 +673,7 @@ context:
   operation: generate
   providers:
     - provider: azurerm
+      scope_id: "00000000-0000-0000-0000-000000000000"
   repo_fixture: azurerm_minimal
   terraform_mode: iac_validate
   max_validation_iteration: 3
@@ -685,7 +699,7 @@ assertions:
     must_not_call:
       - delete_file
     required_order:
-      - [read_file, write_to_file]
+      - [read_file, replace_in_file]
     max_errors_per_tool:
       read_file: 0
     expected_calls:
@@ -792,13 +806,14 @@ the harness opens one root span (`Eval - <scenario_id>`) with tags `eval`,
 baggage to every child span:
 
 * `Chain - *` agent spans (`REQUESTS_FILTER`, `PROMPT_COMPOSITOR`,
+  `TASK_SPLITTER`, `FILTER_RECONCILIATION`, `FILTER_DRIFT_EXCEPTIONS`,
   `IAC_GENERATOR`, `TARGET_GENERATOR`, `INTENT_CHECKER`, and
   `REPORT_GENERATOR`).
 * `Async Inference` generation spans with full prompts, token usage, and cost.
 * `Tool call - *` observations, with failed tool calls marked as `ERROR`.
 * `Terraform plan - True` or `False` and `Terraform drift - True` or `False`
   evaluator spans.
-* The `LLMJudgeEvaluator` chain and `submit_eval_verdict` verdict when the
+* The `Chain - LLM_JUDGE` span and `submit_eval_verdict` verdict when the
   judge is active.
 
 === Filtering by scores

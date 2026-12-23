@@ -52,15 +52,18 @@ services:
     <<: *host-ca
     # --- Evaluation harness (optional) -------------------------------
     # core/evals is excluded from the built image so release images stay
-    # unchanged. Uncomment `volumes:` below to mount it into the running
-    # core container for `docker compose exec core python -m evals ...`
+    # unchanged. Uncomment `volumes:` below to mount core/evals and
+    # core/prompts (so `--prompts seed` reflects host seed edits without
+    # rebuilding core) into the running core container for
+    # `docker compose exec core python -m evals ...`
     # (or run ad-hoc without editing this file via:
-    # `docker compose run --rm --no-deps -v "./core/evals:/usr/src/app/evals:ro" core python -m evals ...`).
+    # `docker compose run --rm --no-deps -v "./core/evals:/usr/src/app/evals:ro" -v "./core/prompts:/usr/src/app/prompts:ro" core python -m evals ...`).
     # Keep the KUMOSS_HOST_CA_DIR line when behind a TLS-inspecting proxy,
     # because defining `volumes:` here replaces the list from `*host-ca`.
     # volumes:
     #   - ${KUMOSS_HOST_CA_DIR:-/usr/local/share/ca-certificates}:/usr/local/share/ca-certificates/host:ro
     #   - ./core/evals:/usr/src/app/evals:ro
+    #   - ./core/prompts:/usr/src/app/prompts:ro
   # Answers the core's web searches, reaching the engines over HTTPS.
   searxng:
     <<: *host-ca

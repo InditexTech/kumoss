@@ -10,16 +10,20 @@ from dataclasses import dataclass
 
 import evals  # noqa: F401 - ensures bootstrap env defaults
 from evals.harness.otel_bridge import scenario_trace_context
-from evals.harness.recording_tracer import RecordingTracer
+from evals.harness.recording_tracer import RecordingTracer, SubInferenceLLMWrapper
 from evals.models import ScenarioSpec
-from opentelemetry.trace import INVALID_SPAN
+from opentelemetry.trace import INVALID_SPAN, Span
 from src.domains.dto import (
     LLMMetadata,
     LLMResponseDTO,
     PromptTemplateDTO,
     ToolCallDTO,
+    ToolDefinitionDTO,
     ToolResultDTO,
 )
+from src.domains.entities.history import History
+from src.domains.interfaces.llm_interface import ILLMProvider
+from src.domains.services.tracer_service import TracerService, trace_llm
 from src.shared.constants import PromptsLibrary
 
 
@@ -37,7 +41,8 @@ class TestRecordingTracer(unittest.TestCase):
             prompt=PromptTemplateDTO(type=PromptsLibrary.IAC_GENERATOR, prompt="sys"),
             query="Create S3",
         )
-        self.assertIs(span1, INVALID_SPAN)
+        self.assertIsInstance(span1, Span)
+        self.assertIsNot(span1, INVALID_SPAN)
 
         now_ns = time.time_ns()
         response1 = LLMResponseDTO(
@@ -127,8 +132,9 @@ class TestRecordingTracer(unittest.TestCase):
         self.assertTrue(summary.converged)
         self.assertEqual(summary.validation_iterations, 2)
         self.assertEqual(summary.llm_turns, 2)
-        self.assertEqual(summary.tool_calls_total, 1)
-        self.assertEqual(summary.tool_errors, 1)
+        # 1 traced tool error + 1 untraced duplicate ToolResultDTO captured from msg
+        self.assertEqual(summary.tool_calls_total, 2)
+        self.assertEqual(summary.tool_errors, 2)
         self.assertEqual(summary.duplicate_tool_calls, 1)
         self.assertEqual(summary.nudges_triggered, 1)
         self.assertEqual(summary.input_tokens, 250)
@@ -136,6 +142,58 @@ class TestRecordingTracer(unittest.TestCase):
         self.assertEqual(summary.total_tokens, 340)
         self.assertEqual(summary.chains_started, 2)
         self.assertEqual(summary.chains_completed, 1)
+        self.assertTrue(tracer.chains[0].completed)
+        self.assertFalse(tracer.chains[1].completed)
+
+    def test_sub_inference_wrapper_excludes_summarizer_turns_from_llm_turns(
+        self,
+    ) -> None:
+        import asyncio
+        from typing import override
+
+        class _DummyLLM(ILLMProvider):
+            def __init__(self) -> None:
+                self._last_invocation_params: dict[str, object] | None = {}
+
+            @property
+            def model(self) -> str:
+                return "mock/small"
+
+            @trace_llm
+            @override
+            async def inference(
+                self,
+                msg: str | list[ToolResultDTO],
+                system_prompt: str | None = None,
+                tools: list[ToolDefinitionDTO] | None = None,
+                history: History | None = None,
+                thinking: bool = False,
+                notice: str | None = None,
+            ) -> LLMResponseDTO:
+                _ = (msg, system_prompt, tools, history, thinking, notice)
+                return LLMResponseDTO(
+                    text="summary",
+                    metadata=LLMMetadata(
+                        input_tokens=30,
+                        output_tokens=10,
+                        finish_reason="end_turn",
+                        model="mock/small",
+                    ),
+                    tool_calls=[],
+                )
+
+        tracer = RecordingTracer(delegate=None)
+        wrapped = SubInferenceLLMWrapper(_DummyLLM())
+        token = TracerService.set_current_tracer(tracer)
+        try:
+            _ = asyncio.run(wrapped.inference("summarize page"))
+        finally:
+            TracerService.reset_current_tracer(token)
+
+        summary = tracer.summarize(converged=True, total_latency_ms=10.0)
+        self.assertEqual(summary.llm_turns, 0)
+        self.assertEqual(summary.sub_llm_turns, 1)
+        self.assertEqual(summary.total_tokens, 40)
 
     def test_otel_bridge_disabled_yields_noop_handle(self) -> None:
         spec = ScenarioSpec.model_validate(
@@ -145,6 +203,9 @@ class TestRecordingTracer(unittest.TestCase):
                 "tier": "tier1",
                 "target": "requests_filter",
                 "query": "hello",
+                "assertions": {
+                    "requests_filter": {"expected_accepted": False},
+                },
             }
         )
         with scenario_trace_context(

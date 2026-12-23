@@ -9,8 +9,6 @@ from __future__ import annotations
 import fnmatch
 from typing import Any, cast, override
 
-from deepdiff import DeepDiff
-
 from evals.evaluators.base import BaseEvaluator, EvaluationArtifacts
 from evals.models import EvalScore, PlanResourceChangeAssertion
 
@@ -109,25 +107,7 @@ class PlanDiffEvaluator(BaseEvaluator):
             )
 
         if assertion.expected_plan_subset is not None:
-            diff = DeepDiff(
-                assertion.expected_plan_subset,
-                plan_json,
-                ignore_order=True,
-                cutoff_distance_for_pairs=1.0,
-            )
-            # Only mismatches on keys declared in expected_plan_subset matter
-            blocking_diff = {
-                k: v
-                for k, v in diff.items()
-                if k
-                in {
-                    "values_changed",
-                    "type_changes",
-                    "dictionary_item_removed",
-                    "iterable_item_removed",
-                }
-            }
-            subset_ok = not blocking_diff
+            subset_ok = _is_subset(assertion.expected_plan_subset, plan_json)
             scores.append(
                 EvalScore(
                     name="plan_subset_match",
@@ -137,7 +117,9 @@ class PlanDiffEvaluator(BaseEvaluator):
                     comment=(
                         "Expected plan JSON subset matched"
                         if subset_ok
-                        else f"Plan subset diff: {blocking_diff}"
+                        else _describe_subset_mismatch(
+                            assertion.expected_plan_subset, plan_json
+                        )
                     ),
                     evaluator=self.name,
                 )
@@ -164,9 +146,72 @@ def _matches_plan_change(
             after = change_obj.get("after") or {}
             if not isinstance(after, dict):
                 continue
-            subset_actual = {k: after.get(k) for k in req.after_subset}
-            diff = DeepDiff(req.after_subset, subset_actual, ignore_order=True)
-            if diff:
+            if not _is_subset(req.after_subset, after):
                 continue
         return True
     return False
+
+
+def _is_subset(expected: Any, actual: Any) -> bool:
+    """Return True when ``expected`` recursively matches a subset of ``actual``."""
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict):
+            return False
+        actual_map = cast(dict[str, Any], actual)
+        for key, exp_val in cast(dict[str, Any], expected).items():
+            if key not in actual_map:
+                return False
+            if not _is_subset(exp_val, actual_map[key]):
+                return False
+        return True
+
+    if isinstance(expected, list):
+        if not isinstance(actual, list):
+            return False
+        exp_list = cast(list[Any], expected)
+        act_list = cast(list[Any], actual)
+        if len(exp_list) > len(act_list):
+            return False
+        used: set[int] = set()
+
+        def _match_idx(exp_i: int) -> bool:
+            if exp_i == len(exp_list):
+                return True
+            for act_j, act_val in enumerate(act_list):
+                if act_j in used:
+                    continue
+                if _is_subset(exp_list[exp_i], act_val):
+                    used.add(act_j)
+                    if _match_idx(exp_i + 1):
+                        return True
+                    used.remove(act_j)
+            return False
+
+        return _match_idx(0)
+
+    if isinstance(expected, str) and expected.startswith("glob:"):
+        return fnmatch.fnmatch(str(cast(object, actual)), expected.removeprefix("glob:"))
+
+    return actual == expected
+
+
+def _describe_subset_mismatch(
+    expected: Any, actual: Any, path: str = "root"
+) -> str:
+    actual_type = type(cast(object, actual)).__name__
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict):
+            return f"Plan subset mismatch at {path}: expected dict, got {actual_type}"
+        actual_map = cast(dict[str, Any], actual)
+        for key, exp_val in cast(dict[str, Any], expected).items():
+            if key not in actual_map:
+                return f"Plan subset mismatch at {path}.{key}: key missing"
+            if not _is_subset(exp_val, actual_map[key]):
+                return _describe_subset_mismatch(
+                    exp_val, actual_map[key], f"{path}.{key}"
+                )
+    if isinstance(expected, list):
+        if not isinstance(actual, list):
+            return f"Plan subset mismatch at {path}: expected list, got {actual_type}"
+        return f"Plan subset mismatch at {path}: expected items not satisfied by actual list"
+    return f"Plan subset mismatch at {path}: expected {expected!r}, got {actual!r}"

@@ -83,17 +83,51 @@ def prompt_source_override(
             transport=mem.as_httpx_transport(),
         )
         delegate = _PromptFetcher(prompts_client)
+        fetch_cache: dict[tuple[str, str, str, Any], str] = {}
+        versioned_cache: dict[tuple[str, str, str, Any], tuple[str, str]] = {}
+        desc_cache: dict[tuple[str, str, Any], dict[str, str | None]] = {}
+
+        async def _cached_seed_fetch(
+            prompt_name: str, scope: str, type: PromptType, tag: Any
+        ) -> str:
+            key = (prompt_name, scope, type, tag)
+            if key not in fetch_cache:
+                fetch_cache[key] = await delegate.fetch(
+                    prompt_name=prompt_name, scope=scope, type=type, tag=tag
+                )
+            return fetch_cache[key]
+
+        async def _cached_seed_fetch_versioned(
+            prompt_name: str, scope: str, type: PromptType, tag: Any
+        ) -> tuple[str, str]:
+            key = (prompt_name, scope, type, tag)
+            if key not in versioned_cache:
+                versioned_cache[key] = await delegate.fetch_versioned(
+                    prompt_name=prompt_name, scope=scope, type=type, tag=tag
+                )
+            return versioned_cache[key]
+
+        async def _cached_seed_descriptions(
+            scope: str, type: PromptType, tag: Any
+        ) -> dict[str, str | None]:
+            key = (scope, type, tag)
+            if key not in desc_cache:
+                desc_cache[key] = await delegate.descriptions(
+                    scope=scope, type=type, tag=tag
+                )
+            return dict(desc_cache[key])
+
         with (
-            patch.object(remote_fetcher, "fetch", side_effect=delegate.fetch),
+            patch.object(remote_fetcher, "fetch", side_effect=_cached_seed_fetch),
             patch.object(
                 remote_fetcher,
                 "fetch_versioned",
-                side_effect=delegate.fetch_versioned,
+                side_effect=_cached_seed_fetch_versioned,
             ),
             patch.object(
                 remote_fetcher,
                 "descriptions",
-                side_effect=delegate.descriptions,
+                side_effect=_cached_seed_descriptions,
             ),
         ):
             yield
@@ -108,6 +142,9 @@ def prompt_source_override(
         raise ValueError("Prompt source 'langfuse:<label>' requires a non-empty label")
 
     delegate = _PromptFetcher(langfuse_prompts or default_client())
+    lf_fetch_cache: dict[tuple[str, str, str], str] = {}
+    lf_versioned_cache: dict[tuple[str, str, str], tuple[str, str]] = {}
+    lf_desc_cache: dict[tuple[str, str], dict[str, str | None]] = {}
 
     async def _fetch(
         prompt_name: str,
@@ -116,12 +153,15 @@ def prompt_source_override(
         tag: Any,
     ) -> str:
         _ = tag
-        return await delegate.fetch(
-            prompt_name=prompt_name,
-            scope=scope,
-            type=type,
-            tag=override_label,  # type: ignore[arg-type]
-        )
+        key = (prompt_name, scope, type)
+        if key not in lf_fetch_cache:
+            lf_fetch_cache[key] = await delegate.fetch(
+                prompt_name=prompt_name,
+                scope=scope,
+                type=type,
+                tag=override_label,  # type: ignore[arg-type]
+            )
+        return lf_fetch_cache[key]
 
     async def _fetch_versioned(
         prompt_name: str,
@@ -130,12 +170,15 @@ def prompt_source_override(
         tag: Any,
     ) -> tuple[str, str]:
         _ = tag
-        return await delegate.fetch_versioned(
-            prompt_name=prompt_name,
-            scope=scope,
-            type=type,
-            tag=override_label,  # type: ignore[arg-type]
-        )
+        key = (prompt_name, scope, type)
+        if key not in lf_versioned_cache:
+            lf_versioned_cache[key] = await delegate.fetch_versioned(
+                prompt_name=prompt_name,
+                scope=scope,
+                type=type,
+                tag=override_label,  # type: ignore[arg-type]
+            )
+        return lf_versioned_cache[key]
 
     async def _descriptions(
         scope: str,
@@ -143,11 +186,14 @@ def prompt_source_override(
         tag: Any,
     ) -> dict[str, str | None]:
         _ = tag
-        return await delegate.descriptions(
-            scope=scope,
-            type=type,
-            tag=override_label,  # type: ignore[arg-type]
-        )
+        key = (scope, type)
+        if key not in lf_desc_cache:
+            lf_desc_cache[key] = await delegate.descriptions(
+                scope=scope,
+                type=type,
+                tag=override_label,  # type: ignore[arg-type]
+            )
+        return dict(lf_desc_cache[key])
 
     with (
         patch.object(remote_fetcher, "fetch", side_effect=_fetch),

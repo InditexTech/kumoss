@@ -420,3 +420,173 @@ class TestDeterministicEvaluators(unittest.IsolatedAsyncioTestCase):
 
             crud_scores = await CrudOutcomeEvaluator().evaluate(artifacts)
             self.assertTrue(all(s.passed for s in crud_scores))
+
+    async def test_plan_diff_nested_subset_and_opa_negative_score_value(self) -> None:
+        spec = ScenarioSpec.model_validate(
+            {
+                "id": "t2-nested-subset",
+                "name": "Nested subset & negative OPA",
+                "tier": "tier2",
+                "target": "crud_end_to_end",
+                "query": "Create S3 bucket",
+                "context": {"providers": [{"provider": "aws", "scope_id": "123456789012"}]},
+                "assertions": {
+                    "plan_diff": {
+                        "required_changes": [
+                            {
+                                "type": "aws_s3_bucket",
+                                "actions": ["create"],
+                                "after_subset": {"tags": {"Environment": "dev"}},
+                            }
+                        ],
+                        "expected_plan_subset": {
+                            "resource_changes": [{"type": "aws_s3_bucket"}]
+                        },
+                    },
+                    "opa": {
+                        "expected_passed": False,
+                        "must_flag_rules": ["aws_s3_public_access"],
+                    },
+                },
+            }
+        )
+        plan_json = {
+            "format_version": "1.2",
+            "resource_changes": [
+                {
+                    "address": "aws_s3_bucket.app",
+                    "type": "aws_s3_bucket",
+                    "change": {
+                        "actions": ["create"],
+                        "after": {
+                            "bucket": "orders-dev",
+                            "tags": {"Environment": "dev", "ManagedBy": "terraform"},
+                        },
+                    },
+                },
+                {
+                    "address": "aws_s3_bucket_versioning.app",
+                    "type": "aws_s3_bucket_versioning",
+                    "change": {"actions": ["create"], "after": {}},
+                },
+            ],
+        }
+        artifacts = EvaluationArtifacts(
+            scenario=spec, trajectory=TrajectorySummary(), plan_json=plan_json
+        )
+        plan_scores = await PlanDiffEvaluator().evaluate(artifacts)
+        self.assertTrue(all(s.passed for s in plan_scores))
+
+        fake_engine = AsyncMock()
+        fake_engine.evaluate.return_value = PolicyDecision(
+            violations=[
+                ComplianceViolation(
+                    rule_id="aws_s3_public_access",
+                    severity="error",
+                    resource="aws_s3_bucket_public_access_block.app",
+                    message="Public access enabled",
+                    source="opa",
+                )
+            ],
+            checked_rules=["aws_s3_public_access"],
+            revisions=["aws/policies/compliance@1"],
+        )
+        opa_scores = await OpaPolicyEvaluator(policy_engine=fake_engine).evaluate(artifacts)
+        by_name = {s.name: s for s in opa_scores}
+        self.assertTrue(by_name["opa_policy_passed"].passed)
+        self.assertEqual(by_name["opa_policy_passed"].value, 1.0)
+
+    async def test_prompt_compositor_optional_templates_and_strict_abbreviations(
+        self,
+    ) -> None:
+        ev = Tier1Evaluator()
+        pc_spec = ScenarioSpec.model_validate(
+            {
+                "id": "pc-opt",
+                "name": "PC optional",
+                "tier": "tier1",
+                "target": "prompt_compositor",
+                "query": "Create Azure storage account with private endpoint",
+                "assertions": {
+                    "prompt_compositor": {
+                        "must_include_templates": ["storage_account", "private_endpoint"],
+                        "optional_templates": [
+                            "private_dns_zone",
+                            "virtual_network",
+                            "subnet",
+                            "resource_group",
+                        ],
+                        "must_include_abbreviations": ["st", "pep"],
+                        "min_recall": 1.0,
+                        "min_precision": 0.5,
+                    }
+                },
+            }
+        )
+        # Optional templates must not drag precision below min_precision
+        ok_scores = await ev.evaluate(
+            EvaluationArtifacts(
+                scenario=pc_spec,
+                trajectory=TrajectorySummary(),
+                tier1_output=Conventions(
+                    templates=[
+                        "storage_account",
+                        "private_endpoint",
+                        "private_dns_zone",
+                        "virtual_network",
+                        "subnet",
+                        "resource_group",
+                    ],
+                    abbreviations=["st - storage account", "pep"],
+                ),
+            )
+        )
+        self.assertTrue(all(s.passed for s in ok_scores))
+
+        # Empty string or single-letter prefix must NOT satisfy "st" / "pep"
+        bad_abbr_scores = await ev.evaluate(
+            EvaluationArtifacts(
+                scenario=pc_spec,
+                trajectory=TrajectorySummary(),
+                tier1_output=Conventions(
+                    templates=["storage_account", "private_endpoint"],
+                    abbreviations=["", "s", "bastion"],
+                ),
+            )
+        )
+        by_name = {s.name: s for s in bad_abbr_scores}
+        self.assertFalse(by_name["compositor_abbreviations"].passed)
+
+    async def test_hcl_literal_asterisk_requires_explicit_glob_prefix(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_dir = Path(tmp)
+            (repo_dir / "main.tf").write_text(
+                'resource "aws_iam_policy" "p" {\n  name = "readonly"\n}\n',
+                encoding="utf-8",
+            )
+            spec = ScenarioSpec.model_validate(
+                {
+                    "id": "hcl-lit-star",
+                    "name": "Literal star",
+                    "tier": "tier2",
+                    "target": "generate_validate",
+                    "query": "Create IAM policy",
+                    "assertions": {
+                        "hcl": {
+                            "required_resources": [
+                                {
+                                    "type": "aws_iam_policy",
+                                    "attributes": {"name": "*"},
+                                }
+                            ]
+                        }
+                    },
+                }
+            )
+            scores = await HclAstEvaluator().evaluate(
+                EvaluationArtifacts(
+                    scenario=spec, trajectory=TrajectorySummary(), repo_dir=repo_dir
+                )
+            )
+            by_name = {s.name: s for s in scores}
+            self.assertFalse(by_name["hcl_required_resources"].passed)

@@ -17,6 +17,7 @@ context:
   operation: generate
   providers:
     - provider: aws
+      scope_id: "123456789012"
   repo_fixture: aws_minimal
   terraform_mode: iac_plan
   enable_compliance_checker: true

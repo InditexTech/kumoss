@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import subprocess
 import time
 from collections.abc import Sequence
@@ -16,6 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
 from opentelemetry.sdk.trace import TracerProvider
 from src.application.exceptions import RequestFilterException
 from src.domains.dto import ComplianceCheckReport, TerraformPlanDTO
@@ -32,6 +34,7 @@ from evals.evaluators import (
     CrudOutcomeEvaluator,
     EvaluationArtifacts,
     HclAstEvaluator,
+    LLMJudgeEvaluator,
     OpaPolicyEvaluator,
     PlanDiffEvaluator,
     Tier1Evaluator,
@@ -39,7 +42,12 @@ from evals.evaluators import (
     TrajectoryEvaluator,
 )
 from evals.factory import EvalAppFactory, EvalRunConfig, EvalServiceBundle
-from evals.harness.db_shim import InMemoryDatabaseShim, orchestration_override
+from evals.harness.db_shim import (
+    InMemoryDatabaseShim,
+    InMemoryObjectStorage,
+    install_orchestration_proxy,
+    orchestration_override,
+)
 from evals.harness.langfuse_client import LangfuseEvalClient
 from evals.harness.otel_bridge import (
     eval_telemetry_provider,
@@ -93,6 +101,8 @@ async def sync_scenarios_to_langfuse(
         grouped.setdefault(spec.dataset_name(), []).append(spec)
 
     synced: dict[str, SyncedDataset] = {}
+    item_sem = asyncio.Semaphore(8)
+
     for dataset_name, items in sorted(grouped.items()):
         sample = items[0]
         dataset = await client.upsert_dataset(
@@ -101,21 +111,25 @@ async def sync_scenarios_to_langfuse(
             metadata={"tier": sample.tier, "target": sample.target},
         )
         dataset_id = str(dataset.get("id") or "")
-        for spec in items:
-            _ = await client.upsert_dataset_item(
-                dataset_name=dataset_name,
-                item_id=spec.dataset_item_id(),
-                input_payload=spec.dataset_input_payload(),
-                expected_output=spec.dataset_expected_output(),
-                metadata={
-                    "name": spec.name,
-                    "description": spec.description,
-                    "tier": spec.tier,
-                    "target": spec.target,
-                    "tags": spec.tags,
-                    "providers": [p.provider for p in spec.context.providers],
-                },
-            )
+
+        async def _upsert_item(spec: ScenarioSpec, ds_name: str = dataset_name) -> None:
+            async with item_sem:
+                _ = await client.upsert_dataset_item(
+                    dataset_name=ds_name,
+                    item_id=spec.dataset_item_id(),
+                    input_payload=spec.dataset_input_payload(),
+                    expected_output=spec.dataset_expected_output(),
+                    metadata={
+                        "name": spec.name,
+                        "description": spec.description,
+                        "tier": spec.tier,
+                        "target": spec.target,
+                        "tags": spec.tags,
+                        "providers": [p.provider for p in spec.context.providers],
+                    },
+                )
+
+        _ = await asyncio.gather(*(_upsert_item(spec) for spec in items))
         synced[dataset_name] = SyncedDataset(id=dataset_id, item_count=len(items))
     return synced
 
@@ -141,7 +155,6 @@ class EvalRunner:
         self._fixtures_dir: Path | None = fixtures_dir
         self._workspaces_base_dir: Path | None = workspaces_base_dir
         self._custom_evaluators: Sequence[BaseEvaluator] | None = evaluators
-        self._config_lock: asyncio.Lock = asyncio.Lock()
 
     async def run(self, scenarios: Sequence[ScenarioSpec]) -> RunReport:
         """Run all ``scenarios`` and return a structured ``RunReport``."""
@@ -169,13 +182,14 @@ class EvalRunner:
                     provider=self._otel_provider,
                 ),
                 prompt_source_override(self._config.prompt_source),
+                install_orchestration_proxy(),
                 db_shim,
             ):
 
                 async def _bounded(spec: ScenarioSpec) -> ScenarioResult:
                     async with semaphore:
                         ds = synced_datasets.get(spec.dataset_name())
-                        return await self._run_one(
+                        return await self._execute_isolated(
                             spec=spec,
                             run_name=run_name,
                             dataset_id=ds.id if ds else None,
@@ -231,44 +245,6 @@ class EvalRunner:
             return False, False, None
         return True, True, client
 
-    async def _run_one(
-        self,
-        *,
-        spec: ScenarioSpec,
-        run_name: str,
-        dataset_id: str | None,
-        builder: WorkspaceFixtureBuilder,
-        db_shim: InMemoryDatabaseShim,
-        langfuse_enabled: bool,
-        lf_client: LangfuseEvalClient | None,
-    ) -> ScenarioResult:
-        needs_config_override = (
-            spec.context.enable_compliance_checker is not None
-            or spec.context.max_validation_iteration is not None
-            or spec.context.block_on_high_impact is not None
-            or spec.target == "intent_checker"
-        )
-        if needs_config_override:
-            async with self._config_lock:
-                return await self._execute_isolated(
-                    spec=spec,
-                    run_name=run_name,
-                    dataset_id=dataset_id,
-                    builder=builder,
-                    db_shim=db_shim,
-                    langfuse_enabled=langfuse_enabled,
-                    lf_client=lf_client,
-                )
-        return await self._execute_isolated(
-            spec=spec,
-            run_name=run_name,
-            dataset_id=dataset_id,
-            builder=builder,
-            db_shim=db_shim,
-            langfuse_enabled=langfuse_enabled,
-            lf_client=lf_client,
-        )
-
     async def _execute_isolated(
         self,
         *,
@@ -290,127 +266,154 @@ class EvalRunner:
             "main_model": self._config.resolved_main_model,
             "small_model": self._config.resolved_small_model,
             "terraform_mode": self._factory.effective_terraform_mode(spec),
+            "offline_tools": self._config.offline_tools,
         }
 
-        with (
-            orchestration_override(
-                enable_compliance_checker=enable_cc,
-                max_validation_iteration=spec.context.max_validation_iteration,
-                block_on_high_impact=spec.context.block_on_high_impact,
-            ),
-            builder.build(spec) as ws,
+        with orchestration_override(
+            enable_compliance_checker=enable_cc,
+            max_validation_iteration=spec.context.max_validation_iteration,
+            block_on_high_impact=spec.context.block_on_high_impact,
         ):
-            bundle = self._factory.build_bundle(spec, ws.repo_dir, ws.branch_name)
-            delegate_tracer = (
-                LangfuseTracer(
-                    session_id=bundle.ctx.id,
-                    user_id=bundle.ctx.user_id,
-                    providers=bundle.ctx.provider_types,
-                    repo_uri=bundle.ctx.repo_uri,
-                    root_module_path=bundle.ctx.root_module_path,
-                    operation=bundle.ctx.operation,
-                    branch_name=bundle.ctx.branch_name,
+            async with builder.build_async(spec) as ws:
+                bundle = self._factory.build_bundle(spec, ws.repo_dir, ws.branch_name)
+                delegate_tracer = (
+                    LangfuseTracer(
+                        session_id=bundle.ctx.id,
+                        user_id=bundle.ctx.user_id,
+                        providers=bundle.ctx.provider_types,
+                        repo_uri=bundle.ctx.repo_uri,
+                        root_module_path=bundle.ctx.root_module_path,
+                        operation=bundle.ctx.operation,
+                        branch_name=bundle.ctx.branch_name,
+                    )
+                    if langfuse_enabled
+                    else None
                 )
-                if langfuse_enabled
-                else None
-            )
-            recording_tracer = RecordingTracer(delegate=delegate_tracer)
+                recording_tracer = RecordingTracer(delegate=delegate_tracer)
 
-            experiment_description = (
-                f"prompts={self._config.prompt_source}, "
-                + f"main={self._config.resolved_main_model}, "
-                + f"small={self._config.resolved_small_model}"
-            )
-            with scenario_trace_context(
-                spec,
-                session_id=str(bundle.ctx.id),
-                run_name=run_name,
-                experiment_id=f"{run_name}:{spec.dataset_name()}",
-                experiment_name=f"{run_name} ({spec.tier}/{spec.target})",
-                experiment_description=experiment_description,
-                dataset_id=dataset_id,
-                metadata=run_meta,
-                enabled=langfuse_enabled,
-            ) as trace_handle:
-                token = TracerService.set_current_tracer(recording_tracer)
-                converged = True
-                error_msg: str | None = None
-                tier1_output: Any = None
-                plan_text = ""
-                plan_json: dict[str, Any] | None = None
-                crud_blocked: bool | None = None
-                compliance_report: ComplianceCheckReport | None = None
-
-                try:
-                    outcome = await self._dispatch_target(spec, bundle, db_shim)
-                    converged = outcome["converged"]
-                    tier1_output = outcome.get("tier1_output")
-                    plan_text = outcome.get("plan_text", "")
-                    plan_json = outcome.get("plan_json")
-                    crud_blocked = outcome.get("crud_blocked")
-                    compliance_report = outcome.get("compliance_report")
-                    error_msg = outcome.get("error")
-                except Exception as exc:  # noqa: BLE001 - isolate per-scenario failures from the run
-                    converged = False
-                    error_msg = f"{type(exc).__name__}: {exc}"
-                    trace_handle.set_error(error_msg)
-                finally:
-                    # Keep the tracer active during judge evaluation (still nested under root_span)
-                    pass
-
-                total_latency_ms = (time.perf_counter() - start_perf) * 1000.0
-                trajectory = recording_tracer.summarize(
-                    converged=converged,
-                    total_latency_ms=total_latency_ms,
+                experiment_description = (
+                    f"prompts={self._config.prompt_source}, "
+                    + f"main={self._config.resolved_main_model}, "
+                    + f"small={self._config.resolved_small_model}"
                 )
-                git_diff = _git_diff_against_main(ws.repo_dir)
+                with scenario_trace_context(
+                    spec,
+                    session_id=str(bundle.ctx.id),
+                    run_name=run_name,
+                    experiment_id=f"{run_name}:{spec.dataset_name()}",
+                    experiment_name=f"{run_name} ({spec.tier}/{spec.target})",
+                    experiment_description=experiment_description,
+                    dataset_id=dataset_id,
+                    metadata=run_meta,
+                    enabled=langfuse_enabled,
+                ) as trace_handle:
+                    token = TracerService.set_current_tracer(recording_tracer)
+                    converged = True
+                    unhandled_exception = False
+                    error_msg: str | None = None
+                    tier1_output: Any = None
+                    plan_text = ""
+                    plan_json: dict[str, Any] | None = None
+                    crud_blocked: bool | None = None
+                    compliance_report: ComplianceCheckReport | None = None
 
-                artifacts = EvaluationArtifacts(
-                    scenario=spec,
-                    trajectory=trajectory,
-                    tool_calls=list(recording_tracer.tool_calls),
-                    repo_dir=ws.repo_dir,
-                    git_diff=git_diff,
-                    plan_text=plan_text,
-                    plan_json=plan_json,
-                    tier1_output=tier1_output,
-                    crud_blocked=crud_blocked,
-                    compliance_report=compliance_report,
-                    error=error_msg,
-                )
+                    try:
+                        outcome = await self._dispatch_target(spec, bundle, db_shim)
+                        converged = outcome["converged"]
+                        tier1_output = outcome.get("tier1_output")
+                        plan_text = outcome.get("plan_text", "")
+                        plan_json = outcome.get("plan_json")
+                        crud_blocked = outcome.get("crud_blocked")
+                        compliance_report = outcome.get("compliance_report")
+                        error_msg = outcome.get("error")
+                    except Exception as exc:  # noqa: BLE001 - isolate per-scenario failures from the run
+                        converged = False
+                        unhandled_exception = True
+                        error_msg = f"{type(exc).__name__}: {exc}"
+                        trace_handle.set_error(error_msg)
 
-                scores: list[EvalScore] = []
-                try:
-                    for evaluator in self._build_evaluators(spec):
-                        scores.extend(await evaluator.evaluate(artifacts))
-                finally:
-                    TracerService.reset_current_tracer(token)
+                    total_latency_ms = (time.perf_counter() - start_perf) * 1000.0
+                    trajectory = recording_tracer.summarize(
+                        converged=converged,
+                        total_latency_ms=total_latency_ms,
+                    )
+                    git_diff = await asyncio.to_thread(
+                        _git_diff_against_main, ws.repo_dir
+                    )
 
-                passed = error_msg is None and all(s.passed for s in scores)
-                if error_msg is not None and not any(
-                    s.name == "converged" and not s.passed for s in scores
-                ):
-                    passed = False
+                    artifacts = EvaluationArtifacts(
+                        scenario=spec,
+                        trajectory=trajectory,
+                        tool_calls=list(recording_tracer.tool_calls),
+                        repo_dir=ws.repo_dir,
+                        git_diff=git_diff,
+                        plan_text=plan_text,
+                        plan_json=plan_json,
+                        tier1_output=tier1_output,
+                        crud_blocked=crud_blocked,
+                        compliance_report=compliance_report,
+                        error=error_msg,
+                    )
 
-                trace_handle.set_output(
-                    {
-                        "passed": passed,
-                        "error": error_msg,
-                        "scores": [s.model_dump(mode="json") for s in scores],
-                    }
-                )
-                trace_id = trace_handle.trace_id
-                experiment_id = trace_handle.experiment_id
+                    scores: list[EvalScore] = []
+                    try:
+                        for evaluator in self._build_evaluators(spec):
+                            if (
+                                isinstance(evaluator, LLMJudgeEvaluator)
+                                and unhandled_exception
+                            ):
+                                scores.append(
+                                    EvalScore(
+                                        name="judge_skipped",
+                                        data_type="BOOLEAN",
+                                        value=0.0,
+                                        passed=False,
+                                        comment=f"Skipped LLM judge due to execution error: {error_msg}",
+                                        evaluator=evaluator.name,
+                                    )
+                                )
+                                continue
+                            scores.extend(await evaluator.evaluate(artifacts))
+                    finally:
+                        TracerService.reset_current_tracer(token)
+
+                    allows_non_convergence = (
+                        spec.assertions.trajectory is not None
+                        and not spec.assertions.trajectory.must_converge
+                    )
+                    passed = (
+                        (not unhandled_exception)
+                        and (error_msg is None or allows_non_convergence)
+                        and all(s.passed for s in scores)
+                    )
+
+                    trace_handle.set_output(
+                        {
+                            "passed": passed,
+                            "error": error_msg,
+                            "scores": [s.model_dump(mode="json") for s in scores],
+                        }
+                    )
+                    trace_id = trace_handle.trace_id
+                    experiment_id = trace_handle.experiment_id
 
         if langfuse_enabled and lf_client is not None and trace_id is not None:
-            await self._publish_scores_to_langfuse(
-                lf_client=lf_client,
-                spec=spec,
-                run_name=run_name,
-                trace_id=trace_id,
-                scores=scores,
-                passed=passed,
-            )
+            try:
+                await self._publish_scores_to_langfuse(
+                    lf_client=lf_client,
+                    spec=spec,
+                    run_name=run_name,
+                    trace_id=trace_id,
+                    scores=scores,
+                    passed=passed,
+                )
+            except httpx.HTTPError as exc:
+                logging.warning(
+                    "Failed to upload Langfuse scores for scenario %s: %s",
+                    spec.id,
+                    exc,
+                )
+                run_meta["score_upload_error"] = str(exc)
 
         return ScenarioResult(
             scenario_id=spec.id,
@@ -584,17 +587,12 @@ class EvalRunner:
 
             blocked = await db_shim.is_session_blocked(bundle.ctx.id)
             compliance_out = await _load_latest_compliance_report(
-                db_shim, bundle.storage
+                db_shim, bundle.storage, bundle.ctx.round_id
             )
-            plan_txt = await _load_latest_plan_text(db_shim, bundle.storage)
-            plan_json_out: dict[str, Any] | None = None
-            plan_path = bundle.workspace_svc.pinned_plan_path(bundle.ctx.id)
-            if (
-                plan_path is not None
-                and self._factory.effective_terraform_mode(spec) == "iac_plan"
-            ):
-                # Best-effort read if plan file exists on disk
-                plan_json_out = None
+            plan_txt = await _load_latest_plan_text(
+                db_shim, bundle.storage, bundle.ctx.round_id
+            )
+            plan_json_out = bundle.terraform_svc.last_plan_json
             return {
                 "converged": True,
                 "plan_text": plan_txt,
@@ -639,26 +637,51 @@ class EvalRunner:
         # Attach per-scenario scores to trace_id only: Langfuse v4 links traces
         # to experiments and dataset runs natively via langfuse.experiment.*
         # OTel attributes, and aggregates trace scores onto the experiment view.
-        await lf_client.create_score(
-            score_id=f"{run_name}:{spec.id}:overall_passed",
-            trace_id=trace_id,
-            name="overall_passed",
-            data_type="BOOLEAN",
-            value=1.0 if passed else 0.0,
-            comment="All scenario gates passed"
-            if passed
-            else "One or more gates failed",
-        )
-        for score in scores:
-            await lf_client.create_score(
-                score_id=f"{run_name}:{spec.id}:{score.name}",
-                trace_id=trace_id,
-                name=score.name,
-                data_type=score.data_type,
-                value=score.value,
-                string_value=score.string_value,
-                comment=score.comment,
-            )
+        sem = asyncio.Semaphore(5)
+
+        async def _upload_one(
+            *,
+            score_id: str,
+            name: str,
+            data_type: Any,
+            value: float | None = None,
+            string_value: str | None = None,
+            comment: str | None = None,
+        ) -> None:
+            async with sem:
+                await lf_client.create_score(
+                    score_id=score_id,
+                    trace_id=trace_id,
+                    name=name,
+                    data_type=data_type,
+                    value=value,
+                    string_value=string_value,
+                    comment=comment,
+                )
+
+        tasks = [
+            _upload_one(
+                score_id=f"{run_name}:{spec.id}:overall_passed",
+                name="overall_passed",
+                data_type="BOOLEAN",
+                value=1.0 if passed else 0.0,
+                comment="All scenario gates passed"
+                if passed
+                else "One or more gates failed",
+            ),
+            *(
+                _upload_one(
+                    score_id=f"{run_name}:{spec.id}:{score.name}",
+                    name=score.name,
+                    data_type=score.data_type,
+                    value=score.value,
+                    string_value=score.string_value,
+                    comment=score.comment,
+                )
+                for score in scores
+            ),
+        ]
+        _ = await asyncio.gather(*tasks)
 
 
 def _git_diff_against_main(repo_dir: Path) -> str:
@@ -680,21 +703,38 @@ def _git_diff_against_main(repo_dir: Path) -> str:
 
 async def _load_latest_compliance_report(
     db_shim: InMemoryDatabaseShim,
-    storage: Any,
+    storage: InMemoryObjectStorage,
+    round_id: int,
 ) -> ComplianceCheckReport | None:
-    if not db_shim.compliance_checks:
+    matching = [
+        c
+        for c in db_shim.compliance_checks
+        if c["round_id"] == round_id and c["uri"] in storage.objects
+    ]
+    if not matching:
         return None
-    uri = db_shim.compliance_checks[-1]["uri"]
+    uri = matching[-1]["uri"]
     raw = await storage.get(uri)
     return ComplianceCheckReport.model_validate_json(raw.decode("utf-8"))
 
 
 async def _load_latest_plan_text(
     db_shim: InMemoryDatabaseShim,
-    storage: Any,
+    storage: InMemoryObjectStorage,
+    round_id: int,
 ) -> str:
-    if not db_shim.terraform_plans:
+    matching = [
+        p
+        for p in db_shim.terraform_plans
+        if p["round_id"] == round_id and p["uri"] in storage.objects
+    ]
+    if not matching:
         return ""
-    uri = db_shim.terraform_plans[-1]["uri"]
-    raw = await storage.get(uri)
+    plan_only = [
+        p
+        for p in matching
+        if storage.objects[p["uri"]].metadata.get("type") == "plan"
+    ]
+    chosen = plan_only[-1] if plan_only else matching[-1]
+    raw = await storage.get(chosen["uri"])
     return raw.decode("utf-8", errors="replace")

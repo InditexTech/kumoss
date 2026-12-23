@@ -12,10 +12,11 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator, Generator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Self, override
+from typing import Any, Self, final, override
 from unittest.mock import patch
 from uuid import UUID
 
@@ -29,6 +30,7 @@ from src.domains.services.llm_service import LLMOrchestrationService
 from src.domains.services.session_service import SessionService
 from src.domains.services.template_service import TemplateOrchestrationService
 from src.domains.value_objects import Status
+from src.infrastructure.external.notification_service import NotificationServiceClient
 from src.shared.config import system_config
 from src.shared.constants import PanelRole, ReportType, SessionStatus
 
@@ -100,8 +102,13 @@ class InMemoryDatabaseShim:
         self.compliance_checks: list[dict[str, Any]] = []
         self.terraform_plans: list[dict[str, Any]] = []
         self.code_changes: list[dict[str, Any]] = []
+        self.notifications: list[dict[str, Any]] = []
         self._next_id: int = 0
         self._patches: list[Any] = []
+
+    async def _record_notify(self, **kwargs: Any) -> None:
+        self.notifications.append(dict(kwargs))
+        return None
 
     def _alloc_id(self) -> int:
         self._next_id += 1
@@ -249,6 +256,11 @@ class InMemoryDatabaseShim:
             patch.object(DatabaseService, name, side_effect=fn)
             for name, fn in targets.items()
         ]
+        self._patches.append(
+            patch.object(
+                NotificationServiceClient, "notify", side_effect=self._record_notify
+            )
+        )
         for p in self._patches:
             p.start()
         return self
@@ -386,6 +398,40 @@ class EvalWorkspaceService(IWorkspace):
         return candidate if candidate.is_file() else None
 
 
+_orchestration_overrides: ContextVar[dict[str, Any]] = ContextVar(
+    "eval_orchestration_overrides", default={}
+)
+
+
+@final
+class _ContextOrchestrationProxy:
+    """Task-isolated proxy for ``system_config.orchestration`` backed by a ``ContextVar``."""
+
+    def __init__(self, orig: Any) -> None:
+        self._orig = orig
+
+    def __getattr__(self, name: str) -> Any:
+        overrides = _orchestration_overrides.get()
+        if name in overrides:
+            return overrides[name]
+        return getattr(self._orig, name)
+
+
+@contextmanager
+def install_orchestration_proxy() -> Generator[None]:
+    """Install a task-local proxy on ``system_config.orchestration`` for concurrent runs."""
+    orig: Any = system_config.orchestration
+    if isinstance(orig, _ContextOrchestrationProxy):
+        yield
+        return
+    proxy = _ContextOrchestrationProxy(orig)
+    object.__setattr__(system_config, "orchestration", proxy)
+    try:
+        yield
+    finally:
+        object.__setattr__(system_config, "orchestration", orig)
+
+
 @contextmanager
 def orchestration_override(
     *,
@@ -393,8 +439,11 @@ def orchestration_override(
     max_validation_iteration: int | None = None,
     block_on_high_impact: bool | None = None,
 ) -> Generator[None]:
-    """Temporarily override fields on the frozen ``system_config.orchestration``."""
-    cfg = system_config.orchestration
+    """Temporarily override fields on ``system_config.orchestration``.
+
+    Uses task-local ``ContextVar`` isolation when ``install_orchestration_proxy``
+    is active, falling back to direct attribute mutation when called standalone.
+    """
     updates: dict[str, Any] = {}
     if enable_compliance_checker is not None:
         updates["enable_compliance_checker"] = enable_compliance_checker
@@ -402,6 +451,20 @@ def orchestration_override(
         updates["max_validation_iteration"] = max_validation_iteration
     if block_on_high_impact is not None:
         updates["block_on_high_impact"] = block_on_high_impact
+
+    if not updates:
+        yield
+        return
+
+    cfg: Any = system_config.orchestration
+    if isinstance(cfg, _ContextOrchestrationProxy):
+        merged = {**_orchestration_overrides.get(), **updates}
+        token = _orchestration_overrides.set(merged)
+        try:
+            yield
+        finally:
+            _orchestration_overrides.reset(token)
+        return
 
     previous = {key: getattr(cfg, key) for key in updates}
     try:

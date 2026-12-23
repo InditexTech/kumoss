@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, cast, override
 
 from src.domains.dto import (
@@ -135,6 +136,7 @@ class Tier1Evaluator(BaseEvaluator):
 
         actual_templates = set(output.templates)
         expected_templates = set(assertion.must_include_templates)
+        optional_templates = set(assertion.optional_templates)
         forbidden_templates = set(assertion.must_exclude_templates)
         actual_abbr = {a.lower() for a in output.abbreviations}
         expected_abbr = {a.lower() for a in assertion.must_include_abbreviations}
@@ -145,10 +147,11 @@ class Tier1Evaluator(BaseEvaluator):
         else:
             recall = 1.0
 
-        if actual_templates:
+        relevant_actual = actual_templates - (optional_templates - expected_templates)
+        if relevant_actual:
             if expected_templates:
-                precision = len(actual_templates & expected_templates) / len(
-                    actual_templates
+                precision = len(relevant_actual & expected_templates) / len(
+                    relevant_actual
                 )
             else:
                 precision = 1.0
@@ -160,7 +163,11 @@ class Tier1Evaluator(BaseEvaluator):
         missing_abbr = sorted(
             a
             for a in expected_abbr
-            if not any(a in actual or actual in a for actual in actual_abbr)
+            if not any(
+                re.search(rf"(?<![a-z0-9]){re.escape(a)}(?![a-z0-9])", actual)
+                is not None
+                for actual in actual_abbr
+            )
         )
 
         recall_ok = recall >= assertion.min_recall

@@ -133,4 +133,9 @@ For contributors to Kumoss itself.
 .xref:main:guides/development.adoc[Development]
 Run the stack for development, test, type-check, lint, and regenerate the
 sidecar clients.
+
+[card]
+.xref:main:guides/evaluate-and-benchmark.adoc[Evaluate and benchmark]
+Benchmark prompt edits, model upgrades, and Terraform generation workflows,
+and compare experiment runs in Langfuse.
 ====

@@ -17,14 +17,10 @@ from typing import Any, cast
 
 import httpx
 import litellm
-from src.shared.config import system_config
 
-from evals.factory import EvalRunConfig
-from evals.harness.langfuse_client import LangfuseEvalClient
-from evals.harness.otel_bridge import flush_and_shutdown_telemetry
+from evals._bootstrap import PLACEHOLDER_ENV_VARS
 from evals.loader import discover_scenarios
 from evals.models import RunReport, ScenarioSpec
-from evals.runner import EvalRunner, sync_scenarios_to_langfuse
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -98,7 +94,12 @@ def build_parser() -> argparse.ArgumentParser:
     _ = run_p.add_argument(
         "--full-session-llm",
         action="store_true",
-        help="Run production STATUS_UPDATE and CHAT_REPLY filler LLM calls during evals.",
+        help="Run production STATUS_UPDATE and CHAT_REPLY filler calls during evals.",
+    )
+    _ = run_p.add_argument(
+        "--offline-tools",
+        action="store_true",
+        help="Stub external web_search and terraform_docs tools deterministically without network or summarizer calls.",
     )
     _ = run_p.add_argument(
         "--concurrency",
@@ -161,6 +162,19 @@ async def _cmd_doctor() -> int:
         located = shutil.which(binary)
         checks.append((f"binary:{binary}", located is not None, located or "missing"))
 
+    try:
+        from src.shared.config import system_config
+    except Exception as exc:  # noqa: BLE001 - report config load failures in doctor output
+        checks.append(("system_config", False, f"failed to load ({exc})"))
+        print("Kumoss Evaluation Harness Doctor")
+        print("=" * 72)
+        for name, ok, detail in checks:
+            status = "OK  " if ok else "WARN"
+            print(f"[{status}] {name:<34} {detail}")
+        return 0
+
+    from evals.harness.langfuse_client import LangfuseEvalClient
+
     upload_dir = system_config.paths.upload_folder
     writable = upload_dir.is_dir() and os.access(upload_dir, os.W_OK)
     checks.append(
@@ -172,8 +186,13 @@ async def _cmd_doctor() -> int:
     )
 
     iac_endpoint = system_config.services.iac.endpoint.rstrip("/")
-    iac_ok, iac_detail = await _probe_http(f"{iac_endpoint}/v1/health")
-    checks.append(("iac-sidecar:/v1/health", iac_ok, iac_detail))
+    iac_ok, iac_detail = await _probe_http(f"{iac_endpoint}/healthz")
+    checks.append(("iac-sidecar:/healthz", iac_ok, iac_detail))
+
+    iac_auth_ok, iac_auth_detail = await _probe_iac_auth(
+        iac_endpoint, system_config.services.iac.token
+    )
+    checks.append(("iac-sidecar:auth", iac_auth_ok, iac_auth_detail))
 
     async with LangfuseEvalClient.from_system_config() as lf_client:
         lf_ok = await lf_client.health_check()
@@ -202,7 +221,10 @@ async def _cmd_doctor() -> int:
         keys_in_env = bool(val.get("keys_in_environment", not missing))
         is_placeholder = (
             resolved_model.startswith("anthropic/")
-            and os.environ.get("ANTHROPIC_API_KEY") == "eval-placeholder-key"
+            and (
+                "ANTHROPIC_API_KEY" in PLACEHOLDER_ENV_VARS
+                or os.environ.get("ANTHROPIC_API_KEY") == "eval-placeholder-key"
+            )
         )
         ok = keys_in_env and not missing and not is_placeholder
         detail = (
@@ -228,10 +250,28 @@ async def _cmd_doctor() -> int:
     return 0
 
 
-async def _probe_http(url: str) -> tuple[bool, str]:
+async def _probe_http(
+    url: str, *, headers: dict[str, str] | None = None
+) -> tuple[bool, str]:
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.get(url)
+            resp = await client.get(url, headers=headers)
+            return resp.status_code < 400, f"HTTP {resp.status_code} ({url})"
+    except httpx.HTTPError as exc:
+        return False, f"unreachable ({exc})"
+
+
+async def _probe_iac_auth(iac_endpoint: str, token: str) -> tuple[bool, str]:
+    url = f"{iac_endpoint}/v1/jobs/00000000-0000-0000-0000-000000000000"
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(
+                url, headers={"Authorization": f"Bearer {token}"}
+            )
+            if resp.status_code == 404:
+                return True, "token accepted (HTTP 404 for probe job)"
+            if resp.status_code in (401, 403):
+                return False, f"token rejected (HTTP {resp.status_code})"
             return resp.status_code < 400, f"HTTP {resp.status_code} ({url})"
     except httpx.HTTPError as exc:
         return False, f"unreachable ({exc})"
@@ -273,6 +313,9 @@ async def _cmd_sync_datasets(args: argparse.Namespace) -> int:
         print("No matching scenarios to sync.")
         return 0
 
+    from evals.harness.langfuse_client import LangfuseEvalClient
+    from evals.runner import sync_scenarios_to_langfuse
+
     async with LangfuseEvalClient.from_system_config() as client:
         synced = await sync_scenarios_to_langfuse(scenarios, client)
 
@@ -293,6 +336,10 @@ async def _cmd_run(args: argparse.Namespace) -> int:
         print("No matching scenarios found.")
         return 1
 
+    from evals.factory import EvalRunConfig
+    from evals.harness.otel_bridge import flush_and_shutdown_telemetry
+    from evals.runner import EvalRunner
+
     config = EvalRunConfig(
         prompt_source=args.prompts,
         main_model=args.main_model,
@@ -301,6 +348,7 @@ async def _cmd_run(args: argparse.Namespace) -> int:
         enable_judge=not args.no_judge,
         terraform_mode_override=args.terraform_mode,
         skip_status_llm=not args.full_session_llm,
+        offline_tools=args.offline_tools,
         langfuse_mode=args.langfuse,
         run_name=args.run_name,
         concurrency=args.concurrency,

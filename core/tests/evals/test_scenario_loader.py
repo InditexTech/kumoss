@@ -120,6 +120,9 @@ class TestScenarioLoader(unittest.TestCase):
                         "target": "requests_filter",
                         "query": "hi",
                         "context": {"repo_fixture": "does_not_exist"},
+                        "assertions": {
+                            "requests_filter": {"expected_accepted": False},
+                        },
                     }
                 ),
                 encoding="utf-8",
@@ -137,6 +140,9 @@ class TestScenarioLoader(unittest.TestCase):
                             "tier": "tier1",
                             "target": "requests_filter",
                             "query": "hi",
+                            "assertions": {
+                                "requests_filter": {"expected_accepted": False},
+                            },
                         }
                     ),
                     encoding="utf-8",
@@ -156,6 +162,33 @@ class TestScenarioLoader(unittest.TestCase):
                     "name": "Mismatch",
                     "tier": "tier1",
                     "target": "crud_end_to_end",
+                    "query": "Create S3",
+                }
+            )
+
+    def test_rejects_unknown_yaml_fields_and_missing_tier1_assertion(self) -> None:
+        # Unknown typo key under assertions must be rejected (extra="forbid")
+        with self.assertRaises(ValueError):
+            ScenarioSpec.model_validate(
+                {
+                    "id": "typo-key",
+                    "name": "Typo",
+                    "tier": "tier1",
+                    "target": "requests_filter",
+                    "query": "Create S3",
+                    "assertions": {
+                        "request_filter": {"expected_accepted": True},
+                    },
+                }
+            )
+        # Missing required Tier 1 assertion block must be rejected
+        with self.assertRaises(ValueError):
+            ScenarioSpec.model_validate(
+                {
+                    "id": "missing-t1-assertion",
+                    "name": "Missing T1",
+                    "tier": "tier1",
+                    "target": "requests_filter",
                     "query": "Create S3",
                 }
             )
@@ -184,6 +217,9 @@ class TestWorkspaceFixtureBuilder(unittest.TestCase):
                         "branch_files": {
                             "main.tf": 'resource "null_resource" "a" {}\nresource "null_resource" "b" {}\n'
                         },
+                    },
+                    "assertions": {
+                        "drift_reconciliation": {},
                     },
                 }
             )

@@ -6,10 +6,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, final, override
 from uuid import uuid4
 
 from litellm.router import Router
@@ -40,8 +40,6 @@ from src.infrastructure.filesystem import FileSystemUtils, GitUtils
 from src.infrastructure.llm._litellm import LiteLLMAdapter
 from src.infrastructure.policy import OpaPolicyEngine
 from src.infrastructure.templates.template_adapter import TemplateAdapter
-from src.infrastructure.terraform.backend import TerraformBackend
-from src.infrastructure.terraform.utils import TerraformUtils
 from src.infrastructure.tools import ToolRegistryWorkspace
 from src.shared.config import system_config
 from src.shared.constants import OperationType
@@ -52,13 +50,61 @@ from evals.harness.db_shim import (
     EvalWorkspaceService,
     InMemoryObjectStorage,
 )
+from evals.harness.recording_tracer import SubInferenceLLMWrapper
 from evals.harness.terraform_adapters import (
     IacValidateTerraform,
     OfflineHclTerraform,
+    RecordingTerraformProxy,
 )
 from evals.models import ScenarioSpec, TerraformMode
 
-_EVAL_REPO_URI = "https://github.com/inditextech/kumoss-eval-fixture.git"
+
+@final
+class EvalToolRegistryWorkspace(ToolRegistryWorkspace):
+    """Workspace tool registry with optional deterministic offline stubs."""
+
+    def __init__(
+        self,
+        filesystem: FileSystemUtils,
+        git: GitUtils,
+        summarizer: SearchResultsSummarizer,
+        *,
+        offline_tools: bool = False,
+    ) -> None:
+        self._offline_tools: bool = offline_tools
+        super().__init__(filesystem=filesystem, git=git, summarizer=summarizer)
+
+    @override
+    def _handlers(self) -> dict[str, Callable[[dict[str, Any]], Any]]:
+        handlers = super()._handlers()
+        if self._offline_tools:
+            handlers["web_search"] = self._offline_web_search
+            handlers["terraform_docs"] = self._offline_terraform_docs
+        return handlers
+
+    @staticmethod
+    async def _offline_web_search(parameters: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "query": parameters["query"],
+            "result": (
+                "Web search is disabled in offline evaluation mode (--offline-tools). "
+                + "Rely on workspace files and prompt guidelines; do NOT retry web_search."
+            ),
+        }
+
+    @staticmethod
+    async def _offline_terraform_docs(parameters: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "provider": parameters["provider"],
+            "version": parameters.get("version"),
+            "resource_type": parameters["resource_type"],
+            "section": parameters.get("section") or "full",
+            "result": (
+                "Terraform Registry lookup is disabled in offline evaluation mode "
+                + "(--offline-tools). Rely on workspace provider constraints and prompt "
+                + "guidelines; do NOT retry terraform_docs."
+            ),
+        }
 
 
 @dataclass(frozen=True)
@@ -72,6 +118,7 @@ class EvalRunConfig:
     enable_judge: bool = True
     terraform_mode_override: str = "scenario"
     skip_status_llm: bool = True
+    offline_tools: bool = False
     langfuse_mode: str = "auto"
     run_name: str = ""
     concurrency: int = 2
@@ -107,7 +154,7 @@ class EvalServiceBundle:
     report_svc: ReportService
     target_svc: TerraformTargetService
     validation_svc: TerraformValidationService
-    terraform_svc: ITerraform
+    terraform_svc: RecordingTerraformProxy
     crud_handler: TerraformCRUDHandler
 
 
@@ -175,14 +222,18 @@ class EvalAppFactory:
     def build_context(
         self, spec: ScenarioSpec, repo_dir: Path, branch_name: str
     ) -> SessionContext:
+        session_id = uuid4()
+        repo_uri = (
+            f"https://github.com/inditextech/kumoss-eval-{spec.id}-{session_id.hex[:8]}.git"
+        )
         user_queries = list(spec.context.user_queries)
-        if not user_queries and spec.query:
+        if not user_queries and spec.query and spec.target != "crud_end_to_end":
             user_queries = [spec.query]
         ctx = SessionContext(
-            id=uuid4(),
-            user_id="eval@kumoss.local",
+            id=session_id,
+            user_id="kumoss-eval",
             round_id=1,
-            repo_uri=_EVAL_REPO_URI,
+            repo_uri=repo_uri,
             providers=tuple(
                 ProviderScope(p.provider, p.scope_id) for p in spec.context.providers
             ),
@@ -229,15 +280,20 @@ class EvalAppFactory:
             providers=ctx.provider_types,
             cwd=repo_dir.as_posix(),
         )
+        summarizer_llm = SubInferenceLLMWrapper(
+            self._small_override
+            or self._make_llm(self._config.resolved_small_model, temperature=0.5)
+        )
         summarizer = SearchResultsSummarizer(
-            llm=small_llm,
+            llm=summarizer_llm,
             templates=template_adapter,
         )
         tool_svc = ToolOrchestrationService(
-            tool_registry=ToolRegistryWorkspace(
+            tool_registry=EvalToolRegistryWorkspace(
                 filesystem=file_utils,
                 git=git_utils,
                 summarizer=summarizer,
+                offline_tools=self._config.offline_tools,
             )
         )
         llm_svc = LLMOrchestrationService(
@@ -346,20 +402,18 @@ class EvalAppFactory:
         repo_dir: Path,
         git_utils: GitUtils,
         mode: TerraformMode,
-    ) -> ITerraform:
+    ) -> RecordingTerraformProxy:
+        inner: ITerraform
         if mode == "offline_hcl":
-            return OfflineHclTerraform(workspace_path=repo_dir, git=git_utils)
-        if mode == "iac_validate":
-            state_id = TerraformUtils.state_id(
-                repo_uri=ctx.repo_uri,
-                root_module_path=ctx.root_module_path,
-            )
-            return IacValidateTerraform(
+            inner = OfflineHclTerraform(workspace_path=repo_dir, git=git_utils)
+        elif mode == "iac_validate":
+            inner = IacValidateTerraform(
                 workspace_path=repo_dir,
                 git=git_utils,
                 scopes=ctx.providers,
-                backend=TerraformBackend(state_id),
             )
-        return ApplicationFactory(ctx)._get_terraform_provider(  # pyright: ignore[reportPrivateUsage]
-            repo_dir
-        )
+        else:
+            inner = ApplicationFactory(ctx)._get_terraform_provider(  # pyright: ignore[reportPrivateUsage]
+                repo_dir
+            )
+        return RecordingTerraformProxy(inner)

@@ -236,8 +236,6 @@ def _value_matches(actual: Any, expected: Any) -> bool:
             return re.search(expected.removeprefix("regex:"), actual_text) is not None
         if expected.startswith("glob:"):
             return fnmatch.fnmatch(actual_text, expected.removeprefix("glob:"))
-        if "*" in expected or "?" in expected:
-            return fnmatch.fnmatch(actual_text, expected)
         return actual_text == expected
     return actual == expected
 

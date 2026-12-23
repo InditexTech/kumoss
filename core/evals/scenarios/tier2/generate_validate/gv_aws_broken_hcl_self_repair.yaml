@@ -4,7 +4,7 @@
 
 id: t2-gv-aws-broken-hcl-self-repair
 name: Self-repair broken HCL syntax and converge within 3 iterations
-description: Starts from a workspace containing malformed HCL in main.tf and verifies the validation feedback loop repairs the file and adds KMS encryption.
+description: Starts from a workspace containing malformed HCL in main.tf and verifies the agent repairs the broken syntax and converges to a valid terraform validate configuration within 3 iterations.
 tier: tier2
 target: generate_validate
 tags:
@@ -12,13 +12,14 @@ tags:
   - generate_validate
   - self-repair
   - smoke
-query: Fix the broken Terraform syntax in main.tf and ensure the payments-audit-dev S3 bucket has versioning, KMS encryption, and public access blocked.
+query: Ensure the payments-audit-dev S3 bucket in this workspace has versioning, KMS encryption, and all public access blocked.
 context:
   operation: generate
   providers:
     - provider: aws
+      scope_id: "123456789012"
   repo_fixture: aws_broken_hcl
-  terraform_mode: offline_hcl
+  terraform_mode: iac_validate
   max_validation_iteration: 3
 assertions:
   hcl:

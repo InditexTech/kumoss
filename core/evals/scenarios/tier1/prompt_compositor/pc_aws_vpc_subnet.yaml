@@ -16,12 +16,18 @@ context:
   operation: generate
   providers:
     - provider: aws
+      scope_id: "123456789012"
   repo_fixture: aws_minimal
 assertions:
   prompt_compositor:
     must_include_templates:
       - vpc
       - subnet
+    optional_templates:
+      - route_table
+      - internet_gateway
+      - nat_gateway
+      - security_group
     must_exclude_templates:
       - dynamodb
       - redshift

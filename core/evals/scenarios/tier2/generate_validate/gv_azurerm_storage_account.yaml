@@ -15,6 +15,7 @@ context:
   operation: generate
   providers:
     - provider: azurerm
+      scope_id: "00000000-0000-0000-0000-000000000000"
   repo_fixture: azurerm_minimal
   terraform_mode: iac_validate
   max_validation_iteration: 3

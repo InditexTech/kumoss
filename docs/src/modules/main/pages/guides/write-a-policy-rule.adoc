@@ -289,5 +289,8 @@ locked].
 * xref:main:reference/compliance-policy.adoc[Compliance policy] for
   the full input and decision contract, and every reason a policy can
   fail to evaluate.
+* xref:main:guides/evaluate-and-benchmark.adoc[Evaluate and benchmark] to
+  benchmark candidate policy labels against golden compliance scenarios
+  before promoting to `production`.
 * xref:main:guides/resolve-a-locked-session.adoc[Resolve a locked
   session] for what users see when your rule denies a plan.

@@ -31,6 +31,7 @@ from src.domains.services.tool_service import ToolOrchestrationService
 from src.shared.constants import PromptsLibrary, ToolContext
 
 from evals.evaluators.base import BaseEvaluator, EvaluationArtifacts
+from evals.harness.otel_bridge import eval_judge_context
 from evals.models import EvalScore, JudgeCriterion
 
 _SENTINEL_TOOL_NAME = "submit_eval_verdict"
@@ -169,15 +170,16 @@ class LLMJudgeEvaluator(BaseEvaluator):
 
         query = _build_judge_query(artifacts, criteria)
         sentinel = self._tool_svc.get_sentinel_tool(ToolContext.GENERAL_TASK_COMPLETION)
-        result = await self._llm_svc.generate(
-            query=query,
-            tools=[sentinel],
-            sentinel_tool=None,
-            prompt=PromptTemplateDTO(
-                type=PromptsLibrary.IAC_GENERATOR,
-                prompt=_JUDGE_SYSTEM_PROMPT,
-            ),
-        )
+        with eval_judge_context():
+            result = await self._llm_svc.generate(
+                query=query,
+                tools=[sentinel],
+                sentinel_tool=None,
+                prompt=PromptTemplateDTO(
+                    type=PromptsLibrary.IAC_GENERATOR,
+                    prompt=_JUDGE_SYSTEM_PROMPT,
+                ),
+            )
 
         report = result.result
         if not isinstance(report, JudgeReport):

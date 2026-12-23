@@ -17,6 +17,7 @@ context:
   operation: drift
   providers:
     - provider: aws
+      scope_id: "123456789012"
   repo_fixture: aws_existing_s3
 assertions:
   requests_filter:

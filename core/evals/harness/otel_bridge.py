@@ -22,7 +22,7 @@ import json
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Final, final, override
+from typing import Any, Final, cast, final, override
 from unittest.mock import patch
 
 from opentelemetry import baggage, trace
@@ -49,6 +49,8 @@ from evals.models import ScenarioSpec
 
 _EVAL_TRACER_NAME = "kumoss-eval"
 _EXPERIMENT_BAGGAGE_PREFIX = "langfuse.experiment."
+_EVAL_TRACE_TAGS_BAGGAGE_KEY = "eval.trace_tags"
+_EVAL_IS_JUDGE_BAGGAGE_KEY = "eval.is_judge"
 
 
 @final
@@ -158,6 +160,94 @@ def get_eval_tracer() -> Tracer:
     return provider.get_tracer(_EVAL_TRACER_NAME)
 
 
+@final
+class _EvalSpanWrapper:
+    """Intercepts child span attributes to preserve eval tags and judge chain metadata."""
+
+    def __init__(self, span: Span, *, is_judge: bool, eval_tags: tuple[str, ...]) -> None:
+        self._span: Span = span
+        self._is_judge: bool = is_judge
+        self._eval_tags: tuple[str, ...] = eval_tags
+
+    def set_attribute(self, key: str, value: Any) -> None:
+        if key == Attr.TRACE_TAGS and self._eval_tags:
+            extra = (
+                tuple(str(cast(object, t)) for t in cast(list[Any] | tuple[Any, ...], value))
+                if isinstance(value, (list, tuple))
+                else (str(cast(object, value)),)
+            )
+            merged = tuple(dict.fromkeys((*self._eval_tags, *extra)))
+            self._span.set_attribute(key, merged)
+            return
+        if (
+            self._is_judge
+            and key == f"{Attr.METADATA}.chain_type"
+            and value == "IAC_GENERATOR"
+        ):
+            self._span.set_attribute(key, "LLM_JUDGE")
+            return
+        self._span.set_attribute(key, value)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._span, name)
+
+
+@final
+class _EvalTracerWrapper:
+    """Wraps the eval OTel Tracer to rewrite judge spans and preserve eval trace tags."""
+
+    def __init__(self, tracer: Tracer) -> None:
+        self._tracer: Tracer = tracer
+
+    def start_span(
+        self,
+        name: str,
+        context: Context | None = None,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Span:
+        ctx = context if context is not None else otel_context.get_current()
+        is_judge = baggage.get_baggage(_EVAL_IS_JUDGE_BAGGAGE_KEY, context=ctx) == "true"
+        raw_tags = baggage.get_baggage(_EVAL_TRACE_TAGS_BAGGAGE_KEY, context=ctx)
+        eval_tags: tuple[str, ...] = ()
+        if isinstance(raw_tags, str) and raw_tags:
+            try:
+                parsed = json.loads(raw_tags)
+                if isinstance(parsed, list):
+                    eval_tags = tuple(
+                        str(cast(object, t)) for t in cast(list[Any], parsed)
+                    )
+            except ValueError:
+                pass
+        effective_name = (
+            "Chain - LLM_JUDGE" if is_judge and name == "Chain - IAC_GENERATOR" else name
+        )
+        span = self._tracer.start_span(effective_name, context=context, *args, **kwargs)
+        return cast(
+            Span,
+            cast(
+                object,
+                _EvalSpanWrapper(span, is_judge=is_judge, eval_tags=eval_tags),
+            ),
+        )
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._tracer, name)
+
+
+@contextmanager
+def eval_judge_context() -> Generator[None]:
+    """Mark child spans created inside this block as ``LLM_JUDGE`` spans."""
+    ctx = baggage.set_baggage(
+        _EVAL_IS_JUDGE_BAGGAGE_KEY, "true", context=otel_context.get_current()
+    )
+    token = otel_context.attach(ctx)
+    try:
+        yield
+    finally:
+        otel_context.detach(token)
+
+
 @contextmanager
 def eval_telemetry_provider(
     *,
@@ -174,7 +264,10 @@ def eval_telemetry_provider(
     _state.active_provider = resolved
 
     def _tracer_factory() -> Tracer:
-        return resolved.get_tracer(_EVAL_TRACER_NAME)
+        return cast(
+            Tracer,
+            cast(object, _EvalTracerWrapper(resolved.get_tracer(_EVAL_TRACER_NAME))),
+        )
 
     with patch.object(_langfuse_tracer_mod, "get_tracer", side_effect=_tracer_factory):
         try:
@@ -233,10 +326,12 @@ def scenario_trace_context(
     exp_name = experiment_name or f"{run_name} ({scenario.tier}/{scenario.target})"
     providers = tuple(p.provider for p in scenario.context.providers)
 
+    eval_tags = ("eval", scenario.tier, scenario.target, *providers)
     exp_baggage: dict[str, str] = {
         ExperimentAttr.ID: exp_id,
         ExperimentAttr.NAME: exp_name,
         ExperimentAttr.ITEM_ID: scenario.dataset_item_id(),
+        _EVAL_TRACE_TAGS_BAGGAGE_KEY: json.dumps(list(eval_tags)),
     }
     if dataset_id:
         exp_baggage[ExperimentAttr.DATASET_ID] = dataset_id
@@ -340,7 +435,6 @@ def scenario_trace_context(
         if succeeded:
             root_span.set_status(Status(StatusCode.OK))
         root_span.end()
-        _ = provider.force_flush()
 
 
 def flush_and_shutdown_telemetry() -> None:
