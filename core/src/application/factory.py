@@ -355,6 +355,7 @@ class ApplicationFactory:
         terraform_service: ITerraform,
         split_service: TaskService,
         artifact_service: ArtifactStorageService,
+        git_utils: IGit,
     ) -> TerraformDriftService:
         return TerraformDriftService(
             session_context=self.__ctx,
@@ -363,6 +364,7 @@ class ApplicationFactory:
             terraform_service=terraform_service,
             split_service=split_service,
             artifact_service=artifact_service,
+            git=git_utils,
         )
 
     @staticmethod
@@ -446,6 +448,7 @@ class ApplicationFactory:
             terraform_service=validator_prv,
             split_service=split_svc,
             artifact_service=artifact_svc,
+            git_utils=git_utils,
         )
         return TerraformCRUDHandler(
             session_ctx=self.__ctx,
@@ -498,6 +501,7 @@ class ApplicationFactory:
             terraform_service=validator_prv,
             split_service=split_svc,
             artifact_service=artifact_svc,
+            git_utils=git_utils,
         )
         return TerraformDriftHandler(
             session_ctx=self.__ctx,
@@ -585,6 +589,7 @@ class ApplicationFactory:
             split_service=split_svc,
             artifact_service=artifact_svc,
             session_service=session_svc,
+            git_utils=git_utils,
         )
         return TerraformImportHandler(
             session_ctx=self.__ctx,

@@ -6,6 +6,7 @@ from src.domains.dto import TerraformDriftDTO, TerraformPlanDTO
 from src.domains.entities import History, SessionContext
 from src.domains.exceptions import UnfinisedTaskInferenceException
 from src.domains.interfaces import ITerraform
+from src.domains.interfaces.git_interface import IGit
 from src.domains.services import (
     ArtifactStorageService,
     SessionService,
@@ -31,6 +32,7 @@ class TerraformDriftService:
         terraform_service: ITerraform,
         split_service: TaskService,
         artifact_service: ArtifactStorageService,
+        git: IGit,
     ):
         self.__ctx = session_context
         self.__session_svc = session_service
@@ -38,6 +40,7 @@ class TerraformDriftService:
         self.__terraform_svc = terraform_service
         self.__split_svc = split_service
         self.__artifact_svc = artifact_service
+        self.__git = git
 
     async def detect_and_resolve_drift(
         self,
@@ -139,6 +142,7 @@ class TerraformDriftService:
             plan = None
             for idx, group_ops in enumerate(operations):
                 logging.debug(f"Operation {idx + 1}/{len(operations)}: {group_ops}")
+                snapshot = await self.__git.snapshot()
                 try:
                     result = await self.__validation_svc.generate_and_validate(
                         q=str(group_ops),
@@ -155,6 +159,11 @@ class TerraformDriftService:
                         f"Drift group {idx + 1}/{len(operations)} left "
                         + f"unreconciled: {e.message}"
                     )
+                    # What it wrote is unfinished. Left behind, it would go
+                    # into the next plan and the next group's commit. An
+                    # earlier attempt may have been pushed, so push the undo.
+                    await self.__git.restore(snapshot)
+                    await self.__git.commit_and_push(self.__ctx.branch_name)
                     continue
                 plan = result.plan
 

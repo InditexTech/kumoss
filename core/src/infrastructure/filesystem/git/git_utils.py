@@ -229,6 +229,31 @@ class GitUtils(IGit):
         return hashlib.sha256(output.stdout).hexdigest()
 
     @override
+    async def snapshot(self) -> str:
+        # A tree object holds the files without a commit; the index goes back
+        # to HEAD so that the workspace revision does not move.
+        await self.__run(["git", "add", "-A"])
+        tree = await self.__run(["git", "write-tree"])
+        await self.__run(["git", "reset", "--quiet"])
+        return tree
+
+    @override
+    async def restore(self, snapshot: str) -> None:
+        # Staged first: `read-tree -u` only deletes files the index knows.
+        await self.__run(["git", "add", "-A"])
+        await self.__run(["git", "read-tree", "--reset", "-u", snapshot])
+        await self.__run(["git", "reset", "--quiet"])
+
+    async def __run(self, cmd: list[str]) -> str:
+        logging.debug(cmd)
+        if not self._handle_return_code(output := await self.__cli.execute(cmd)):
+            raise ExceptionHandler(
+                error_code=500,
+                message=f"Git error when running {cmd[1]}: {self.__error_msg}",
+            )
+        return output.stdout.decode("utf-8").strip()
+
+    @override
     async def get_untracked_files(self) -> list[str]:
         cmd = [
             "git",
