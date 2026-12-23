@@ -160,6 +160,10 @@ class TerraformDriftDTO:
     defaulted so the terraform adapter's construction sites need not know
     about it: only the drift loop fills it in.
 
+    ``missing_data_sources`` is filled in by the drift loop too: the data
+    sources whose object was deleted outside Terraform, which the round
+    took out of the code because no plan succeeds while they are there.
+
     ``plan_json`` is the parsed ``show -json`` of ``plan``, the document the
     policy engine evaluates; None whenever ``plan`` is. It carries secrets
     unmasked, so it stays out of ``repr`` and therefore out of logs.
@@ -171,6 +175,7 @@ class TerraformDriftDTO:
     stdout: str
     plan: "PlanRef | None"
     excluded: list[str] = field(default_factory=list)
+    missing_data_sources: list[str] = field(default_factory=list)
     plan_json: dict[str, Any] | None = field(default=None, repr=False)
 
     @property
