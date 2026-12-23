@@ -307,7 +307,7 @@ class ScenarioResult(BaseModel):
     scores: list[EvalScore] = Field(default_factory=list)
     trajectory: TrajectorySummary = Field(default_factory=TrajectorySummary)
     trace_id: str | None = None
-    dataset_run_id: str | None = None
+    experiment_id: str | None = None
     error: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 

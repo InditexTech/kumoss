@@ -2,42 +2,195 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Unified single-trace OpenTelemetry parenting bridge for Langfuse experiments.
+"""Unified Langfuse v4 OpenTelemetry experiment bridge.
 
-In ``LangfuseTracer``, ``trace_chain`` and ``trace_terraform`` start spans with
-``context=None``, which in OpenTelemetry inherits ``opentelemetry.context.get_current()``.
-Wrapping an entire scenario run (including an optional LLM-as-Judge call) inside
-``opentelemetry.trace.use_span(root_span, end_on_exit=False)`` parents every
-chain, generation, tool, and Terraform observation under one root span sharing
-a single ``trace_id`` that can be linked directly to a Langfuse Dataset Run Item.
+In Langfuse v4, experiments and dataset runs are ingested natively over OTLP
+using the ``x-langfuse-ingestion-version: 4`` header and ``langfuse.experiment.*``
+attributes propagated via OpenTelemetry Baggage onto every scenario root span
+and its child spans (``Chain - *``, ``Async Inference``, ``Tool call - *``,
+``Terraform *``, and judge spans).
+
+To avoid modifying ``core/src/``, this module creates an eval-dedicated
+``TracerProvider`` equipped with ``ExperimentBaggageSpanProcessor`` and
+temporarily routes ``LangfuseTracer`` through it during evaluation runs.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Final, final, override
+from unittest.mock import patch
 
-from opentelemetry import trace
-from opentelemetry.trace import Span, Status, StatusCode
-from src.infrastructure.telemetry._initializer import (
-    _PROVIDER,  # pyright: ignore[reportPrivateUsage]
-    get_tracer,
-    shutdown_tracer_provider,
+from opentelemetry import baggage, trace
+from opentelemetry import context as otel_context
+from opentelemetry.context import Context
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk.resources import SERVICE_NAME, Resource
+from opentelemetry.sdk.trace import (
+    ReadableSpan,
+    SpanLimits,
+    SpanProcessor,
+    TracerProvider,
 )
+from opentelemetry.sdk.trace import (
+    Span as SdkSpan,
+)
+from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter
+from opentelemetry.trace import Span, Status, StatusCode, Tracer
+from src.infrastructure.telemetry import langfuse_tracer as _langfuse_tracer_mod
 from src.infrastructure.telemetry.langfuse_tracer import Attr
 from src.shared.config import system_config
 
 from evals.models import ScenarioSpec
 
+_EVAL_TRACER_NAME = "kumoss-eval"
+_EXPERIMENT_BAGGAGE_PREFIX = "langfuse.experiment."
+
+
+@final
+class ExperimentAttr:
+    """Langfuse v4 OpenTelemetry span and baggage attribute names for experiments."""
+
+    ID: Final[str] = "langfuse.experiment.id"
+    NAME: Final[str] = "langfuse.experiment.name"
+    DESCRIPTION: Final[str] = "langfuse.experiment.description"
+    DATASET_ID: Final[str] = "langfuse.experiment.dataset.id"
+    METADATA: Final[str] = "langfuse.experiment.metadata"
+    ITEM_ID: Final[str] = "langfuse.experiment.item.id"
+    ITEM_ROOT_OBSERVATION_ID: Final[str] = (
+        "langfuse.experiment.item.root_observation_id"
+    )
+    ITEM_EXPECTED_OUTPUT: Final[str] = "langfuse.experiment.item.expected_output"
+    ITEM_METADATA: Final[str] = "langfuse.experiment.item.metadata"
+
+
+class ExperimentBaggageSpanProcessor(SpanProcessor):
+    """Copies ``langfuse.experiment.*`` OpenTelemetry Baggage entries onto every span."""
+
+    @override
+    def on_start(
+        self,
+        span: SdkSpan,
+        parent_context: Context | None = None,
+    ) -> None:
+        ctx = (
+            parent_context if parent_context is not None else otel_context.get_current()
+        )
+        for key, value in baggage.get_all(ctx).items():
+            if key.startswith(_EXPERIMENT_BAGGAGE_PREFIX) and value is not None:
+                span.set_attribute(key, str(value))
+
+    @override
+    def on_end(self, span: ReadableSpan) -> None:
+        _ = span
+
+    @override
+    def shutdown(self) -> None:
+        pass
+
+    @override
+    def force_flush(self, timeout_millis: int = 30_000) -> bool:
+        _ = timeout_millis
+        return True
+
+
+def _v4_otlp_headers() -> dict[str, str]:
+    telemetry = system_config.telemetry
+    credentials = f"{telemetry.public_key}:{telemetry.secret_key}"
+    token = base64.b64encode(credentials.encode()).decode()
+    return {
+        "Authorization": f"Basic {token}",
+        "x-langfuse-ingestion-version": "4",
+    }
+
+
+def build_eval_tracer_provider(
+    extra_processors: list[SpanProcessor] | None = None,
+    *,
+    export_otlp: bool = True,
+) -> TracerProvider:
+    """Create an eval-dedicated OTel ``TracerProvider`` targeting Langfuse v4 OTLP."""
+    telemetry = system_config.telemetry
+    provider = TracerProvider(
+        resource=Resource(attributes={SERVICE_NAME: "kumoss-eval"}),
+        span_limits=SpanLimits(max_attributes=telemetry.otel_attribute_count_limit),
+    )
+    provider.add_span_processor(ExperimentBaggageSpanProcessor())
+    if extra_processors:
+        for processor in extra_processors:
+            provider.add_span_processor(processor)
+    if export_otlp:
+        if telemetry.otel_console_exporter:
+            provider.add_span_processor(BatchSpanProcessor(ConsoleSpanExporter()))
+        provider.add_span_processor(
+            BatchSpanProcessor(
+                span_exporter=OTLPSpanExporter(
+                    endpoint=f"{telemetry.langfuse_url}api/public/otel/v1/traces",
+                    headers=_v4_otlp_headers(),
+                )
+            )
+        )
+    return provider
+
+
+@dataclass
+class _TelemetryState:
+    eval_provider: TracerProvider | None = None
+    active_provider: TracerProvider | None = None
+
+
+_state = _TelemetryState()
+
+
+def _get_or_create_eval_provider() -> TracerProvider:
+    if _state.eval_provider is None:
+        _state.eval_provider = build_eval_tracer_provider()
+    return _state.eval_provider
+
+
+def get_eval_tracer() -> Tracer:
+    """Return the active eval OTel tracer (falling back to the default v4 eval provider)."""
+    provider = _state.active_provider or _get_or_create_eval_provider()
+    return provider.get_tracer(_EVAL_TRACER_NAME)
+
+
+@contextmanager
+def eval_telemetry_provider(
+    *,
+    enabled: bool = True,
+    provider: TracerProvider | None = None,
+) -> Generator[TracerProvider | None]:
+    """Route ``LangfuseTracer`` and scenario root spans through the Langfuse v4 eval provider."""
+    if not enabled:
+        yield None
+        return
+
+    resolved = provider or _get_or_create_eval_provider()
+    previous = _state.active_provider
+    _state.active_provider = resolved
+
+    def _tracer_factory() -> Tracer:
+        return resolved.get_tracer(_EVAL_TRACER_NAME)
+
+    with patch.object(_langfuse_tracer_mod, "get_tracer", side_effect=_tracer_factory):
+        try:
+            yield resolved
+        finally:
+            _ = resolved.force_flush()
+            _state.active_provider = previous
+
 
 @dataclass
 class ScenarioTraceHandle:
-    """Handle yielded to the runner so it can record output/status and read ``trace_id``."""
+    """Handle yielded to the runner so it can record output/status and read IDs."""
 
     trace_id: str | None
+    span_id: str | None = None
+    experiment_id: str | None = None
     _span: Span | None = None
 
     def set_output(self, payload: Any) -> None:
@@ -64,16 +217,74 @@ def scenario_trace_context(
     *,
     session_id: str,
     run_name: str,
+    experiment_id: str | None = None,
+    experiment_name: str | None = None,
+    experiment_description: str | None = None,
+    dataset_id: str | None = None,
     metadata: Mapping[str, Any] | None = None,
     enabled: bool = True,
 ) -> Generator[ScenarioTraceHandle]:
-    """Open a root OTel span for a scenario when Langfuse export is enabled."""
+    """Open a Langfuse v4 experiment item root span and propagate Baggage to child spans."""
     if not enabled:
-        yield ScenarioTraceHandle(trace_id=None, _span=None)
+        yield ScenarioTraceHandle(trace_id=None, span_id=None, experiment_id=None)
         return
 
+    exp_id = experiment_id or f"{run_name}:{scenario.dataset_name()}"
+    exp_name = experiment_name or f"{run_name} ({scenario.tier}/{scenario.target})"
     providers = tuple(p.provider for p in scenario.context.providers)
-    root_span = get_tracer().start_span(name=f"Eval - {scenario.id}")
+
+    exp_baggage: dict[str, str] = {
+        ExperimentAttr.ID: exp_id,
+        ExperimentAttr.NAME: exp_name,
+        ExperimentAttr.ITEM_ID: scenario.dataset_item_id(),
+    }
+    if dataset_id:
+        exp_baggage[ExperimentAttr.DATASET_ID] = dataset_id
+    if metadata:
+        for key, value in metadata.items():
+            if value is not None:
+                exp_baggage[f"{ExperimentAttr.METADATA}.{key}"] = (
+                    value
+                    if isinstance(value, str)
+                    else json.dumps(value, ensure_ascii=False, default=str)
+                )
+
+    ctx_with_exp = otel_context.get_current()
+    for b_key, b_val in exp_baggage.items():
+        ctx_with_exp = baggage.set_baggage(b_key, b_val, context=ctx_with_exp)
+    exp_token = otel_context.attach(ctx_with_exp)
+
+    provider = _state.active_provider or _get_or_create_eval_provider()
+    root_span = provider.get_tracer(_EVAL_TRACER_NAME).start_span(
+        name=f"Eval - {scenario.id}"
+    )
+
+    span_ctx = root_span.get_span_context()
+    trace_id_hex = format(span_ctx.trace_id, "032x")
+    span_id_hex = format(span_ctx.span_id, "016x")
+
+    root_span.set_attribute(ExperimentAttr.ITEM_ROOT_OBSERVATION_ID, span_id_hex)
+    if experiment_description:
+        root_span.set_attribute(ExperimentAttr.DESCRIPTION, experiment_description)
+    root_span.set_attribute(
+        ExperimentAttr.ITEM_EXPECTED_OUTPUT,
+        json.dumps(scenario.dataset_expected_output(), ensure_ascii=False, default=str),
+    )
+
+    item_meta: dict[str, Any] = {
+        "scenario_id": scenario.id,
+        "tier": scenario.tier,
+        "target": scenario.target,
+        "tags": scenario.tags,
+    }
+    for key, value in item_meta.items():
+        root_span.set_attribute(
+            f"{ExperimentAttr.ITEM_METADATA}.{key}",
+            value
+            if isinstance(value, str)
+            else json.dumps(value, ensure_ascii=False, default=str),
+        )
+
     root_span.set_attribute(Attr.SESSION_ID, session_id)
     root_span.set_attribute(Attr.USER_ID, "kumoss-eval")
     root_span.set_attribute(Attr.ENVIRONMENT, system_config.environment)
@@ -90,6 +301,7 @@ def scenario_trace_context(
         "tier": scenario.tier,
         "target": scenario.target,
         "run_name": run_name,
+        "experiment_id": exp_id,
         **(dict(metadata) if metadata else {}),
     }
     for key, value in trace_meta.items():
@@ -101,8 +313,19 @@ def scenario_trace_context(
                 else json.dumps(value, ensure_ascii=False, default=str),
             )
 
-    trace_id_hex = format(root_span.get_span_context().trace_id, "032x")
-    handle = ScenarioTraceHandle(trace_id=trace_id_hex, _span=root_span)
+    ctx_with_root = baggage.set_baggage(
+        ExperimentAttr.ITEM_ROOT_OBSERVATION_ID,
+        span_id_hex,
+        context=otel_context.get_current(),
+    )
+    root_baggage_token = otel_context.attach(ctx_with_root)
+
+    handle = ScenarioTraceHandle(
+        trace_id=trace_id_hex,
+        span_id=span_id_hex,
+        experiment_id=exp_id,
+        _span=root_span,
+    )
     succeeded = True
     try:
         with trace.use_span(root_span, end_on_exit=False):
@@ -112,12 +335,16 @@ def scenario_trace_context(
         handle.set_error(str(exc))
         raise
     finally:
+        otel_context.detach(root_baggage_token)
+        otel_context.detach(exp_token)
         if succeeded:
             root_span.set_status(Status(StatusCode.OK))
         root_span.end()
-        _ = _PROVIDER.force_flush()
+        _ = provider.force_flush()
 
 
 def flush_and_shutdown_telemetry() -> None:
-    """Flush and shut down the shared OTel tracer provider at process exit."""
-    shutdown_tracer_provider()
+    """Flush and shut down the eval OTel tracer provider at process exit."""
+    if _state.eval_provider is not None:
+        _state.eval_provider.shutdown()
+        _state.eval_provider = None

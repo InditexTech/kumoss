@@ -48,8 +48,6 @@ class InMemoryLangfuseTransport:
         self.prompts: dict[str, list[_PromptVersionRecord]] = {}
         self.datasets: dict[str, dict[str, Any]] = {}
         self.dataset_items: dict[str, dict[str, Any]] = {}
-        self.dataset_runs: dict[tuple[str, str], str] = {}
-        self.dataset_run_items: list[dict[str, Any]] = []
         self.scores: dict[str, dict[str, Any]] = {}
         self.requests: list[tuple[str, str]] = []
 
@@ -106,8 +104,6 @@ class InMemoryLangfuseTransport:
             return self._handle_datasets(request, path)
         if path == "/api/public/dataset-items":
             return self._handle_dataset_items(request)
-        if path == "/api/public/dataset-run-items":
-            return self._handle_dataset_run_items(request)
         if path == "/api/public/scores":
             return self._handle_scores(request)
         return httpx.Response(404, json={"message": f"Unknown endpoint {path}"})
@@ -270,30 +266,6 @@ class InMemoryLangfuseTransport:
                 },
             )
         return httpx.Response(405, json={"message": "Method not allowed"})
-
-    def _handle_dataset_run_items(self, request: httpx.Request) -> httpx.Response:
-        if request.method != "POST":
-            return httpx.Response(405, json={"message": "Method not allowed"})
-        body = json.loads(request.content)
-        item_id = body["datasetItemId"]
-        item = self.dataset_items.get(item_id)
-        if item is None:
-            return httpx.Response(
-                404, json={"message": f"Dataset item '{item_id}' not found"}
-            )
-        run_key = (item["datasetName"], body["runName"])
-        run_id = self.dataset_runs.setdefault(run_key, f"run-{uuid4().hex[:12]}")
-        record: dict[str, Any] = {
-            "id": f"dri-{uuid4().hex[:12]}",
-            "datasetRunId": run_id,
-            "datasetRunName": body["runName"],
-            "runDescription": body.get("runDescription", ""),
-            "datasetItemId": item_id,
-            "traceId": body["traceId"],
-            "metadata": body.get("metadata") or {},
-        }
-        self.dataset_run_items.append(record)
-        return httpx.Response(200, json=record)
 
     def _handle_scores(self, request: httpx.Request) -> httpx.Response:
         if request.method != "POST":

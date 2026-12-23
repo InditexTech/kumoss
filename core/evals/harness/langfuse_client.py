@@ -2,10 +2,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Async Langfuse v4 REST client for Datasets, Dataset Runs, and Scores.
+"""Async Langfuse v4 REST client for Datasets and Scores.
 
 Uses ``httpx.AsyncClient`` directly (zero new dependencies; never installs the
-``langfuse`` Python SDK).
+``langfuse`` Python SDK). Experiment runs and dataset run items are ingested
+natively over OpenTelemetry (see ``evals.harness.otel_bridge``).
 """
 
 from __future__ import annotations
@@ -113,28 +114,6 @@ class LangfuseEvalClient:
                 "expectedOutput": expected_output,
                 "metadata": metadata,
                 "status": "ACTIVE",
-            },
-        )
-        _ = response.raise_for_status()
-        return response.json()
-
-    async def create_dataset_run_item(
-        self,
-        run_name: str,
-        run_description: str,
-        dataset_item_id: str,
-        trace_id: str,
-        metadata: dict[str, Any],
-    ) -> dict[str, Any]:
-        """Link a scenario trace to a dataset item inside a named Langfuse experiment run."""
-        response = await self._client.post(
-            "dataset-run-items",
-            json={
-                "runName": run_name,
-                "runDescription": run_description,
-                "datasetItemId": dataset_item_id,
-                "traceId": trace_id,
-                "metadata": metadata,
             },
         )
         _ = response.raise_for_status()

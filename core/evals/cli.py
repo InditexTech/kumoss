@@ -274,11 +274,11 @@ async def _cmd_sync_datasets(args: argparse.Namespace) -> int:
         return 0
 
     async with LangfuseEvalClient.from_system_config() as client:
-        counts = await sync_scenarios_to_langfuse(scenarios, client)
+        synced = await sync_scenarios_to_langfuse(scenarios, client)
 
     print("Synced Langfuse Datasets:")
-    for dataset_name, count in counts.items():
-        print(f"  - {dataset_name}: {count} item(s)")
+    for dataset_name, info in synced.items():
+        print(f"  - {dataset_name} ({info.id}): {info.item_count} item(s)")
     return 0
 
 

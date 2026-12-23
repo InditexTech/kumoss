@@ -16,7 +16,7 @@ from evals.harness.langfuse_client import LangfuseEvalClient
 
 
 class TestLangfuseEvalClient(unittest.IsolatedAsyncioTestCase):
-    async def test_dataset_run_and_score_lifecycle(self) -> None:
+    async def test_dataset_and_score_lifecycle(self) -> None:
         mem = InMemoryLangfuseTransport()
         async with LangfuseEvalClient(
             base_url="http://langfuse.invalid/",
@@ -32,6 +32,7 @@ class TestLangfuseEvalClient(unittest.IsolatedAsyncioTestCase):
                 metadata={"tier": "tier1"},
             )
             self.assertEqual(ds["name"], "kumoss/tier1/requests_filter")
+            self.assertTrue(ds["id"])
 
             item = await client.upsert_dataset_item(
                 dataset_name="kumoss/tier1/requests_filter",
@@ -52,16 +53,6 @@ class TestLangfuseEvalClient(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(item_again["id"], item["id"])
             self.assertEqual(len(mem.dataset_items), 1)
-
-            run_item = await client.create_dataset_run_item(
-                run_name="eval-2026-main",
-                run_description="Prompt seed run",
-                dataset_item_id=item["id"],
-                trace_id="0" * 31 + "1",
-                metadata={"model": "sonnet"},
-            )
-            run_id = run_item["datasetRunId"]
-            self.assertTrue(run_id)
 
             await client.create_score(
                 score_id="s-bool",
@@ -85,18 +76,11 @@ class TestLangfuseEvalClient(unittest.IsolatedAsyncioTestCase):
                 data_type="CATEGORICAL",
                 string_value="PASS",
             )
-            await client.create_score(
-                score_id="s-run",
-                dataset_run_id=run_id,
-                name="run_pass_rate",
-                data_type="NUMERIC",
-                value=1.0,
-            )
             with self.assertRaises(ValueError):
                 await client.create_score(
                     score_id="s-invalid",
                     trace_id="0" * 31 + "1",
-                    dataset_run_id=run_id,
+                    dataset_run_id="run-1",
                     name="both_targets",
                     data_type="NUMERIC",
                     value=1.0,
@@ -107,5 +91,3 @@ class TestLangfuseEvalClient(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("datasetRunId", mem.scores["s-bool"])
         self.assertEqual(mem.scores["s-num"]["value"], 123.4)
         self.assertEqual(mem.scores["s-cat"]["stringValue"], "PASS")
-        self.assertEqual(mem.scores["s-run"]["datasetRunId"], run_id)
-        self.assertNotIn("traceId", mem.scores["s-run"])

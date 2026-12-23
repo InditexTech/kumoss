@@ -287,8 +287,8 @@ is flat.
   one system prompt.
 * *Scores, evaluations, datasets.* Live user sessions do not populate
   Langfuse datasets or scores. The opt-in evaluation harness uploads Git
-  scenarios to Langfuse Datasets, links scenario traces to Dataset Runs, and
-  records deterministic and LLM-judge scores. See
+  scenarios to Langfuse Datasets, exports Langfuse v4 experiments over
+  OpenTelemetry, and records deterministic and LLM-judge scores. See
   xref:main:guides/evaluate-and-benchmark.adoc[Evaluate and benchmark].
 * *Logs.* Application logs go to the container's standard output and
   are not correlated with traces.

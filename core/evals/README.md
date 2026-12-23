@@ -109,7 +109,7 @@ writes a JSON report, and exits with a non-zero status if any gate fails.
 | `--tag <tag>` | *(all)* | Repeatable tag filter (scenarios must carry every given tag) |
 | `--id <id>` | *(all)* | Repeatable exact scenario ID filter |
 | `--prompts <spec>` | `seed` | `seed` (disk seeds in memory) or `langfuse:<label>` (any Langfuse prompt or policy label) |
-| `--langfuse {auto,on,off}` | `auto` | Export unified traces, dataset run items, and scores to Langfuse |
+| `--langfuse {auto,on,off}` | `auto` | Export Langfuse v4 OTel experiments, traces, and scores to Langfuse |
 | `--run-name <str>` | auto | Experiment run name (defaults to `eval-<UTC timestamp>-<git sha>`) |
 | `--main-model <id>` | config | Override the main LiteLLM model ID |
 | `--small-model <id>` | config | Override the small LiteLLM model ID |

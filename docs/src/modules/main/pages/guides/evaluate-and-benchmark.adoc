@@ -756,34 +756,40 @@ docker compose exec core python -m evals sync-datasets
 
 Open the Langfuse UI at `\http://localhost:3000` (see
 xref:main:guides/monitor-with-langfuse.adoc[Monitor with Langfuse] for login
-details). When `--langfuse` is `auto` or `on`, the harness populates four
-views.
+details). When `--langfuse` is `auto` or `on`, the harness exports Langfuse v4
+experiment attributes over OpenTelemetry (`langfuse.experiment.*` with
+`x-langfuse-ingestion-version: 4`) and uploads scores to each trace. This
+populates four views.
+
+=== Experiments view
+
+Open *Experiments* in the left navigation bar. Each `run` invocation creates
+one dataset-backed experiment per target dataset (named
+`<run_name> (<tier>/<target>)`).
+
+* Select two or more experiments (for example, `ab-prompts-seed` and
+  `ab-prompts-exp-v2`) to compare pass rates, score averages, latency, and
+  token cost side by side.
+* Inspect experiment metadata (`prompt_source`, `main_model`, `small_model`,
+  and `terraform_mode`) to see which settings produced each result.
+* Open any experiment item to compare its input, expected assertions, actual
+  output, and attached scores.
 
 === Datasets view
 
 Open *Datasets* in the left navigation bar. The harness groups scenarios by
 tier and target (for example, `kumoss/tier1/requests_filter` and
 `kumoss/tier2/crud_end_to_end`). Each item stores the scenario input, expected
-assertions, tags, and provider metadata.
-
-=== Comparing runs side by side
-
-Select a dataset and open its *Runs* tab:
-
-* Select two or more experiment runs (for example, `ab-prompts-seed` and
-  `ab-prompts-exp-v2`) to compare pass rates, score averages, latency, and
-  token cost.
-* Inspect each run item's metadata (`prompt_source`, `main_model`,
-  `small_model`, and `terraform_mode`) to see which settings produced each
-  result.
+assertions, tags, and provider metadata, and links back to its OTel-ingested
+experiments.
 
 === Unified scenario trace tree
 
-Select the linked trace on any dataset run item to inspect its observation
+Select the linked trace on any experiment item to inspect its observation
 tree. In live sessions, each chain starts a separate trace. In evaluations,
 the harness opens one root span (`Eval - <scenario_id>`) with tags `eval`,
-`<tier>`, `<target>`, and `<providers>`. All child observations appear under
-that span:
+`<tier>`, `<target>`, and `<providers>`, and propagates `langfuse.experiment.*`
+baggage to every child span:
 
 * `Chain - *` agent spans (`REQUESTS_FILTER`, `PROMPT_COMPOSITOR`,
   `IAC_GENERATOR`, `TARGET_GENERATOR`, `INTENT_CHECKER`, and
@@ -797,7 +803,7 @@ that span:
 
 === Filtering by scores
 
-Open *Scores*, *Traces*, or *Dataset Runs* to filter results by any metric:
+Open *Scores*, *Traces*, or *Experiments* to filter results by any metric:
 
 * `overall_passed` (`BOOLEAN`) — the overall scenario gate verdict.
 * `converged` (`BOOLEAN`) and `validation_iterations` (`NUMERIC`) —

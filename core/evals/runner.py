@@ -11,10 +11,12 @@ import json
 import subprocess
 import time
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from opentelemetry.sdk.trace import TracerProvider
 from src.application.exceptions import RequestFilterException
 from src.domains.dto import ComplianceCheckReport, TerraformPlanDTO
 from src.domains.entities import History
@@ -39,7 +41,10 @@ from evals.evaluators import (
 from evals.factory import EvalAppFactory, EvalRunConfig, EvalServiceBundle
 from evals.harness.db_shim import InMemoryDatabaseShim, orchestration_override
 from evals.harness.langfuse_client import LangfuseEvalClient
-from evals.harness.otel_bridge import scenario_trace_context
+from evals.harness.otel_bridge import (
+    eval_telemetry_provider,
+    scenario_trace_context,
+)
 from evals.harness.prompt_source import prompt_source_override
 from evals.harness.recording_tracer import RecordingTracer
 from evals.harness.workspace_builder import WorkspaceFixtureBuilder
@@ -70,23 +75,32 @@ def _short_git_sha() -> str:
     return ""
 
 
+@dataclass(frozen=True)
+class SyncedDataset:
+    """Langfuse dataset server ID and number of items synced."""
+
+    id: str
+    item_count: int
+
+
 async def sync_scenarios_to_langfuse(
     scenarios: Sequence[ScenarioSpec],
     client: LangfuseEvalClient,
-) -> dict[str, int]:
+) -> dict[str, SyncedDataset]:
     """Idempotently upsert datasets and items for ``scenarios`` into Langfuse."""
     grouped: dict[str, list[ScenarioSpec]] = {}
     for spec in scenarios:
         grouped.setdefault(spec.dataset_name(), []).append(spec)
 
-    counts: dict[str, int] = {}
+    synced: dict[str, SyncedDataset] = {}
     for dataset_name, items in sorted(grouped.items()):
         sample = items[0]
-        _ = await client.upsert_dataset(
+        dataset = await client.upsert_dataset(
             name=dataset_name,
             description=f"Kumoss {sample.tier} evaluation dataset for {sample.target}",
             metadata={"tier": sample.tier, "target": sample.target},
         )
+        dataset_id = str(dataset.get("id") or "")
         for spec in items:
             _ = await client.upsert_dataset_item(
                 dataset_name=dataset_name,
@@ -102,8 +116,8 @@ async def sync_scenarios_to_langfuse(
                     "providers": [p.provider for p in spec.context.providers],
                 },
             )
-        counts[dataset_name] = len(items)
-    return counts
+        synced[dataset_name] = SyncedDataset(id=dataset_id, item_count=len(items))
+    return synced
 
 
 class EvalRunner:
@@ -115,6 +129,7 @@ class EvalRunner:
         *,
         factory: EvalAppFactory | None = None,
         langfuse_client: LangfuseEvalClient | None = None,
+        otel_provider: TracerProvider | None = None,
         fixtures_dir: Path | None = None,
         workspaces_base_dir: Path | None = None,
         evaluators: Sequence[BaseEvaluator] | None = None,
@@ -122,6 +137,7 @@ class EvalRunner:
         self._config: EvalRunConfig = config
         self._factory: EvalAppFactory = factory or EvalAppFactory(config)
         self._langfuse_client: LangfuseEvalClient | None = langfuse_client
+        self._otel_provider: TracerProvider | None = otel_provider
         self._fixtures_dir: Path | None = fixtures_dir
         self._workspaces_base_dir: Path | None = workspaces_base_dir
         self._custom_evaluators: Sequence[BaseEvaluator] | None = evaluators
@@ -133,8 +149,9 @@ class EvalRunner:
         langfuse_enabled, owns_client, lf_client = await self._resolve_langfuse()
 
         try:
+            synced_datasets: dict[str, SyncedDataset] = {}
             if langfuse_enabled and lf_client is not None and scenarios:
-                _ = await sync_scenarios_to_langfuse(scenarios, lf_client)
+                synced_datasets = await sync_scenarios_to_langfuse(scenarios, lf_client)
 
             builder = WorkspaceFixtureBuilder(
                 run_id=run_name,
@@ -147,15 +164,21 @@ class EvalRunner:
             db_shim = InMemoryDatabaseShim()
 
             with (
+                eval_telemetry_provider(
+                    enabled=langfuse_enabled,
+                    provider=self._otel_provider,
+                ),
                 prompt_source_override(self._config.prompt_source),
                 db_shim,
             ):
 
                 async def _bounded(spec: ScenarioSpec) -> ScenarioResult:
                     async with semaphore:
+                        ds = synced_datasets.get(spec.dataset_name())
                         return await self._run_one(
                             spec=spec,
                             run_name=run_name,
+                            dataset_id=ds.id if ds else None,
                             builder=builder,
                             db_shim=db_shim,
                             langfuse_enabled=langfuse_enabled,
@@ -213,6 +236,7 @@ class EvalRunner:
         *,
         spec: ScenarioSpec,
         run_name: str,
+        dataset_id: str | None,
         builder: WorkspaceFixtureBuilder,
         db_shim: InMemoryDatabaseShim,
         langfuse_enabled: bool,
@@ -229,6 +253,7 @@ class EvalRunner:
                 return await self._execute_isolated(
                     spec=spec,
                     run_name=run_name,
+                    dataset_id=dataset_id,
                     builder=builder,
                     db_shim=db_shim,
                     langfuse_enabled=langfuse_enabled,
@@ -237,6 +262,7 @@ class EvalRunner:
         return await self._execute_isolated(
             spec=spec,
             run_name=run_name,
+            dataset_id=dataset_id,
             builder=builder,
             db_shim=db_shim,
             langfuse_enabled=langfuse_enabled,
@@ -248,6 +274,7 @@ class EvalRunner:
         *,
         spec: ScenarioSpec,
         run_name: str,
+        dataset_id: str | None,
         builder: WorkspaceFixtureBuilder,
         db_shim: InMemoryDatabaseShim,
         langfuse_enabled: bool,
@@ -289,10 +316,19 @@ class EvalRunner:
             )
             recording_tracer = RecordingTracer(delegate=delegate_tracer)
 
+            experiment_description = (
+                f"prompts={self._config.prompt_source}, "
+                + f"main={self._config.resolved_main_model}, "
+                + f"small={self._config.resolved_small_model}"
+            )
             with scenario_trace_context(
                 spec,
                 session_id=str(bundle.ctx.id),
                 run_name=run_name,
+                experiment_id=f"{run_name}:{spec.dataset_name()}",
+                experiment_name=f"{run_name} ({spec.tier}/{spec.target})",
+                experiment_description=experiment_description,
+                dataset_id=dataset_id,
                 metadata=run_meta,
                 enabled=langfuse_enabled,
             ) as trace_handle:
@@ -364,17 +400,16 @@ class EvalRunner:
                     }
                 )
                 trace_id = trace_handle.trace_id
+                experiment_id = trace_handle.experiment_id
 
-        dataset_run_id: str | None = None
         if langfuse_enabled and lf_client is not None and trace_id is not None:
-            dataset_run_id = await self._publish_to_langfuse(
+            await self._publish_scores_to_langfuse(
                 lf_client=lf_client,
                 spec=spec,
                 run_name=run_name,
                 trace_id=trace_id,
                 scores=scores,
                 passed=passed,
-                metadata=run_meta,
             )
 
         return ScenarioResult(
@@ -386,7 +421,7 @@ class EvalRunner:
             scores=scores,
             trajectory=trajectory,
             trace_id=trace_id,
-            dataset_run_id=dataset_run_id,
+            experiment_id=experiment_id,
             error=error_msg,
             metadata=run_meta,
         )
@@ -591,7 +626,7 @@ class EvalRunner:
             return data if isinstance(data, dict) else None
         return None
 
-    async def _publish_to_langfuse(
+    async def _publish_scores_to_langfuse(
         self,
         *,
         lf_client: LangfuseEvalClient,
@@ -600,24 +635,10 @@ class EvalRunner:
         trace_id: str,
         scores: Sequence[EvalScore],
         passed: bool,
-        metadata: dict[str, Any],
-    ) -> str | None:
-        run_item = await lf_client.create_dataset_run_item(
-            run_name=run_name,
-            run_description=(
-                f"prompts={self._config.prompt_source}, "
-                + f"main={self._config.resolved_main_model}, "
-                + f"small={self._config.resolved_small_model}"
-            ),
-            dataset_item_id=spec.dataset_item_id(),
-            trace_id=trace_id,
-            metadata=metadata,
-        )
-        dataset_run_id = run_item.get("datasetRunId")
-
-        # Attach per-scenario scores to trace_id only: Langfuse v4 rejects
-        # payloads that set both traceId and datasetRunId, and aggregates trace
-        # scores onto the dataset run automatically via dataset-run-items.
+    ) -> None:
+        # Attach per-scenario scores to trace_id only: Langfuse v4 links traces
+        # to experiments and dataset runs natively via langfuse.experiment.*
+        # OTel attributes, and aggregates trace scores onto the experiment view.
         await lf_client.create_score(
             score_id=f"{run_name}:{spec.id}:overall_passed",
             trace_id=trace_id,
@@ -638,7 +659,6 @@ class EvalRunner:
                 string_value=score.string_value,
                 comment=score.comment,
             )
-        return str(dataset_run_id) if dataset_run_id else None
 
 
 def _git_diff_against_main(repo_dir: Path) -> str:

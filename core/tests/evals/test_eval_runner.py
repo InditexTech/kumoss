@@ -20,8 +20,11 @@ from evals.harness.in_memory_langfuse import (
     InMemoryLangfuseTransport,
 )
 from evals.harness.langfuse_client import LangfuseEvalClient
+from evals.harness.otel_bridge import ExperimentAttr, build_eval_tracer_provider
 from evals.models import ScenarioSpec
 from evals.runner import EvalRunner
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from src.domains.dto import (
     LLMMetadata,
     LLMResponseDTO,
@@ -109,6 +112,12 @@ class TestEvalRunner(unittest.IsolatedAsyncioTestCase):
             config, main_llm_provider=mock_llm, small_llm_provider=mock_llm
         )
 
+        exporter = InMemorySpanExporter()
+        otel_provider = build_eval_tracer_provider(
+            extra_processors=[SimpleSpanProcessor(exporter)],
+            export_otlp=False,
+        )
+
         with tempfile.TemporaryDirectory() as tmp:
             async with LangfuseEvalClient(
                 base_url="http://langfuse.invalid/",
@@ -120,6 +129,7 @@ class TestEvalRunner(unittest.IsolatedAsyncioTestCase):
                     config,
                     factory=factory,
                     langfuse_client=lf_client,
+                    otel_provider=otel_provider,
                     workspaces_base_dir=Path(tmp),
                 )
                 report = await runner.run([spec])
@@ -130,10 +140,47 @@ class TestEvalRunner(unittest.IsolatedAsyncioTestCase):
         res = report.results[0]
         self.assertTrue(res.passed)
         self.assertIsNotNone(res.trace_id)
-        self.assertIsNotNone(res.dataset_run_id)
+        expected_exp_id = "test-run-rf:kumoss/tier1/requests_filter"
+        self.assertEqual(res.experiment_id, expected_exp_id)
         self.assertIn("kumoss/tier1/requests_filter", mem.datasets)
-        self.assertEqual(len(mem.dataset_run_items), 1)
+        dataset_id = mem.datasets["kumoss/tier1/requests_filter"]["id"]
         self.assertIn("test-run-rf:runner-rf-accept:overall_passed", mem.scores)
+        self.assertFalse(
+            any(path == "/api/public/dataset-run-items" for _, path in mem.requests)
+        )
+
+        spans = exporter.get_finished_spans()
+        self.assertGreaterEqual(len(spans), 2)
+        root_spans = [s for s in spans if s.name == "Eval - runner-rf-accept"]
+        self.assertEqual(len(root_spans), 1)
+        root = root_spans[0]
+        root_span_id_hex = format(root.context.span_id, "016x")
+        root_attrs = dict(root.attributes or {})
+        self.assertEqual(root_attrs[ExperimentAttr.ID], expected_exp_id)
+        self.assertEqual(
+            root_attrs[ExperimentAttr.NAME], "test-run-rf (tier1/requests_filter)"
+        )
+        self.assertEqual(root_attrs[ExperimentAttr.DATASET_ID], dataset_id)
+        self.assertEqual(
+            root_attrs[ExperimentAttr.ITEM_ID],
+            "kumoss/tier1/requests_filter:runner-rf-accept",
+        )
+        self.assertEqual(
+            root_attrs[ExperimentAttr.ITEM_ROOT_OBSERVATION_ID], root_span_id_hex
+        )
+        self.assertIn(ExperimentAttr.ITEM_EXPECTED_OUTPUT, root_attrs)
+        self.assertIn(ExperimentAttr.DESCRIPTION, root_attrs)
+
+        # Child spans inherit langfuse.experiment.* via BaggageSpanProcessor
+        child_spans = [s for s in spans if s.name != "Eval - runner-rf-accept"]
+        self.assertTrue(child_spans)
+        for child in child_spans:
+            c_attrs = dict(child.attributes or {})
+            self.assertEqual(c_attrs[ExperimentAttr.ID], expected_exp_id)
+            self.assertEqual(c_attrs[ExperimentAttr.DATASET_ID], dataset_id)
+            self.assertEqual(
+                c_attrs[ExperimentAttr.ITEM_ROOT_OBSERVATION_ID], root_span_id_hex
+            )
 
     async def test_runs_tier2_generate_validate_self_repair_offline_hcl(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
