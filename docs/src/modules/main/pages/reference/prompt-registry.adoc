@@ -270,8 +270,11 @@ and abbreviations
 
 |Intent checker (generate rounds, when
 `orchestration.enable_compliance_checker` is `true`)
-|`general/intent/rules` only; none of the conventions, which guide
-generation and are not checked by any agent
+|`general/intent/rules`; the IaC generator's conventions
+(`general/guidelines/terraform` and each provider's `resource_creation`,
+`networking`, and `permissions`) and the selected `<provider>/resources/*`.
+It counts the changes these ask for as requested, but never checks
+whether the plan follows them
 
 |Compliance policies (same condition; evaluated by OPA, not a model)
 |`general/policies/compliance`, and `<provider>/policies/compliance`
