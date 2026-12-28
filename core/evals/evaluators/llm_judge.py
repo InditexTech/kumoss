@@ -254,9 +254,15 @@ def _build_judge_query(
             f"### Terraform Plan / Validation Output\n```text\n{artifacts.plan_text[:8000]}\n```"
         )
     if artifacts.repo_dir is not None and artifacts.repo_dir.is_dir():
+        from src.shared.config import system_config
+
         tf_snippets: list[str] = []
         for path in sorted(artifacts.repo_dir.rglob("*.tf")):
-            if ".terraform" in path.parts or ".git" in path.parts:
+            if (
+                ".terraform" in path.parts
+                or ".git" in path.parts
+                or path.name == system_config.paths.backend_override_filename
+            ):
                 continue
             rel = path.relative_to(artifacts.repo_dir).as_posix()
             tf_snippets.append(
