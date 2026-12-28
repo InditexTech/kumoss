@@ -282,6 +282,30 @@ class InMemoryLangfuseTransport:
                     )
                 },
             )
+        if "value" not in body:
+            return httpx.Response(
+                400, json={"message": "Score payload requires 'value'"}
+            )
+        data_type = body.get("dataType")
+        val = body["value"]
+        if data_type == "CATEGORICAL":
+            if not isinstance(val, str) or not val:
+                return httpx.Response(
+                    400,
+                    json={"message": "CATEGORICAL score requires non-empty string 'value'"},
+                )
+        elif data_type == "BOOLEAN":
+            if isinstance(val, bool) or val not in (0, 1):
+                return httpx.Response(
+                    400,
+                    json={"message": "BOOLEAN score requires numeric 0 or 1 'value'"},
+                )
+        elif data_type == "NUMERIC":
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                return httpx.Response(
+                    400,
+                    json={"message": "NUMERIC score requires numeric 'value'"},
+                )
         score_id = body.get("id") or f"score-{uuid4().hex[:12]}"
         record = {**body, "id": score_id}
         self.scores[score_id] = record

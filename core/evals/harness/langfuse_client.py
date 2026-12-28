@@ -161,7 +161,7 @@ class LangfuseEvalClient:
         elif data_type == "CATEGORICAL":
             if not string_value:
                 raise ValueError(f"CATEGORICAL score '{name}' requires string_value")
-            payload["stringValue"] = string_value
+            payload["value"] = string_value
 
         if comment:
             payload["comment"] = comment

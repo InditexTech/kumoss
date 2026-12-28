@@ -90,4 +90,28 @@ class TestLangfuseEvalClient(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(mem.scores["s-bool"]["dataType"], "BOOLEAN")
         self.assertNotIn("datasetRunId", mem.scores["s-bool"])
         self.assertEqual(mem.scores["s-num"]["value"], 123.4)
-        self.assertEqual(mem.scores["s-cat"]["stringValue"], "PASS")
+        self.assertEqual(mem.scores["s-cat"]["value"], "PASS")
+        self.assertNotIn("stringValue", mem.scores["s-cat"])
+
+    async def test_in_memory_transport_rejects_malformed_categorical_score(
+        self,
+    ) -> None:
+        import httpx
+
+        mem = InMemoryLangfuseTransport()
+        async with httpx.AsyncClient(
+            base_url="http://langfuse.invalid/api/public/",
+            auth=httpx.BasicAuth(DEFAULT_PUBLIC_KEY, DEFAULT_SECRET_KEY),
+            transport=mem.as_httpx_transport(),
+        ) as raw_client:
+            resp = await raw_client.post(
+                "scores",
+                json={
+                    "id": "s-bad-cat",
+                    "traceId": "0" * 31 + "1",
+                    "name": "outcome",
+                    "dataType": "CATEGORICAL",
+                    "stringValue": "PASS",
+                },
+            )
+        self.assertEqual(resp.status_code, 400)
