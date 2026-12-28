@@ -25,6 +25,11 @@ updates:
       codeql-action:
         patterns:
           - github/codeql-action/*
+    # gh-aw lock files (*.lock.yml) are compiler output: Dependabot edits
+    # them in place and leaves the embedded manifest and compiler version
+    # stale. Upgrade gh-aw with `gh aw upgrade` / `gh aw compile` instead.
+    ignore:
+      - dependency-name: github/gh-aw-actions/*
 
   # Python packages live in uv-managed projects (core, services/*, and the
   # authz conformance suite). One entry for all of them, so a dependency

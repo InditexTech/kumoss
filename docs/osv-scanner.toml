@@ -35,3 +35,33 @@ reason = "css-what 6.x (fixed only in 8.x; same chain via node-html-parser -> cs
 id = "GHSA-9j36-46c5-8qff"
 effectiveUntil = 2027-03-10
 reason = "css-what 6.x (fixed only in 8.x; same chain via node-html-parser -> css-select ^5): serializing deeply nested selector ASTs exhausts the stack. Dev-only, docs build time on repository-controlled selectors; never shipped or exposed to untrusted input."
+
+[[IgnoredVulns]]
+id = "GHSA-42h4-gpjh-8xhf"
+effectiveUntil = 2027-03-28
+reason = "domutils 3.x (fixed only in 4.1.0; reached via @inditextech/docouture-antora-extensions -> node-html-parser -> css-select ^5, and no node-html-parser release allows css-select 7 yet): domutils: Many nodes from deeply nested or wide documents cause excessive CPU use in removeSubsets(). Dev-only, docs build time on repository-controlled HTML; never shipped or exposed to untrusted input."
+
+[[IgnoredVulns]]
+id = "GHSA-5pwf-qwq7-cwxj"
+effectiveUntil = 2027-03-28
+reason = "domutils 3.x (fixed only in 4.1.0; reached via @inditextech/docouture-antora-extensions -> node-html-parser -> css-select ^5, and no node-html-parser release allows css-select 7 yet): domutils: Deeply nested documents overflow the call stack in findOne(), existsOne() and getElementById(). Dev-only, docs build time on repository-controlled HTML; never shipped or exposed to untrusted input."
+
+[[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+effectiveUntil = 2027-03-28
+reason = "domutils 3.x (fixed only in 4.1.0; reached via @inditextech/docouture-antora-extensions -> node-html-parser -> css-select ^5, and no node-html-parser release allows css-select 7 yet): domutils: Nested feed items multiply media objects in getFeed(). Dev-only, docs build time on repository-controlled HTML; never shipped or exposed to untrusted input."
+
+[[IgnoredVulns]]
+id = "GHSA-f3vc-4w2g-4762"
+effectiveUntil = 2027-03-28
+reason = "domutils 3.x (fixed only in 4.1.0; reached via @inditextech/docouture-antora-extensions -> node-html-parser -> css-select ^5, and no node-html-parser release allows css-select 7 yet): domutils: Deeply nested documents overflow the call stack during text extraction. Dev-only, docs build time on repository-controlled HTML; never shipped or exposed to untrusted input."
+
+[[IgnoredVulns]]
+id = "GHSA-pvqx-4ghw-x6gp"
+effectiveUntil = 2027-03-28
+reason = "domutils 3.x (fixed only in 4.1.0; reached via @inditextech/docouture-antora-extensions -> node-html-parser -> css-select ^5, and no node-html-parser release allows css-select 7 yet): domutils: Comparing the positions of deeply nested nodes takes quadratic time. Dev-only, docs build time on repository-controlled HTML; never shipped or exposed to untrusted input."
+
+[[IgnoredVulns]]
+id = "GHSA-qx47-vpjg-465w"
+effectiveUntil = 2027-03-28
+reason = "domutils 3.x (fixed only in 4.1.0; reached via @inditextech/docouture-antora-extensions -> node-html-parser -> css-select ^5, and no node-html-parser release allows css-select 7 yet): domutils: Deeply nested documents make find() and findAll() take quadratic time. Dev-only, docs build time on repository-controlled HTML; never shipped or exposed to untrusted input."
