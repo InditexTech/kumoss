@@ -9,10 +9,16 @@ import unittest
 from dataclasses import dataclass
 
 import evals  # noqa: F401 - ensures bootstrap env defaults
-from evals.harness.otel_bridge import scenario_trace_context
+from evals.harness.otel_bridge import (
+    build_eval_tracer_provider,
+    eval_telemetry_provider,
+    scenario_trace_context,
+)
 from evals.harness.recording_tracer import RecordingTracer, SubInferenceLLMWrapper
 from evals.models import ScenarioSpec
-from opentelemetry.trace import INVALID_SPAN, Span
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import INVALID_SPAN, Span, StatusCode
 from src.domains.dto import (
     LLMMetadata,
     LLMResponseDTO,
@@ -214,3 +220,39 @@ class TestRecordingTracer(unittest.TestCase):
             self.assertIsNone(handle.trace_id)
             handle.set_output({"ok": True})
             handle.set_error("none")
+
+    def test_scenario_trace_context_preserves_recorded_error_status(self) -> None:
+        spec = ScenarioSpec.model_validate(
+            {
+                "id": "trace-err-status",
+                "name": "Trace error status",
+                "tier": "tier1",
+                "target": "requests_filter",
+                "query": "hello",
+                "assertions": {
+                    "requests_filter": {"expected_accepted": False},
+                },
+            }
+        )
+        exporter = InMemorySpanExporter()
+        provider = build_eval_tracer_provider(
+            extra_processors=[SimpleSpanProcessor(exporter)],
+            export_otlp=False,
+        )
+        with eval_telemetry_provider(enabled=True, provider=provider):
+            with scenario_trace_context(
+                spec, session_id="sess-err", run_name="run-1", enabled=True
+            ) as err_handle:
+                err_handle.set_error("RuntimeError: boom")
+
+            with scenario_trace_context(
+                spec, session_id="sess-ok", run_name="run-1", enabled=True
+            ) as ok_handle:
+                ok_handle.set_output({"passed": True})
+
+        spans = exporter.get_finished_spans()
+        self.assertEqual(len(spans), 2)
+        err_span, ok_span = spans
+        self.assertEqual(err_span.status.status_code, StatusCode.ERROR)
+        self.assertEqual(err_span.status.description, "RuntimeError: boom")
+        self.assertEqual(ok_span.status.status_code, StatusCode.OK)

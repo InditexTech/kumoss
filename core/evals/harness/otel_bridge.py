@@ -342,6 +342,7 @@ class ScenarioTraceHandle:
     span_id: str | None = None
     experiment_id: str | None = None
     _span: Span | None = None
+    has_error: bool = False
 
     def set_output(self, payload: Any) -> None:
         if self._span is None:
@@ -354,6 +355,7 @@ class ScenarioTraceHandle:
         self._span.set_attribute(Attr.OUTPUT, serialized)
 
     def set_error(self, message: str) -> None:
+        self.has_error = True
         if self._span is None:
             return
         self._span.set_attribute(Attr.LEVEL, "ERROR")
@@ -489,7 +491,7 @@ def scenario_trace_context(
     finally:
         otel_context.detach(root_baggage_token)
         otel_context.detach(exp_token)
-        if succeeded:
+        if succeeded and not handle.has_error:
             root_span.set_status(Status(StatusCode.OK))
         root_span.end()
 
