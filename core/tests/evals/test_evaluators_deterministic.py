@@ -36,6 +36,7 @@ from src.domains.dto import (
     TerraformPlanReport,
 )
 from src.domains.value_objects import Conventions
+from src.shared.config import system_config
 
 
 class TestDeterministicEvaluators(unittest.IsolatedAsyncioTestCase):
@@ -590,3 +591,43 @@ class TestDeterministicEvaluators(unittest.IsolatedAsyncioTestCase):
             )
             by_name = {s.name: s for s in scores}
             self.assertFalse(by_name["hcl_required_resources"].passed)
+
+    async def test_hcl_ast_excludes_backend_override_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_dir = Path(tmp)
+            (repo_dir / "main.tf").write_text(
+                'resource "aws_s3_bucket" "app" {\n  bucket = "orders-dev"\n}\n',
+                encoding="utf-8",
+            )
+            (repo_dir / system_config.paths.backend_override_filename).write_text(
+                'terraform {\n  backend "s3" {\n'
+                '    bucket     = "kumoss-terraform-state"\n'
+                '    access_key = "SUPER_SECRET_ACCESS"\n'
+                '    secret_key = "SUPER_SECRET_KEY"\n'
+                "  }\n}\n",
+                encoding="utf-8",
+            )
+            spec = ScenarioSpec.model_validate(
+                {
+                    "id": "hcl-exclude-backend-override",
+                    "name": "Exclude backend override",
+                    "tier": "tier2",
+                    "target": "crud_end_to_end",
+                    "query": "Create S3 bucket",
+                    "assertions": {
+                        "hcl": {
+                            "must_parse_all_tf": True,
+                            "forbidden_patterns": [r"access_key", r"secret_key"],
+                        }
+                    },
+                }
+            )
+            scores = await HclAstEvaluator().evaluate(
+                EvaluationArtifacts(
+                    scenario=spec, trajectory=TrajectorySummary(), repo_dir=repo_dir
+                )
+            )
+            by_name = {s.name: s for s in scores}
+            self.assertTrue(by_name["hcl_parse_valid"].passed)
+            self.assertEqual(by_name["hcl_parse_valid"].comment, "Parsed 1 .tf file(s)")
+            self.assertTrue(by_name["hcl_no_forbidden_patterns"].passed)

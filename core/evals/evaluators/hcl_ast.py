@@ -17,6 +17,7 @@ from lark.exceptions import LarkError
 
 from evals.evaluators.base import BaseEvaluator, EvaluationArtifacts
 from evals.models import EvalScore, ResourceAssertion
+from src.shared.config import system_config
 
 
 class HclAstEvaluator(BaseEvaluator):
@@ -30,10 +31,13 @@ class HclAstEvaluator(BaseEvaluator):
         if assertion is None or artifacts.repo_dir is None:
             return []
 
+        backend_override = system_config.paths.backend_override_filename
         tf_files = sorted(
             p
             for p in artifacts.repo_dir.rglob("*.tf")
-            if ".terraform" not in p.parts and ".git" not in p.parts
+            if ".terraform" not in p.parts
+            and ".git" not in p.parts
+            and p.name != backend_override
         )
 
         parsed_docs: list[dict[str, Any]] = []
