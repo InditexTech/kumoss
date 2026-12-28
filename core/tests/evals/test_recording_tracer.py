@@ -14,7 +14,11 @@ from evals.harness.otel_bridge import (
     eval_telemetry_provider,
     scenario_trace_context,
 )
-from evals.harness.recording_tracer import RecordingTracer, SubInferenceLLMWrapper
+from evals.harness.recording_tracer import (
+    EvalToolOrchestrationService,
+    RecordingTracer,
+    SubInferenceLLMWrapper,
+)
 from evals.models import ScenarioSpec
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -256,3 +260,167 @@ class TestRecordingTracer(unittest.TestCase):
         self.assertEqual(err_span.status.status_code, StatusCode.ERROR)
         self.assertEqual(err_span.status.description, "RuntimeError: boom")
         self.assertEqual(ok_span.status.status_code, StatusCode.OK)
+
+    def test_terminal_batch_duplicate_recorded_without_double_counting(self) -> None:
+        import asyncio
+        from typing import Any, override
+
+        from src.domains.interfaces.tool_registry_interface import IToolRegistry
+        from src.domains.services.llm_service import LLMOrchestrationService
+        from src.shared.constants import ToolContext
+
+        class _MinimalRegistry(IToolRegistry):
+            def __init__(self) -> None:
+                self._read_tool = ToolDefinitionDTO(
+                    name="read_file",
+                    description="Read file",
+                    parameters={
+                        "type": "object",
+                        "properties": {"target_file": {"type": "string"}},
+                        "required": ["target_file"],
+                    },
+                    context=ToolContext.WORKSPACE_INSPECTION,
+                    single_use=False,
+                    mutates_workspace=False,
+                )
+                self._done_tool = ToolDefinitionDTO(
+                    name="task_complete",
+                    description="Finish task",
+                    parameters={
+                        "type": "object",
+                        "properties": {"summary": {"type": "string"}},
+                        "required": ["summary"],
+                    },
+                    context=ToolContext.GENERAL_TASK_COMPLETION,
+                    single_use=False,
+                    mutates_workspace=False,
+                )
+
+            @override
+            def get_available_tools(
+                self, context: ToolContext
+            ) -> list[ToolDefinitionDTO]:
+                if context == ToolContext.WORKSPACE_INSPECTION:
+                    return [self._read_tool]
+                return [self._done_tool]
+
+            @override
+            def get_tool_definition(self, tool_name: str) -> ToolDefinitionDTO:
+                return (
+                    self._read_tool if tool_name == "read_file" else self._done_tool
+                )
+
+            @override
+            async def execute_tool(self, tool_call: ToolCallDTO) -> ToolResultDTO:
+                return ToolResultDTO(
+                    name=tool_call.name,
+                    tool_call_id=tool_call.id,
+                    success=True,
+                    result={"ok": True},
+                    error_message=None,
+                )
+
+            @override
+            def validate_tool_parameters(
+                self, tool_name: str, parameters: dict[str, Any]
+            ) -> bool:
+                _ = (tool_name, parameters)
+                return True
+
+        class _BatchingLLM(ILLMProvider):
+            def __init__(self) -> None:
+                self._last_invocation_params: dict[str, Any] | None = {}
+                self.turn: int = 0
+
+            @property
+            def model(self) -> str:
+                return "mock/main"
+
+            @trace_llm
+            @override
+            async def inference(
+                self,
+                msg: str | list[ToolResultDTO],
+                system_prompt: str | None = None,
+                tools: list[ToolDefinitionDTO] | None = None,
+                history: History | None = None,
+                thinking: bool = False,
+                notice: str | None = None,
+            ) -> LLMResponseDTO:
+                _ = (msg, system_prompt, tools, history, thinking, notice)
+                self.turn += 1
+                if self.turn == 1:
+                    # First read succeeds; second identical read in same turn is rejected
+                    # and followed by another LLM turn (tests deduplication).
+                    calls = [
+                        ToolCallDTO(
+                            id="c1",
+                            name="read_file",
+                            parameters={"target_file": "main.tf"},
+                        ),
+                        ToolCallDTO(
+                            id="c2",
+                            name="read_file",
+                            parameters={"target_file": "main.tf"},
+                        ),
+                    ]
+                else:
+                    # Terminal batch: duplicate read_file + task_complete -> no next turn!
+                    calls = [
+                        ToolCallDTO(
+                            id="c3",
+                            name="read_file",
+                            parameters={"target_file": "main.tf"},
+                        ),
+                        ToolCallDTO(
+                            id="c4",
+                            name="task_complete",
+                            parameters={"summary": "Done"},
+                        ),
+                    ]
+                return LLMResponseDTO(
+                    text="",
+                    metadata=LLMMetadata(
+                        input_tokens=10,
+                        output_tokens=5,
+                        finish_reason="tool_use",
+                        model=self.model,
+                    ),
+                    tool_calls=calls,
+                )
+
+        async def _run() -> RecordingTracer:
+            tracer = RecordingTracer(delegate=None)
+            tool_svc = EvalToolOrchestrationService(tool_registry=_MinimalRegistry())
+            llm = _BatchingLLM()
+            llm_svc = LLMOrchestrationService(
+                main_llm_provider=llm,
+                small_llm_provider=llm,
+                tool_service=tool_svc,
+            )
+            token = TracerService.set_current_tracer(tracer)
+            try:
+                _ = await llm_svc.generate(
+                    query="Inspect main.tf",
+                    tools=tool_svc.get_available_tools(ToolContext.WORKSPACE_INSPECTION),
+                    sentinel_tool=tool_svc.get_sentinel_tool(
+                        ToolContext.GENERAL_TASK_COMPLETION
+                    ),
+                    prompt=PromptTemplateDTO(
+                        type=PromptsLibrary.IAC_GENERATOR, prompt="sys"
+                    ),
+                )
+            finally:
+                TracerService.reset_current_tracer(token)
+            return tracer
+
+        tracer = asyncio.run(_run())
+        summary = tracer.summarize(converged=True, total_latency_ms=50.0)
+        # c1 (traced read_file) + c2 (dup, non-terminal) + c3 (dup, terminal) + c4 (task_complete)
+        self.assertEqual(summary.tool_calls_total, 4)
+        self.assertEqual(summary.tool_errors, 2)
+        self.assertEqual(summary.duplicate_tool_calls, 2)
+        self.assertEqual(
+            [tc.name for tc in tracer.tool_calls],
+            ["read_file", "read_file", "read_file", "task_complete"],
+        )

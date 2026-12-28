@@ -7,9 +7,10 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, final, override
+from typing import Any, cast, final, override
 
 from opentelemetry.trace import (
     INVALID_SPAN,
@@ -24,8 +25,11 @@ from src.domains.dto import (
     ToolResultDTO,
 )
 from src.domains.entities.history import History
+from src.domains.entities.tool_loop_state import ToolLoopState
 from src.domains.interfaces.llm_interface import ILLMProvider
 from src.domains.interfaces.tracer_interface import ITracer, TracedTerraformResult
+from src.domains.services.tool_service import ToolOrchestrationService
+from src.domains.services.tracer_service import TracerService
 
 from evals.models import TrajectorySummary
 
@@ -135,7 +139,9 @@ class RecordingTracer(ITracer):
         self._chain_stack: list[ChainRecord] = []
         self._current_chain_type: str | None = None
         self._recorded_tool_call_ids: set[str] = set()
+        self._recorded_result_objects: dict[int, ToolResultDTO] = {}
         self._pending_tool_calls: dict[str, tuple[ToolCallDTO, str | None]] = {}
+        self._duplicate_tool_calls: int = 0
 
     @override
     def trace_terraform(
@@ -218,8 +224,7 @@ class RecordingTracer(ITracer):
     ) -> Span:
         msg = kwargs.get("msg")
         notice = kwargs.get("notice")
-        self._record_untraced_tool_results(msg)
-        duplicate_count = _count_duplicate_tool_results(msg)
+        duplicate_count = self.record_tool_results(msg)
         had_nudge = bool(notice) or (
             isinstance(msg, str) and msg.startswith(_NO_TOOL_NUDGE_PREFIX)
         )
@@ -249,21 +254,46 @@ class RecordingTracer(ITracer):
             **kwargs,
         )
 
-    def _record_untraced_tool_results(self, msg: Any) -> None:
-        """Capture tool errors rejected before ``@trace_tool`` (e.g. invalid params/duplicates)."""
-        if not isinstance(msg, list):
-            return
-        for item in msg:
+    def record_tool_results(
+        self,
+        results: Any,
+        *,
+        tool_calls: Sequence[ToolCallDTO] | None = None,
+    ) -> int:
+        """Capture untraced tool errors (e.g. duplicates/invalid params) with deduplication.
+
+        Returns the number of newly recorded duplicate tool rejections.
+        """
+        if not isinstance(results, list):
+            return 0
+        calls_by_id = {tc.id: tc for tc in (tool_calls or ()) if tc.id}
+        new_duplicates = 0
+        for idx, item in enumerate(cast(list[Any], results)):
             if not isinstance(item, ToolResultDTO):
+                continue
+            if id(item) in self._recorded_result_objects:
                 continue
             call_id = item.tool_call_id or ""
             if call_id and call_id in self._recorded_tool_call_ids:
+                self._recorded_result_objects[id(item)] = item
                 continue
             if item.success:
+                self._recorded_result_objects[id(item)] = item
                 continue
-            orig_pair = self._pending_tool_calls.get(call_id)
-            orig_call = orig_pair[0] if orig_pair else None
+
+            orig_pair = self._pending_tool_calls.get(call_id) if call_id else None
+            orig_call = calls_by_id.get(call_id) if call_id else None
+            if orig_call is None and orig_pair is not None:
+                orig_call = orig_pair[0]
+            if (
+                orig_call is None
+                and tool_calls is not None
+                and idx < len(tool_calls)
+                and tool_calls[idx].name == item.name
+            ):
+                orig_call = tool_calls[idx]
             orig_chain = orig_pair[1] if orig_pair else self._current_chain_type
+
             self.tool_calls.append(
                 ToolCallRecord(
                     name=item.name,
@@ -274,8 +304,16 @@ class RecordingTracer(ITracer):
                     chain_type=orig_chain,
                 )
             )
+            self._recorded_result_objects[id(item)] = item
             if call_id:
                 self._recorded_tool_call_ids.add(call_id)
+            if (
+                isinstance(item.error_message, str)
+                and item.error_message.startswith(_DUPLICATE_PREFIX)
+            ):
+                new_duplicates += 1
+                self._duplicate_tool_calls += 1
+        return new_duplicates
 
     @override
     def trace_tool(
@@ -293,6 +331,8 @@ class RecordingTracer(ITracer):
         )
         if call_id:
             self._recorded_tool_call_ids.add(call_id)
+        if isinstance(output, ToolResultDTO):
+            self._recorded_result_objects[id(output)] = output
         self.tool_calls.append(
             ToolCallRecord(
                 name=name,
@@ -323,7 +363,7 @@ class RecordingTracer(ITracer):
             sub_llm_turns=sub_turns,
             tool_calls_total=len(self.tool_calls),
             tool_errors=sum(1 for t in self.tool_calls if not t.success),
-            duplicate_tool_calls=sum(c.duplicate_tool_calls for c in self.llm_calls),
+            duplicate_tool_calls=self._duplicate_tool_calls,
             nudges_triggered=sum(1 for c in self.llm_calls if c.had_nudge),
             input_tokens=input_tokens,
             output_tokens=output_tokens,
@@ -334,26 +374,34 @@ class RecordingTracer(ITracer):
         )
 
 
+@final
+class EvalToolOrchestrationService(ToolOrchestrationService):
+    """Records rejected tool calls immediately on return, including terminal batches."""
+
+    @override
+    async def execute_tool_calls(
+        self,
+        tool_calls: list[ToolCallDTO],
+        loop_state: ToolLoopState | None = None,
+    ) -> list[ToolResultDTO]:
+        try:
+            tracer = TracerService.get_current_tracer()
+        except LookupError:
+            tracer = None
+        results: list[ToolResultDTO] = []
+        for tool_call in tool_calls:
+            batch_results = await super().execute_tool_calls([tool_call], loop_state)
+            if isinstance(tracer, RecordingTracer):
+                _ = tracer.record_tool_results(batch_results, tool_calls=[tool_call])
+            results.extend(batch_results)
+        return results
+
+
 def _elapsed_ms(start_time_ns: int | None) -> float:
     if start_time_ns is None:
         return 0.0
     now_ns = time.time_ns()
     return max(0.0, (now_ns - start_time_ns) / 1_000_000.0)
-
-
-def _count_duplicate_tool_results(msg: Any) -> int:
-    if not isinstance(msg, list):
-        return 0
-    count = 0
-    for item in msg:
-        if (
-            isinstance(item, ToolResultDTO)
-            and not item.success
-            and isinstance(item.error_message, str)
-            and item.error_message.startswith(_DUPLICATE_PREFIX)
-        ):
-            count += 1
-    return count
 
 
 def _summarize_output(output: Any) -> str:

@@ -50,7 +50,10 @@ from evals.harness.db_shim import (
     EvalWorkspaceService,
     InMemoryObjectStorage,
 )
-from evals.harness.recording_tracer import SubInferenceLLMWrapper
+from evals.harness.recording_tracer import (
+    EvalToolOrchestrationService,
+    SubInferenceLLMWrapper,
+)
 from evals.harness.terraform_adapters import (
     IacValidateTerraform,
     OfflineHclTerraform,
@@ -288,7 +291,7 @@ class EvalAppFactory:
             llm=summarizer_llm,
             templates=template_adapter,
         )
-        tool_svc = ToolOrchestrationService(
+        tool_svc = EvalToolOrchestrationService(
             tool_registry=EvalToolRegistryWorkspace(
                 filesystem=file_utils,
                 git=git_utils,
