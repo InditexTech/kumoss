@@ -768,3 +768,121 @@ class TestEvalRunner(unittest.IsolatedAsyncioTestCase):
         spans = exporter.get_finished_spans()
         span_names = {s.name for s in spans}
         self.assertIn("Chain - LLM_JUDGE", span_names)
+
+    async def test_setup_and_evaluator_exceptions_isolated_across_siblings(
+        self,
+    ) -> None:
+        import asyncio
+
+        from evals.evaluators import BaseEvaluator, EvaluationArtifacts, Tier1Evaluator
+        from evals.models import EvalScore
+
+        class _BoomJudgeEvaluator(BaseEvaluator):
+            name = "boom_judge"
+
+            @override
+            async def evaluate(self, artifacts: EvaluationArtifacts) -> list[EvalScore]:
+                if artifacts.scenario.id == "runner-eval-boom":
+                    raise TimeoutError("judge timed out")
+                return []
+
+        class _DelayedAcceptLLM(ILLMProvider):
+            def __init__(self) -> None:
+                self._last_invocation_params: dict[str, Any] | None = {}
+
+            @property
+            def model(self) -> str:
+                return "mock/delayed"
+
+            @trace_llm
+            @override
+            async def inference(
+                self,
+                msg: str | list[ToolResultDTO],
+                system_prompt: str | None = None,
+                tools: list[ToolDefinitionDTO] | None = None,
+                history: History | None = None,
+                thinking: bool = False,
+                notice: str | None = None,
+            ) -> LLMResponseDTO:
+                _ = (system_prompt, tools, history, thinking, notice)
+                if isinstance(msg, str) and "slow sibling" in msg:
+                    await asyncio.sleep(0.05)
+                return _tool_response(
+                    "requests_filter",
+                    {"status": True, "explanation": "Valid IaC request."},
+                    "call-ok",
+                )
+
+        spec_setup_fail = ScenarioSpec.model_validate(
+            {
+                "id": "runner-setup-boom",
+                "name": "Setup fails",
+                "tier": "tier1",
+                "target": "requests_filter",
+                "query": "Create S3 bucket",
+                "context": {"repo_fixture": "does_not_exist_fixture"},
+                "assertions": {"requests_filter": {"expected_accepted": True}},
+            }
+        )
+        spec_eval_fail = ScenarioSpec.model_validate(
+            {
+                "id": "runner-eval-boom",
+                "name": "Evaluator fails",
+                "tier": "tier1",
+                "target": "requests_filter",
+                "query": "Create S3 bucket",
+                "assertions": {"requests_filter": {"expected_accepted": True}},
+            }
+        )
+        spec_sibling_ok = ScenarioSpec.model_validate(
+            {
+                "id": "runner-sibling-ok",
+                "name": "Healthy sibling",
+                "tier": "tier1",
+                "target": "requests_filter",
+                "query": "Create S3 bucket for slow sibling",
+                "assertions": {"requests_filter": {"expected_accepted": True}},
+            }
+        )
+
+        llm = _DelayedAcceptLLM()
+        config = EvalRunConfig(
+            prompt_source="seed",
+            langfuse_mode="off",
+            run_name="test-isolation",
+            enable_judge=False,
+            concurrency=3,
+        )
+        factory = EvalAppFactory(config, main_llm_provider=llm, small_llm_provider=llm)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            runner = EvalRunner(
+                config,
+                factory=factory,
+                workspaces_base_dir=Path(tmp),
+                evaluators=[Tier1Evaluator(), _BoomJudgeEvaluator()],
+            )
+            report = await runner.run(
+                [spec_setup_fail, spec_eval_fail, spec_sibling_ok]
+            )
+
+        self.assertEqual(report.total, 3)
+        self.assertEqual(report.passed, 1)
+        self.assertEqual(report.failed, 2)
+
+        by_id = {r.scenario_id: r for r in report.results}
+        setup_res = by_id["runner-setup-boom"]
+        self.assertFalse(setup_res.passed)
+        self.assertFalse(setup_res.trajectory.converged)
+        self.assertIn("ScenarioLoadError", setup_res.error or "")
+
+        eval_res = by_id["runner-eval-boom"]
+        self.assertFalse(eval_res.passed)
+        self.assertIn("TimeoutError", eval_res.error or "")
+        self.assertGreaterEqual(eval_res.trajectory.llm_turns, 1)
+        score_names = {s.name for s in eval_res.scores}
+        self.assertIn("requests_filter_decision", score_names)
+        self.assertIn("boom_judge_error", score_names)
+
+        self.assertTrue(by_id["runner-sibling-ok"].passed)

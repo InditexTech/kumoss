@@ -57,7 +57,16 @@ from evals.harness.prompt_source import prompt_source_override
 from evals.harness.recording_tracer import RecordingTracer
 from evals.harness.workspace_builder import WorkspaceFixtureBuilder
 from evals.loader import resolve_plan_fixture
-from evals.models import EvalScore, RunReport, ScenarioResult, ScenarioSpec
+from evals.models import (
+    EvalScore,
+    RunReport,
+    ScenarioResult,
+    ScenarioSpec,
+    TrajectorySummary,
+)
+
+
+_logger = logging.getLogger(__name__)
 
 
 def generate_run_name(prefix: str = "eval") -> str:
@@ -189,15 +198,39 @@ class EvalRunner:
                 async def _bounded(spec: ScenarioSpec) -> ScenarioResult:
                     async with semaphore:
                         ds = synced_datasets.get(spec.dataset_name())
-                        return await self._execute_isolated(
-                            spec=spec,
-                            run_name=run_name,
-                            dataset_id=ds.id if ds else None,
-                            builder=builder,
-                            db_shim=db_shim,
-                            langfuse_enabled=langfuse_enabled,
-                            lf_client=lf_client,
-                        )
+                        try:
+                            return await self._execute_isolated(
+                                spec=spec,
+                                run_name=run_name,
+                                dataset_id=ds.id if ds else None,
+                                builder=builder,
+                                db_shim=db_shim,
+                                langfuse_enabled=langfuse_enabled,
+                                lf_client=lf_client,
+                            )
+                        except Exception as exc:
+                            err = f"{type(exc).__name__}: {exc}"
+                            _logger.exception(
+                                "Scenario %s failed outside target execution", spec.id
+                            )
+                            return ScenarioResult(
+                                scenario_id=spec.id,
+                                name=spec.name,
+                                tier=spec.tier,
+                                target=spec.target,
+                                passed=False,
+                                trajectory=TrajectorySummary(converged=False),
+                                error=err,
+                                metadata={
+                                    "prompt_source": self._config.prompt_source,
+                                    "main_model": self._config.resolved_main_model,
+                                    "small_model": self._config.resolved_small_model,
+                                    "terraform_mode": self._factory.effective_terraform_mode(
+                                        spec
+                                    ),
+                                    "offline_tools": self._config.offline_tools,
+                                },
+                            )
 
                 results = list(
                     await asyncio.gather(*(_bounded(spec) for spec in scenarios))
@@ -356,6 +389,7 @@ class EvalRunner:
                     )
 
                     scores: list[EvalScore] = []
+                    evaluator_error: str | None = None
                     try:
                         for evaluator in self._build_evaluators(spec):
                             if (
@@ -373,9 +407,35 @@ class EvalRunner:
                                     )
                                 )
                                 continue
-                            scores.extend(await evaluator.evaluate(artifacts))
+                            try:
+                                scores.extend(await evaluator.evaluate(artifacts))
+                            except Exception as exc:
+                                eval_err = f"{type(exc).__name__}: {exc}"
+                                _logger.warning(
+                                    "Evaluator %s failed for scenario %s: %s",
+                                    evaluator.name,
+                                    spec.id,
+                                    eval_err,
+                                )
+                                scores.append(
+                                    EvalScore(
+                                        name=f"{evaluator.name}_error",
+                                        data_type="BOOLEAN",
+                                        value=0.0,
+                                        passed=False,
+                                        comment=f"Evaluator '{evaluator.name}' failed: {eval_err}",
+                                        evaluator=evaluator.name,
+                                    )
+                                )
+                                if evaluator_error is None:
+                                    evaluator_error = eval_err
                     finally:
                         TracerService.reset_current_tracer(token)
+
+                    if evaluator_error is not None:
+                        if error_msg is None:
+                            error_msg = evaluator_error
+                        trace_handle.set_error(evaluator_error)
 
                     allows_non_convergence = (
                         spec.assertions.trajectory is not None
