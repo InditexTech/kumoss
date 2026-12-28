@@ -49,7 +49,8 @@ of the session asks: `scope_exceeded` (a change nobody asked for) and
 `scope_incomplete` (a part of a request left out), both of severity
 `error`. It does not judge safety, conventions, deletions, or versions,
 and a change the user asked for is never a violation.
-|Prompt `general/intent/rules`
+|Prompt `general/intent/rules`; the conventions and selected resource
+prompts only tell it which changes count as requested
 
 |*High impact*
 |No

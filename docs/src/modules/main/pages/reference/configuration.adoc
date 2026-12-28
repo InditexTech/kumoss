@@ -351,7 +351,8 @@ xref:main:reference/compliance-policy.adoc[Compliance policy]. Then the
 intent check, a second, independent small-model agent, reads every
 request of the session and the raw plan, and judges only whether the
 plan does what the requests ask, against the rules in the
-`general/intent/rules` prompt; it does not check the conventions. The
+`general/intent/rules` prompt. It counts the changes the conventions ask
+for as requested but does not check the conventions. The
 session is
 *locked* if any finding of either part has severity `error` or `critical`;
 `warning` findings are recorded in the report but do not lock. The

@@ -207,8 +207,10 @@ class TemplateAdapter(ITemplate):
     @override
     async def render_intent_checker(self, resources: list[str]) -> str:
         """``resources`` are the round's selected resource templates; their
-        prompts count as part of the user's request, so the changes they
-        ask for are not reported as out of scope."""
+        prompts, like the conventions the plan was generated with, count as
+        part of the user's request, so the changes they ask for are not
+        reported as out of scope."""
+        conventions = await self._compose_conventions_context(resources, [])
         rules = await remote_fetcher.fetch(
             prompt_name="rules",
             scope="general",
@@ -218,6 +220,7 @@ class TemplateAdapter(ITemplate):
         resources_content = await self._get_resources_templates(resources)
         t = self._get_template(self._core + "intent_checker.jinja")
         return t.render(
+            **conventions,
             INTENT_RULES=rules,
             RESOURCE_PROMPTS="\n".join(
                 f"{r}:\n{c}" for r, c in resources_content.items()

@@ -626,6 +626,7 @@ class TestTemplateAdapterProviders(unittest.IsolatedAsyncioTestCase):
         mock_fetch.side_effect = self._langfuse(
             {
                 ("general", "rules"): "intent_rules_content",
+                ("general", "terraform"): "terraform_content",
                 ("azurerm", "bastion"): "bastion_content",
             }
         )
@@ -636,6 +637,53 @@ class TestTemplateAdapterProviders(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<intent_rules>\nintent_rules_content\n</intent_rules>", prompt)
         self.assertIn("bastion:\nbastion_content\n</resource_prompts>", prompt)
         self.assertIn("`resource_prompts` ask for", prompt)
+
+    @patch.object(remote_fetcher, "fetch", new_callable=AsyncMock)
+    async def test_intent_checker_counts_the_conventions_as_requested(
+        self, mock_fetch: AsyncMock
+    ):
+        mock_fetch.side_effect = self._langfuse(
+            {
+                ("general", "rules"): "intent_rules_content",
+                ("general", "terraform"): "terraform_content",
+                ("azurerm", "resource_creation"): "resource_creation_content",
+                ("azurerm", "networking"): "networking_content",
+                ("azurerm", "permissions"): "permissions_content",
+            }
+        )
+        adapter = TemplateAdapter(providers=("azurerm",), cwd="/test/project")
+
+        prompt = await adapter.render_intent_checker(resources=[])
+
+        for tag, content in (
+            ("general_terraform_guidelines", "terraform_content"),
+            ("resource_creation_rules", "resource_creation_content"),
+            ("networking_guidelines", "networking_content"),
+            ("permissions_guidelines", "permissions_content"),
+        ):
+            self.assertIn(f"<{tag}>\n{content}\n</{tag}>", prompt)
+        self.assertIn("`conventions` ask for", prompt)
+        # The checker has no repository access.
+        self.assertNotIn("/test/project", prompt)
+
+    @patch.object(remote_fetcher, "fetch", new_callable=AsyncMock)
+    async def test_intent_checker_omits_conventions_the_provider_lacks(
+        self, mock_fetch: AsyncMock
+    ):
+        mock_fetch.side_effect = self._langfuse(
+            {
+                ("general", "rules"): "intent_rules_content",
+                ("general", "terraform"): "terraform_content",
+            }
+        )
+        adapter = TemplateAdapter(providers=("random",), cwd="/test/project")
+
+        prompt = await adapter.render_intent_checker(resources=[])
+
+        self.assertIn("terraform_content", prompt)
+        self.assertNotIn("<resource_creation_rules>", prompt)
+        self.assertNotIn("<networking_guidelines>", prompt)
+        self.assertNotIn("<permissions_guidelines>", prompt)
 
     @patch.object(remote_fetcher, "fetch", new_callable=AsyncMock)
     async def test_intent_checker_without_resources_has_no_resource_prompts(
@@ -649,7 +697,10 @@ class TestTemplateAdapterProviders(unittest.IsolatedAsyncioTestCase):
         self.assertIn("intent_rules_content", prompt)
         self.assertNotIn("resource_prompts", prompt)
         self.assertNotIn("resource prompt", prompt)
-        mock_fetch.assert_awaited_once()
+        self.assertNotIn(
+            "resources",
+            [c.kwargs["type"] for c in mock_fetch.await_args_list],
+        )
 
 
 if __name__ == "__main__":
