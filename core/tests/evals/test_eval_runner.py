@@ -188,15 +188,30 @@ class TestEvalRunner(unittest.IsolatedAsyncioTestCase):
         self.assertIn(ExperimentAttr.DESCRIPTION, root_attrs)
 
         # Child spans inherit langfuse.experiment.* via BaggageSpanProcessor
+        # and stay parented within the same OTel trace beneath the scenario root/chain
         child_spans = [s for s in spans if s.name != "Eval - runner-rf-accept"]
         self.assertTrue(child_spans)
+        chain_spans = [s for s in child_spans if s.name.startswith("Chain - ")]
+        self.assertEqual(len(chain_spans), 1)
+        chain_span = chain_spans[0]
+        self.assertIsNotNone(chain_span.parent)
+        assert chain_span.parent is not None
+        self.assertEqual(chain_span.parent.span_id, root.context.span_id)
+
+        nested_spans = [s for s in child_spans if s is not chain_span]
+        self.assertTrue(nested_spans)
         for child in child_spans:
+            self.assertEqual(child.context.trace_id, root.context.trace_id)
             c_attrs = dict(child.attributes or {})
             self.assertEqual(c_attrs[ExperimentAttr.ID], expected_exp_id)
             self.assertEqual(c_attrs[ExperimentAttr.DATASET_ID], dataset_id)
             self.assertEqual(
                 c_attrs[ExperimentAttr.ITEM_ROOT_OBSERVATION_ID], root_span_id_hex
             )
+        for nested in nested_spans:
+            self.assertIsNotNone(nested.parent)
+            assert nested.parent is not None
+            self.assertEqual(nested.parent.span_id, chain_span.context.span_id)
 
     async def test_runs_tier2_generate_validate_self_repair_offline_hcl(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

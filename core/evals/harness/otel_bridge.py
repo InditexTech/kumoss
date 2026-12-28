@@ -40,7 +40,8 @@ from opentelemetry.sdk.trace import (
     Span as SdkSpan,
 )
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter
-from opentelemetry.trace import Span, Status, StatusCode, Tracer
+from opentelemetry.trace import Span, SpanContext, Status, StatusCode, Tracer
+from opentelemetry.util import types as otel_types
 from src.infrastructure.telemetry import langfuse_tracer as _langfuse_tracer_mod
 from src.infrastructure.telemetry.langfuse_tracer import Attr
 from src.shared.config import system_config
@@ -161,15 +162,29 @@ def get_eval_tracer() -> Tracer:
 
 
 @final
-class _EvalSpanWrapper:
-    """Intercepts child span attributes to preserve eval tags and judge chain metadata."""
+class _EvalSpanWrapper(Span):
+    """Forwarding ``Span`` subclass preserving eval tags, judge metadata, and OTel parentage."""
 
     def __init__(self, span: Span, *, is_judge: bool, eval_tags: tuple[str, ...]) -> None:
         self._span: Span = span
         self._is_judge: bool = is_judge
         self._eval_tags: tuple[str, ...] = eval_tags
 
-    def set_attribute(self, key: str, value: Any) -> None:
+    @override
+    def end(self, end_time: int | None = None) -> None:
+        self._span.end(end_time=end_time)
+
+    @override
+    def get_span_context(self) -> SpanContext:
+        return self._span.get_span_context()
+
+    @override
+    def set_attributes(self, attributes: Mapping[str, otel_types.AnyValue]) -> None:
+        for key, value in attributes.items():
+            self.set_attribute(key, value)
+
+    @override
+    def set_attribute(self, key: str, value: otel_types.AnyValue) -> None:
         if key == Attr.TRACE_TAGS and self._eval_tags:
             extra = (
                 tuple(str(cast(object, t)) for t in cast(list[Any] | tuple[Any, ...], value))
@@ -187,6 +202,54 @@ class _EvalSpanWrapper:
             self._span.set_attribute(key, "LLM_JUDGE")
             return
         self._span.set_attribute(key, value)
+
+    @override
+    def add_event(
+        self,
+        name: str,
+        attributes: otel_types.Attributes = None,
+        timestamp: int | None = None,
+    ) -> None:
+        self._span.add_event(name, attributes=attributes, timestamp=timestamp)
+
+    @override
+    def add_link(
+        self,
+        context: SpanContext,
+        attributes: otel_types.Attributes = None,
+    ) -> None:
+        self._span.add_link(context, attributes=attributes)
+
+    @override
+    def update_name(self, name: str) -> None:
+        self._span.update_name(name)
+
+    @override
+    def is_recording(self) -> bool:
+        return self._span.is_recording()
+
+    @override
+    def set_status(
+        self,
+        status: Status | StatusCode,
+        description: str | None = None,
+    ) -> None:
+        self._span.set_status(status, description=description)
+
+    @override
+    def record_exception(
+        self,
+        exception: BaseException,
+        attributes: otel_types.Attributes = None,
+        timestamp: int | None = None,
+        escaped: bool = False,
+    ) -> None:
+        self._span.record_exception(
+            exception,
+            attributes=attributes,
+            timestamp=timestamp,
+            escaped=escaped,
+        )
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._span, name)
@@ -223,13 +286,7 @@ class _EvalTracerWrapper:
             "Chain - LLM_JUDGE" if is_judge and name == "Chain - IAC_GENERATOR" else name
         )
         span = self._tracer.start_span(effective_name, context=context, *args, **kwargs)
-        return cast(
-            Span,
-            cast(
-                object,
-                _EvalSpanWrapper(span, is_judge=is_judge, eval_tags=eval_tags),
-            ),
-        )
+        return _EvalSpanWrapper(span, is_judge=is_judge, eval_tags=eval_tags)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._tracer, name)
