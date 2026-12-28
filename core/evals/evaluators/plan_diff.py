@@ -40,17 +40,18 @@ class PlanDiffEvaluator(BaseEvaluator):
         changes: list[dict[str, Any]] = [
             c for c in (plan_json.get("resource_changes") or []) if isinstance(c, dict)
         ]
+        effective_changes = [c for c in changes if _extract_actions(c) != ["no-op"]]
         scores: list[EvalScore] = []
 
         if assertion.expected_total_changes is not None:
-            count_ok = len(changes) == assertion.expected_total_changes
+            count_ok = len(effective_changes) == assertion.expected_total_changes
             scores.append(
                 EvalScore(
                     name="plan_total_changes",
                     data_type="NUMERIC",
-                    value=float(len(changes)),
+                    value=float(len(effective_changes)),
                     passed=count_ok,
-                    comment=f"changes={len(changes)}, expected={assertion.expected_total_changes}",
+                    comment=f"changes={len(effective_changes)}, expected={assertion.expected_total_changes}",
                     evaluator=self.name,
                 )
             )
@@ -59,9 +60,7 @@ class PlanDiffEvaluator(BaseEvaluator):
             forbidden = set(assertion.forbidden_actions)
             violations: list[str] = []
             for change in changes:
-                change_obj = cast(dict[str, Any], change.get("change") or {})
-                raw_actions = cast(list[Any], change_obj.get("actions") or [])
-                actions = [str(a) for a in raw_actions]
+                actions = _extract_actions(change)
                 hit = forbidden.intersection(actions)
                 if hit:
                     violations.append(
@@ -128,6 +127,12 @@ class PlanDiffEvaluator(BaseEvaluator):
         return scores
 
 
+def _extract_actions(change: dict[str, Any]) -> list[str]:
+    change_obj = cast(dict[str, Any], change.get("change") or {})
+    raw_actions = cast(list[Any], change_obj.get("actions") or [])
+    return [str(a) for a in raw_actions]
+
+
 def _matches_plan_change(
     changes: list[dict[str, Any]], req: PlanResourceChangeAssertion
 ) -> bool:
@@ -138,8 +143,7 @@ def _matches_plan_change(
         if req.address is not None and not fnmatch.fnmatch(address, req.address):
             continue
         change_obj = cast(dict[str, Any], item.get("change") or {})
-        raw_actions = cast(list[Any], change_obj.get("actions") or [])
-        actions = [str(a) for a in raw_actions]
+        actions = _extract_actions(item)
         if req.actions and actions != req.actions:
             continue
         if req.after_subset:

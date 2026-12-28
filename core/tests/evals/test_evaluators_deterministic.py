@@ -631,3 +631,65 @@ class TestDeterministicEvaluators(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(by_name["hcl_parse_valid"].passed)
             self.assertEqual(by_name["hcl_parse_valid"].comment, "Parsed 1 .tf file(s)")
             self.assertTrue(by_name["hcl_no_forbidden_patterns"].passed)
+
+    async def test_plan_diff_excludes_noop_from_total_changes_count(self) -> None:
+        spec = ScenarioSpec.model_validate(
+            {
+                "id": "plan-noop-count",
+                "name": "Plan no-op count",
+                "tier": "tier2",
+                "target": "crud_end_to_end",
+                "query": "Update bucket tag",
+                "assertions": {
+                    "plan_diff": {
+                        "expected_total_changes": 1,
+                        "required_changes": [
+                            {
+                                "type": "aws_s3_bucket",
+                                "address": "aws_s3_bucket.app_logs",
+                                "actions": ["update"],
+                            },
+                            {
+                                "type": "aws_s3_bucket_versioning",
+                                "address": "aws_s3_bucket_versioning.app_logs",
+                                "actions": ["no-op"],
+                            },
+                        ],
+                    }
+                },
+            }
+        )
+        plan_json = {
+            "format_version": "1.2",
+            "resource_changes": [
+                {
+                    "address": "aws_s3_bucket.app_logs",
+                    "type": "aws_s3_bucket",
+                    "change": {"actions": ["update"], "after": {}},
+                },
+                {
+                    "address": "aws_s3_bucket_versioning.app_logs",
+                    "type": "aws_s3_bucket_versioning",
+                    "change": {"actions": ["no-op"], "after": {}},
+                },
+                {
+                    "address": "aws_s3_bucket_public_access_block.app_logs",
+                    "type": "aws_s3_bucket_public_access_block",
+                    "change": {"actions": ["no-op"], "after": {}},
+                },
+                {
+                    "address": "aws_s3_bucket_server_side_encryption_configuration.app_logs",
+                    "type": "aws_s3_bucket_server_side_encryption_configuration",
+                    "change": {"actions": ["no-op"], "after": {}},
+                },
+            ],
+        }
+        scores = await PlanDiffEvaluator().evaluate(
+            EvaluationArtifacts(
+                scenario=spec, trajectory=TrajectorySummary(), plan_json=plan_json
+            )
+        )
+        by_name = {s.name: s for s in scores}
+        self.assertTrue(by_name["plan_total_changes"].passed)
+        self.assertEqual(by_name["plan_total_changes"].value, 1.0)
+        self.assertTrue(by_name["plan_required_changes"].passed)
