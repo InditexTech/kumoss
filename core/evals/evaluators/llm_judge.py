@@ -247,7 +247,7 @@ def _build_judge_query(
     ]
     if artifacts.git_diff:
         sections.append(
-            f"### Git Diff (main...HEAD)\n```diff\n{artifacts.git_diff[:12000]}\n```"
+            f"### Git Diff (this round)\n```diff\n{artifacts.git_diff[:12000]}\n```"
         )
     if artifacts.plan_text:
         sections.append(

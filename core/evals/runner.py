@@ -350,6 +350,9 @@ class EvalRunner:
                     crud_blocked: bool | None = None
                     compliance_report: ComplianceCheckReport | None = None
 
+                    pre_dispatch_rev = await asyncio.to_thread(
+                        _git_head_rev, ws.repo_dir
+                    )
                     try:
                         outcome = await self._dispatch_target(spec, bundle, db_shim)
                         converged = outcome["converged"]
@@ -371,7 +374,7 @@ class EvalRunner:
                         total_latency_ms=total_latency_ms,
                     )
                     git_diff = await asyncio.to_thread(
-                        _git_diff_against_main, ws.repo_dir
+                        _git_diff_from_base, ws.repo_dir, pre_dispatch_rev
                     )
 
                     artifacts = EvaluationArtifacts(
@@ -744,10 +747,29 @@ class EvalRunner:
         _ = await asyncio.gather(*tasks)
 
 
-def _git_diff_against_main(repo_dir: Path) -> str:
+def _git_head_rev(repo_dir: Path) -> str | None:
     try:
         proc = subprocess.run(
-            ["git", "--no-pager", "diff", "main...HEAD"],
+            ["git", "rev-parse", "HEAD"],
+            cwd=repo_dir.as_posix(),
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=15,
+        )
+        if proc.returncode == 0:
+            rev = proc.stdout.strip()
+            return rev or None
+    except OSError:
+        pass
+    return None
+
+
+def _git_diff_from_base(repo_dir: Path, base_rev: str | None) -> str:
+    diff_spec = f"{base_rev}..HEAD" if base_rev else "main...HEAD"
+    try:
+        proc = subprocess.run(
+            ["git", "--no-pager", "diff", diff_spec],
             cwd=repo_dir.as_posix(),
             capture_output=True,
             text=True,

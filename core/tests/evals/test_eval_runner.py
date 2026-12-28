@@ -901,3 +901,138 @@ class TestEvalRunner(unittest.IsolatedAsyncioTestCase):
         self.assertIn("boom_judge_error", score_names)
 
         self.assertTrue(by_id["runner-sibling-ok"].passed)
+
+    async def test_day2_branch_files_judge_receives_round_only_diff(self) -> None:
+        seeded_main_tf = (
+            'resource "aws_s3_bucket" "app_logs" {\n'
+            '  bucket = "orders-logs-dev"\n'
+            "  tags = {\n"
+            '    Application = "orders"\n'
+            "  }\n"
+            "}\n\n"
+            'resource "aws_s3_bucket_versioning" "app_logs" {\n'
+            "  bucket = aws_s3_bucket.app_logs.id\n"
+            "}\n"
+        )
+        updated_main_tf = (
+            'resource "aws_s3_bucket" "app_logs" {\n'
+            '  bucket = "orders-logs-dev"\n'
+            "  tags = {\n"
+            '    Application = "orders"\n'
+            '    CostCenter  = "CC-5020"\n'
+            "  }\n"
+            "}\n\n"
+            'resource "aws_s3_bucket_versioning" "app_logs" {\n'
+            "  bucket = aws_s3_bucket.app_logs.id\n"
+            "}\n"
+        )
+
+        spec = ScenarioSpec.model_validate(
+            {
+                "id": "runner-day2-diff",
+                "name": "Day-2 round diff",
+                "tier": "tier2",
+                "target": "generate_validate",
+                "query": 'Add tag CostCenter = "CC-5020" to aws_s3_bucket.app_logs',
+                "context": {
+                    "providers": [{"provider": "aws"}],
+                    "selected_resources": ["s3_bucket"],
+                    "branch_files": {"main.tf": seeded_main_tf},
+                    "terraform_mode": "offline_hcl",
+                    "max_validation_iteration": 2,
+                },
+                "assertions": {
+                    "judge_criteria": [
+                        {
+                            "id": "minimal_day2_diff",
+                            "description": "Only adds CostCenter tag",
+                            "required": True,
+                        }
+                    ]
+                },
+            }
+        )
+
+        def _main_script(turn: int, _msg: Any) -> LLMResponseDTO:
+            if turn == 1:
+                return _tool_response(
+                    "write_to_file",
+                    {"target_file": "main.tf", "content": updated_main_tf},
+                    "w1",
+                )
+            return _tool_response(
+                "task_complete",
+                {"status": "done", "summary": "Added CostCenter tag"},
+                "done-1",
+            )
+
+        captured_judge_prompts: list[str] = []
+
+        class _CapturingJudgeLLM(ILLMProvider):
+            def __init__(self) -> None:
+                self._last_invocation_params: dict[str, Any] | None = {}
+
+            @property
+            def model(self) -> str:
+                return "mock/judge"
+
+            @trace_llm
+            @override
+            async def inference(
+                self,
+                msg: str | list[ToolResultDTO],
+                system_prompt: str | None = None,
+                tools: list[ToolDefinitionDTO] | None = None,
+                history: History | None = None,
+                thinking: bool = False,
+                notice: str | None = None,
+            ) -> LLMResponseDTO:
+                _ = (system_prompt, tools, history, thinking, notice)
+                if isinstance(msg, str):
+                    captured_judge_prompts.append(msg)
+                return _tool_response(
+                    "submit_eval_verdict",
+                    {
+                        "verdicts": [
+                            {
+                                "criterion_id": "minimal_day2_diff",
+                                "passed": True,
+                                "rationale": "Only added CostCenter tag.",
+                            }
+                        ]
+                    },
+                    "j1",
+                )
+
+        main_llm = _ScriptedLLM(_main_script)
+        judge_llm = _CapturingJudgeLLM()
+        config = EvalRunConfig(
+            prompt_source="seed",
+            langfuse_mode="off",
+            run_name="test-day2-diff",
+            enable_judge=True,
+        )
+        factory = EvalAppFactory(
+            config,
+            main_llm_provider=main_llm,
+            small_llm_provider=main_llm,
+            judge_llm_provider=judge_llm,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            runner = EvalRunner(
+                config,
+                factory=factory,
+                workspaces_base_dir=Path(tmp),
+            )
+            report = await runner.run([spec])
+
+        self.assertEqual(report.passed, 1, msg=str(report.results))
+        self.assertEqual(len(captured_judge_prompts), 1)
+        prompt = captured_judge_prompts[0]
+        self.assertIn("### Git Diff (this round)", prompt)
+        diff_section = prompt.split("### Git Diff (this round)", 1)[1].split(
+            "### Workspace Terraform Files", 1
+        )[0]
+        self.assertIn('+    CostCenter  = "CC-5020"', diff_section)
+        self.assertNotIn('+resource "aws_s3_bucket_versioning"', diff_section)
