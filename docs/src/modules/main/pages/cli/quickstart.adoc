@@ -113,7 +113,9 @@ No /home/me/.kumoss/kumoss.yaml yet. Run kumoss init.
 ----
 
 The version, paths and Docker versions above are illustrative; yours will
-differ. Every line must read `ok`. A `FAIL` names what to fix; `doctor` only
+differ. This is the plain output, which you get when the output is piped. In a
+terminal, the same checks print as a coloured list with a mark per line. Every
+line must read `ok`. A `FAIL` names what to fix; `doctor` only
 reads, so running it costs nothing.
 
 === 3. Run the wizard
@@ -153,7 +155,16 @@ the `iac` container could not read, since it runs as uid `10001`.
 . *Engine* - OpenTofu (the default) or Terraform.
 . *Notifications* - whether to enable the Slack sidecar, and its webhook.
 
-Then it offers to pull the images and start the stack.
+The header at the top of the wizard shows these sections and which one you
+are in. After the last section, a review screen lists every answer, with
+secrets shown only as `set` or `not set`. Choose *Write the files* to go on, or
+reopen any section to change it.
+
+Then the wizard lists the files it wrote and offers to pull the images and
+start the stack. Each step shows a spinner. When the containers are up, the
+CLI waits up to three minutes for them to report healthy, then prints the
+addresses to open. Pass `--verbose` to see the raw `docker compose` output
+instead.
 
 What the wizard does not ask about, and what stands instead:
 
@@ -204,6 +215,11 @@ services that define a Compose healthcheck, the Langfuse ones. The lines under
 it are live probes, and the core probe is what proves the API answers, not
 merely that the container runs. As above, the
 version and the timings are illustrative.
+
+For a view that refreshes by itself, run `kumoss` with no arguments. It opens
+a full-screen dashboard with the same table, the logs of every container, the
+doctor checks, and the config sections. Press `?` there for its keys and `q`
+to leave. See xref:main:reference/cli-commands.adoc#dashboard[the dashboard].
 
 === 5. Open the application
 
@@ -259,6 +275,7 @@ each one holds and why.
 
 * Change one thing without redoing the wizard:
   `kumoss config llm`, `kumoss config cloud`, and the other sections.
+* Watch and manage the running stack: `kumoss`, the dashboard.
 * Start the stack again later: `kumoss run`.
 * Follow the logs: `kumoss logs -f core`.
 * Remove everything: `kumoss uninstall`, which stops the stack and deletes the

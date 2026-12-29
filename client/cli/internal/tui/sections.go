@@ -12,28 +12,40 @@ import (
 
 // LLM asks the providers, the models, the knobs and every provider's
 // credentials.
-func (w *Wizard) LLM(s *state.State) error { return w.runSequence(s, w.llmSteps()) }
+func (w *Wizard) LLM(s *state.State) error { return w.runSection(s, "LLM", w.llmSteps()) }
 
 // Git asks the push provider, the author identity and the credentials.
-func (w *Wizard) Git(s *state.State) error { return w.runSequence(s, w.gitSteps()) }
+func (w *Wizard) Git(s *state.State) error { return w.runSection(s, "Git", w.gitSteps()) }
 
 // Cloud asks the credential group of each picked cloud.
-func (w *Wizard) Cloud(s *state.State) error { return w.runSequence(s, w.cloudSteps()) }
+func (w *Wizard) Cloud(s *state.State) error { return w.runSection(s, "Cloud", w.cloudSteps()) }
 
 // Engine asks OpenTofu or Terraform.
-func (w *Wizard) Engine(s *state.State) error { return w.runSequence(s, w.engineSteps()) }
+func (w *Wizard) Engine(s *state.State) error { return w.runSection(s, "Engine", w.engineSteps()) }
 
 // Storage asks for the store the artifacts and the state live in.
-func (w *Wizard) Storage(s *state.State) error { return w.runSequence(s, w.stateSteps()) }
+func (w *Wizard) Storage(s *state.State) error { return w.runSection(s, "Storage", w.stateSteps()) }
 
 // Notifications asks for the Slack webhook and whether to use it.
-func (w *Wizard) Notifications(s *state.State) error { return w.runSequence(s, w.notifySteps()) }
+func (w *Wizard) Notifications(s *state.State) error {
+	return w.runSection(s, "Notifications", w.notifySteps())
+}
 
 // Mapping turns the repository-mapping sidecar on and takes its prefix.
-func (w *Wizard) Mapping(s *state.State) error { return w.runSequence(s, w.mappingSteps()) }
+func (w *Wizard) Mapping(s *state.State) error { return w.runSection(s, "Mapping", w.mappingSteps()) }
 
 // Langfuse takes the project key pair the core and langfuse-web must share.
-func (w *Wizard) Langfuse(s *state.State) error { return w.runSequence(s, w.langfuseSteps()) }
+func (w *Wizard) Langfuse(s *state.State) error {
+	return w.runSection(s, "Langfuse", w.langfuseSteps())
+}
+
+// runSection asks one section on its own, as `kumoss config <section>`
+// does: the progress header names just that section.
+func (w *Wizard) runSection(s *state.State, name string, steps []step) error {
+	w.sections, w.section = []string{name}, 0
+	defer func() { w.sections = nil }()
+	return w.runSequence(s, steps)
+}
 
 func (w *Wizard) gitSteps() []step {
 	return []step{func(s *state.State) error { return w.formStep(w.gitStep, s) }}

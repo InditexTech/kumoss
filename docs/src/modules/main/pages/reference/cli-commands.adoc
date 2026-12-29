@@ -14,6 +14,74 @@ Every command acts on one managed home, `~/.kumoss` by default. No command
 takes a `--home` flag; set `KUMOSS_HOME` to use another directory, as
 described in <<environment-variables>>.
 
+[#output]
+== Global flags and output
+
+Every command accepts these flags:
+
+[cols="1,3",options="header"]
+|===
+|Flag |Effect
+
+|`-v`, `--verbose`
+|Streams the raw `docker compose` output of long steps, such as pulling images
+or recreating containers, instead of showing a spinner for each.
+
+|`--debug`
+|Logs every `docker` command the CLI runs, with timestamps, on stderr.
+
+|`--version`
+|Prints the same as `kumoss version`.
+|===
+
+The output depends on where it goes. In a terminal, commands draw tables,
+coloured checks, and a spinner per long step. The raw output of a step stays
+hidden. If the step fails, its last 20 lines are printed under it. When stdout
+is not a terminal, every command prints plain text with no colour, so scripts
+that parse the output see the same lines as before. `NO_COLOR` removes the
+colour in a terminal and keeps the layout. The
+examples on this page show the plain output.
+
+`kumoss completion bash|zsh|fish|powershell|nushell` prints a shell
+completion script.
+
+[#dashboard]
+== kumoss (the dashboard)
+
+`kumoss` with no arguments, or `kumoss ui`, opens a full-screen dashboard of
+the stack in the managed home. When stdout is not a terminal, bare `kumoss`
+prints the help instead, and `kumoss ui` exits with an error.
+
+*Usage:* `kumoss` or `kumoss ui`
+
+[cols="1,2,2",options="header"]
+|===
+|Tab |Shows |Keys
+
+|1 Status
+|The service table and the health probes, refreshed every 5 seconds.
+|`r` restart, `s` start, `x` stop, `R` recreate the selected service. `enter`
+opens its logs.
+
+|2 Logs
+|The logs of the whole stack or of one service, followed live.
+|`[` and `]` change the service, `f` toggles following, `/` filters.
+
+|3 Doctor
+|The `kumoss doctor` checks.
+|`g` refreshes.
+
+|4 Config
+|The `kumoss config` sections.
+|`enter` reconfigures one section, `i` runs the `init` wizard.
+|===
+
+`tab` or `1` to `4` switch tabs, `?` shows every key, and `q` quits. `u` and
+`D` bring the whole stack up and down. Stop, stack down, and recreate ask for
+confirmation first. `kumoss uninstall` is not available from the dashboard.
+The config forms and the wizard take over the terminal and return to the
+dashboard when they finish.
+
 [#installer]
 == The installer
 
@@ -55,7 +123,13 @@ Installs or reconfigures the stack. It creates the managed home, downloads
 `docker-compose.yml` at the CLI's release tag, runs the wizard, writes
 `kumoss.yaml`, `config/config.yaml`, `compose.override.yml`, and the `.env`
 files, then offers to pull the images and start the stack in the
-background.
+background. Once the stack is up, it waits up to three minutes for the
+services to report healthy, and names any service that did not.
+
+A header across the top of the wizard shows its sections, with the current
+one highlighted. After the last section, a review screen lists every answer.
+Secrets show only as `set` or `not set`. From the review screen, you write the
+files or reopen any section. After writing, `init` lists the files it wrote.
 
 On an existing install, it first offers two choices:
 
@@ -208,7 +282,12 @@ Shows the running stack on one screen:
   left unset;
 * pending recreates: containers older than a generated file they mount.
 
-*Usage:* `kumoss status`
+*Usage:* `kumoss status [--json]`
+
+*Options:*
+
+* `--json` — prints the same report as JSON, with the keys `version`,
+  `stack`, `services`, `probes`, `pending_recreate`, and `skipped`.
 
 *Example output:*
 
@@ -256,7 +335,14 @@ mount or a denying ACL is only found by `init`.
 |The same preflight `kumoss run` makes. Skipped when there is no install yet.
 |===
 
-*Usage:* `kumoss doctor`
+In a terminal, failed checks are followed by a *How to fix* section.
+
+*Usage:* `kumoss doctor [--json]`
+
+*Options:*
+
+* `--json` — prints the checks as JSON. The exit status is the same as
+  without the flag.
 
 *Example output:*
 
@@ -386,6 +472,15 @@ or `wget` on `PATH`. Not supported on native Windows; use WSL2.
 |The stack tag a non-release build targets: `init` downloads
 `docker-compose.yml` at it. Ignored by release builds.
 
+|`KUMOSS_THEME`
+|Every command
+|`dark` or `light`. Overrides the detected terminal background, for terminals
+that do not report it.
+
+|`NO_COLOR`
+|Every command
+|Any value turns colour off.
+
 |`KUMOSS_VERSION`
 |The installer
 |The release to install.
@@ -473,6 +568,10 @@ Each problem names the `kumoss config <section>` that rewrites it.
 |`unknown section "<name>"`
 |`kumoss config` was given a section that is not in its list. Run
 `kumoss config` with no section to see them.
+
+|`the dashboard needs a terminal`
+|`kumoss ui` ran with its output piped or redirected. Use `kumoss status`
+or `kumoss logs` instead.
 
 |`unknown flag: --home`
 |No command takes `--home`. Set `KUMOSS_HOME` instead.

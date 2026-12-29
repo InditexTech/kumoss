@@ -7,6 +7,7 @@ package pipeline
 import (
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/InditexTech/kumoss/client/cli/internal/docker"
 	"github.com/InditexTech/kumoss/client/cli/internal/home"
 	"github.com/InditexTech/kumoss/client/cli/internal/state"
+	"github.com/InditexTech/kumoss/client/cli/internal/ui"
 )
 
 // compose emits one JSON object per line; a bad line must not hide the rest.
@@ -112,11 +114,9 @@ func TestUptimeOfStripsHealth(t *testing.T) {
 
 // One row per container, with state and health together.
 func TestPrintServicesOneRowPerContainer(t *testing.T) {
-	var b bytes.Buffer
-	printServices(&b, []docker.PS{
+	got := renderServices(ui.Plain(io.Discard), servicesOf([]docker.PS{
 		{Service: "core", State: "running", Status: "Up 3 minutes (healthy)", Health: "healthy"},
-	})
-	got := b.String()
+	}))
 	for _, want := range []string{"SERVICE", "STATE", "UPTIME", "core", "running/healthy", "Up 3 minute"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("table missing %q:\n%s", want, got)
@@ -130,11 +130,11 @@ func TestPrintProbesAlignsTheURLs(t *testing.T) {
 	ok := func(context.Context, string) bool { return true }
 
 	var b bytes.Buffer
-	printProbes(t.Context(), &b, ok, []docker.PS{
+	b.WriteString(renderProbes(ui.Plain(io.Discard), probesOf(t.Context(), ok, []docker.PS{
 		{Service: "core", State: "running"},
 		{Service: "iac", State: "running"},
 		{Service: "notifications", State: "running"},
-	})
+	})))
 
 	var cols []int
 	for _, line := range strings.Split(strings.TrimSpace(b.String()), "\n") {
@@ -166,7 +166,7 @@ func TestPrintSkippedReportsOnlyBlankCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	var b bytes.Buffer
-	printSkipped(&b, h, s)
+	b.WriteString(strings.Join(skippedOf(h, s), "\n"))
 	if strings.Contains(b.String(), "ANTHROPIC_API_KEY") {
 		t.Errorf("configured key reported missing:\n%s", b.String())
 	}
@@ -176,7 +176,7 @@ func TestPrintSkippedReportsOnlyBlankCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.Reset()
-	printSkipped(&b, h, s)
+	b.WriteString(strings.Join(skippedOf(h, s), "\n"))
 	if !strings.Contains(b.String(), "llm credential not configured: ANTHROPIC_API_KEY") {
 		t.Errorf("blank key not reported:\n%s", b.String())
 	}
@@ -193,7 +193,7 @@ func TestPrintSkippedIgnoresOptionalCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	var b bytes.Buffer
-	printSkipped(&b, h, &state.State{LLM: state.LLM{Providers: []string{"vertex_ai"}}, Notifications: state.Notifications{Enabled: true}})
+	b.WriteString(strings.Join(skippedOf(h, &state.State{LLM: state.LLM{Providers: []string{"vertex_ai"}}, Notifications: state.Notifications{Enabled: true}}), "\n"))
 	if strings.Contains(b.String(), "VERTEXAI_CREDENTIALS") {
 		t.Errorf("optional credential reported as a skip:\n%s", b.String())
 	}

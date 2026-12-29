@@ -27,6 +27,21 @@ type Flags struct {
 
 	// HostCerts trusts this host's CA roots, for a TLS-inspecting proxy.
 	HostCerts bool
+
+	// Verbose shows the raw docker output a spinner would otherwise hide.
+	Verbose bool
+
+	// Debug logs every docker command the CLI runs, to stderr.
+	Debug bool
+}
+
+// RegisterGlobal adds the flags every command accepts. They change how output
+// is shown, never what a command does, so they are safe to inherit.
+func (f *Flags) RegisterGlobal(cmd *cobra.Command) {
+	cmd.PersistentFlags().BoolVarP(&f.Verbose, "verbose", "v", false,
+		"show the raw docker output instead of a spinner")
+	cmd.PersistentFlags().BoolVar(&f.Debug, "debug", false,
+		"log every docker command run, to stderr")
 }
 
 // RegisterHome adds --home. NOT called by any command today: one home per user

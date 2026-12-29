@@ -5,15 +5,16 @@
 package cmd
 
 import (
-	"bufio"
+	"context"
 	"fmt"
+	"io"
 	"os"
-	"strings"
 
 	"github.com/InditexTech/kumoss/client/cli/internal/cli"
 	"github.com/InditexTech/kumoss/client/cli/internal/docker"
 	"github.com/InditexTech/kumoss/client/cli/internal/home"
 	"github.com/InditexTech/kumoss/client/cli/internal/state"
+	"github.com/InditexTech/kumoss/client/cli/internal/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -50,13 +51,17 @@ func NewUninstallCmd(root *cobra.Command, flags *cli.Flags) *cobra.Command {
 			if !managed {
 				return fmt.Errorf("%s is not a Kumoss home (no %s); refusing to delete it", h.Root, h.StateFile())
 			}
+			t := ui.New(cmd.OutOrStdout(), cmd.InOrStdin())
 			if !purge {
-				ok, err := confirm(cmd, fmt.Sprintf("Stop the stack and delete %s, including its data volumes?", h.Root))
+				ok, err := t.Confirm(cmd.InOrStdin(),
+					fmt.Sprintf("Stop the stack and delete %s, including its data volumes?", h.Root),
+					"This cannot be undone: the database and the stored artifacts go with it.",
+					"Delete everything", "Keep it")
 				if err != nil {
 					return err
 				}
 				if !ok {
-					fmt.Fprintln(cmd.OutOrStdout(), "Aborted; nothing was removed.")
+					t.Print(t.Note("info", "", "Aborted; nothing was removed."))
 					return nil
 				}
 			}
@@ -65,7 +70,14 @@ func NewUninstallCmd(root *cobra.Command, flags *cli.Flags) *cobra.Command {
 			// is nothing running to stop.
 			if _, err := os.Stat(h.ComposeFile()); err == nil {
 				c := docker.NewCompose(h)
-				if err := c.Down(cmd.Context(), true); err != nil {
+				err := t.RunSteps(cmd.Context(), []ui.Step{{
+					Title: "Stop the stack and delete its volumes",
+					Run: func(ctx context.Context, w io.Writer) error {
+						c.SetOutput(w)
+						return c.Down(ctx, true)
+					},
+				}}, ui.StepOptions{Verbose: flags.Verbose, Raw: cmd.ErrOrStderr()})
+				if err != nil {
 					return err
 				}
 			} else {
@@ -78,26 +90,11 @@ func NewUninstallCmd(root *cobra.Command, flags *cli.Flags) *cobra.Command {
 			if err := home.ClearPointerFor(h.Root); err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Removed %s.\n", h.Root)
+			t.Print(t.Note("ok", "", "Removed "+h.Root+"."))
 			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&purge, "purge", false, "do not ask for confirmation")
 	root.AddCommand(cmd)
 	return cmd
-}
-
-// confirm reads one line from stdin. EOF or anything but y/yes is a no, so a
-// piped run never deletes anything by accident.
-func confirm(cmd *cobra.Command, question string) (bool, error) {
-	fmt.Fprintf(cmd.OutOrStdout(), "%s [y/N]: ", question)
-	line, err := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
-	if err != nil && line == "" {
-		return false, nil
-	}
-	switch strings.ToLower(strings.TrimSpace(line)) {
-	case "y", "yes":
-		return true, nil
-	}
-	return false, nil
 }

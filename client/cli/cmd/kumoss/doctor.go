@@ -12,6 +12,7 @@ import (
 )
 
 func NewDoctorCmd(root *cobra.Command, flags *cli.Flags) *cobra.Command {
+	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "doctor",
 		Short: "Check the machine and the generated files before starting the stack",
@@ -22,7 +23,9 @@ func NewDoctorCmd(root *cobra.Command, flags *cli.Flags) *cobra.Command {
 			"one failure does not hide the rest; the command exits non-zero when any\n" +
 			"of them fails.\n\n" +
 			"`kumoss run` makes the same file checks before starting, so doctor is for\n" +
-			"when the stack will not start or nothing has been installed yet.",
+			"when the stack will not start or nothing has been installed yet.\n\n" +
+			"With --json the checks are printed as one JSON object, for scripts;\n" +
+			"the exit status is the same.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			// Resolve again for the Source: flags.Home carries the root only,
 			// and a missing home names --home differently from the default.
@@ -31,9 +34,11 @@ func NewDoctorCmd(root *cobra.Command, flags *cli.Flags) *cobra.Command {
 				Home:   h,
 				Source: src,
 				Out:    cmd.OutOrStdout(),
+				JSON:   asJSON,
 			})
 		},
 	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the checks as JSON")
 	root.AddCommand(cmd)
 	return cmd
 }

@@ -7,6 +7,8 @@ package tui
 import (
 	"io"
 
+	"github.com/InditexTech/kumoss/client/cli/internal/ui"
+
 	"github.com/InditexTech/kumoss/client/cli/internal/state"
 )
 
@@ -68,6 +70,21 @@ type Wizard struct {
 	// wizard would ask the wrong defaults and hints. Empty when a reconfigure
 	// has not reached the provider form yet, where the prefix is all there is.
 	llmPicked []int
+
+	// Review shows every answer, secrets masked, before anything is written,
+	// with a way back into any section. init sets it; config, which already
+	// shows a diff, does not.
+	Review bool
+	// review shows the review screen. nil means the real form; the tests
+	// substitute a script of choices.
+	review func(s *state.State) (reviewChoice, error)
+
+	// sections names the wizard's sections in order, for the progress
+	// header; section is the one being asked. Empty outside a sequence.
+	sections []string
+	section  int
+	th       *ui.Theme
+	isDark   bool
 }
 
 // execStep runs one step form through the seam runForm provides.

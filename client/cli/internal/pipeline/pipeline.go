@@ -13,7 +13,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/InditexTech/kumoss/client/cli/internal/buildinfo"
 	"github.com/InditexTech/kumoss/client/cli/internal/docker"
@@ -22,6 +24,7 @@ import (
 	"github.com/InditexTech/kumoss/client/cli/internal/source"
 	"github.com/InditexTech/kumoss/client/cli/internal/state"
 	"github.com/InditexTech/kumoss/client/cli/internal/tui"
+	"github.com/InditexTech/kumoss/client/cli/internal/ui"
 	"gopkg.in/yaml.v3"
 )
 
@@ -56,8 +59,11 @@ type Options struct {
 	// DryRun prints the files the run would write to Out, and writes nothing.
 	DryRun bool
 
-	// Out receives the dry-run report. nil discards it.
+	// Out receives the dry-run report and the summary. nil discards it.
 	Out io.Writer
+
+	// Verbose streams compose's output instead of hiding it behind spinners.
+	Verbose bool
 }
 
 // RunPipeline runs the steps top to bottom. Every step is idempotent, so a
@@ -67,6 +73,13 @@ type Options struct {
 // With opts.DryRun nothing is written at all; the same wizard runs and the
 // files it would write go to opts.Out.
 func RunPipeline(ctx context.Context, opts Options) error {
+	// The logo opens the install on a terminal; a pipe gets nothing.
+	if opts.Out != nil {
+		t := ui.New(opts.Out, nil)
+		if mark := t.Wordmark("Setting up Kumoss in " + opts.Home.Root); mark != "" {
+			t.Print(mark + "\n")
+		}
+	}
 	if opts.DryRun {
 		return dryRun(ctx, opts)
 	}
@@ -138,8 +151,13 @@ func RunPipeline(ctx context.Context, opts Options) error {
 
 	// Collect answers. ModeKeep skips the forms entirely.
 	if err := opts.UI.Configure(mode, s); err != nil {
-		return err
+		// A home the wizard was left in holds the compose file and nothing
+		// else, which run and the dashboard cannot start: say so.
+		return fmt.Errorf("%w: nothing was written; run kumoss init again to finish the install", err)
 	}
+
+	// Everything written from here on is listed once the writes are done.
+	writeStart := time.Now()
 
 	// Write the two YAML files. ModeKeep writes neither, as promised.
 	if mode != tui.ModeKeep {
@@ -191,7 +209,7 @@ func RunPipeline(ctx context.Context, opts Options) error {
 		write := true
 		if _, err := os.Stat(path); err == nil {
 			if write, err = opts.UI.ConfirmRegenerate("compose.override.yml"); err != nil {
-				return err
+				return fmt.Errorf("%w: kumoss.yaml and config.yaml are already written; run kumoss init again to finish", err)
 			}
 		}
 		if write {
@@ -219,31 +237,48 @@ func RunPipeline(ctx context.Context, opts Options) error {
 		}
 	}
 
+	t := ui.New(out, nil)
+	if mode != tui.ModeKeep && t.Rich {
+		t.Print(t.Heading("Wrote"))
+		t.Print(t.FileTree(opts.Home.Root, writtenSince(opts.Home, writeStart)))
+		t.Println("")
+	}
+
 	// Pull and start. The recreate is what makes a reconfigure take effect:
 	// compose compares the service definition, not the bytes of a mounted file,
 	// so a plain `up -d` would keep the old containers and the old values.
 	run, err := opts.UI.RunDocker()
 	if err != nil {
+		return fmt.Errorf("%w: the files are written; kumoss run starts the stack", err)
+	}
+	if !run {
+		if t.Rich {
+			t.Print(t.Markdown(nextStepsIdle))
+		}
+		return nil
+	}
+	runner := opts.Docker
+	if runner == nil {
+		runner = docker.NewCompose(opts.Home)
+	}
+	unready, err := startStack(ctx, t, runner, startPlan{
+		pull:       true,
+		recreate:   mode != tui.ModeFresh,
+		foreground: opts.Foreground,
+		pullErr:    "pull images",
+		upErr:      "start the stack",
+	}, opts.Verbose, opts.Warn)
+	if err != nil {
 		return err
 	}
-	if run {
-		runner := opts.Docker
-		if runner == nil {
-			runner = docker.NewCompose(opts.Home)
-		}
-		if err := runner.Pull(ctx); err != nil {
-			return fmt.Errorf("pull images: %w", err)
-		}
-		if err := runner.Up(ctx, mode != tui.ModeFresh, !opts.Foreground); err != nil {
-			return fmt.Errorf("start the stack: %w", err)
-		}
-		// In the foreground the logs own the terminal until Ctrl-C, so there is
-		// no moment to print the URLs.
-		if !opts.Foreground {
-			fmt.Fprint(out, stackURLs(s))
+	// In the foreground the logs own the terminal until Ctrl-C, so there is
+	// no moment to print the URLs.
+	if !opts.Foreground {
+		t.Print(renderStarted(t, s, unready))
+		if t.Rich {
+			t.Print(t.Markdown(nextStepsRunning))
 		}
 	}
-
 	return nil
 }
 
@@ -260,6 +295,57 @@ func RunPipeline(ctx context.Context, opts Options) error {
 // origin to remember, and the port stays an implementation detail. The old
 // /monitoring/ line pointed at a location nginx does not have, which fell
 // through to the SPA's index.html.
+// nextStepsIdle and nextStepsRunning close an init on a terminal.
+const (
+	nextStepsIdle = "### Next steps\n\n" +
+		"1. Start the stack with `kumoss run`\n" +
+		"2. Watch it come up with `kumoss`, the dashboard, or `kumoss status`\n" +
+		"3. Change one section later with `kumoss config <section>`\n"
+	nextStepsRunning = "### Next steps\n\n" +
+		"- Follow the logs with `kumoss logs -f`, or in the dashboard\n" +
+		"- Change one section later with `kumoss config <section>`\n" +
+		"- Check the machine and the files with `kumoss doctor`\n"
+)
+
+// writtenSince lists the generated files modified since start, relative to
+// the home, with the owner-only ones marked: those hold the secrets.
+func writtenSince(h home.Home, start time.Time) []ui.File {
+	candidates := []string{
+		h.StateFile(), h.ConfigYAML(), h.ComposeOverride(),
+		h.CoreEnv(), h.ServiceEnv("iac"), h.ServiceEnv("notifications"), h.ServiceEnv("mapping"),
+		h.ObjectStorageEnv(), h.LangfuseEnv(),
+	}
+	var files []ui.File
+	for _, path := range candidates {
+		info, err := os.Stat(path)
+		// The filesystem may round the mtime down, so allow a second.
+		if err != nil || info.ModTime().Before(start.Add(-time.Second)) {
+			continue
+		}
+		rel, err := filepath.Rel(h.Root, path)
+		if err != nil {
+			continue
+		}
+		note := ""
+		if info.Mode().Perm()&0o077 == 0 {
+			note = fmt.Sprintf("%04o", info.Mode().Perm())
+		}
+		files = append(files, ui.File{Rel: rel, Note: note})
+	}
+	slices.SortFunc(files, func(a, b ui.File) int {
+		// Files before directories at each level reads like ls -p.
+		da, db := strings.Count(a.Rel, "/"), strings.Count(b.Rel, "/")
+		if (da == 0) != (db == 0) {
+			if da == 0 {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a.Rel, b.Rel)
+	})
+	return files
+}
+
 func stackURLs(s *state.State) string {
 	out := "Kumoss is up:\n  app            http://localhost/\n"
 	if s.Storage.ConsoleEnabled {
@@ -436,6 +522,11 @@ func dryRun(ctx context.Context, opts Options) error {
 // printSection prints one would-be file, its content indented so a multi-line
 // file cannot be mistaken for the next path.
 func printSection(w io.Writer, path string, content []byte) error {
+	if t := ui.New(w, nil); t.Rich {
+		t.Println(t.Theme.Title.Render(ui.SymArrow+" ") + t.Theme.Code.Render(path))
+		t.Println(t.Theme.Faint.Render(indent(string(content))))
+		return nil
+	}
 	if _, err := fmt.Fprintf(w, "==> %s <==\n", path); err != nil {
 		return err
 	}
@@ -449,13 +540,19 @@ func printSection(w io.Writer, path string, content []byte) error {
 
 // warn writes a non-fatal warning to w.
 func warn(w io.Writer, format string, args ...any) {
-	if w != nil {
-		fmt.Fprintf(w, "warning: "+format+"\n", args...)
-	}
+	ui.Warn(w, fmt.Sprintf(format, args...))
 }
 
 // fetchCompose downloads docker-compose.yml into src/ unless it is already
 // there: an existing file may have been hand-edited.
+func indent(s string) string {
+	var b strings.Builder
+	for line := range strings.SplitSeq(strings.TrimRight(s, "\n"), "\n") {
+		b.WriteString("  " + line + "\n")
+	}
+	return b.String()
+}
+
 func fetchCompose(ctx context.Context, dl *render.Download, dst string) error {
 	if _, err := os.Stat(dst); err == nil {
 		return nil

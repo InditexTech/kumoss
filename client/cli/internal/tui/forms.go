@@ -43,26 +43,61 @@ func (w *Wizard) Configure(mode Mode, s *state.State) error {
 		return nil
 	}
 
-	return w.runSequence(s, w.allSteps())
+	if err := w.runSequence(s, w.allSteps()); err != nil {
+		return err
+	}
+	if !w.Review {
+		return nil
+	}
+	return w.reviewLoop(s)
+}
+
+// wizardSection is one named part of the wizard: its title in the progress
+// header and on the review screen, and its forms.
+type wizardSection struct {
+	name  string
+	steps []step
+}
+
+// wizardSections is every section in the order the wizard asks them. A
+// section whose form is hidden has no steps and is left out, so the header
+// never lights a section that asks nothing.
+func (w *Wizard) wizardSections() []wizardSection {
+	var out []wizardSection
+	for _, sec := range []wizardSection{
+		{"LLM", w.llmSteps()},
+		{"Git", w.gitSteps()},
+		{"Storage", w.stateSteps()},
+		{"Cloud", w.cloudSteps()},
+		{"Engine", w.engineSteps()},
+		{"Notifications", w.notifySteps()},
+		{"Mapping", w.mappingSteps()},
+		{"Langfuse", w.langfuseSteps()},
+	} {
+		if len(sec.steps) > 0 {
+			out = append(out, sec)
+		}
+	}
+	return out
 }
 
 // allSteps is every section's forms as one flat list, in the order the wizard
 // asks them. Flat, not a sequence per section: the back keys walk this list, so
 // leaving the first form of a section has to land on the last form of the one
-// before it, not on the first form of its own section.
+// before it, not on the first form of its own section. Each step records its
+// section as it starts, which is all the progress header needs.
 func (w *Wizard) allSteps() []step {
+	sections := w.wizardSections()
+	w.sections = w.sections[:0]
 	var all []step
-	for _, section := range [][]step{
-		w.llmSteps(),
-		w.gitSteps(),
-		w.stateSteps(),
-		w.cloudSteps(),
-		w.engineSteps(),
-		w.notifySteps(),
-		w.mappingSteps(),
-		w.langfuseSteps(),
-	} {
-		all = append(all, section...)
+	for i, sec := range sections {
+		w.sections = append(w.sections, sec.name)
+		for _, st := range sec.steps {
+			all = append(all, func(s *state.State) error {
+				w.section = i
+				return st(s)
+			})
+		}
 	}
 	return all
 }

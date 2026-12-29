@@ -11,12 +11,16 @@ package docker
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/InditexTech/kumoss/client/cli/internal/home"
+	"github.com/InditexTech/kumoss/client/cli/internal/ui"
 )
 
 // Runner is the seam the pipeline talks to; tests stub it, Compose implements
@@ -51,6 +55,27 @@ type Compose struct {
 	// Files are the -f arguments in order, relative to ProjectDir: the
 	// downloaded compose file, then the generated override.
 	Files []string
+	// Out receives the streamed output of pull, up, down and the rest. nil is
+	// stderr, the terminal; a spinner sets it to hide the output until a
+	// failure needs it.
+	Out io.Writer
+}
+
+// SetOutput points the streamed output at w; nil restores stderr. A Runner
+// that is not a Compose ignores it.
+func (c *Compose) SetOutput(w io.Writer) { c.Out = w }
+
+// command builds the docker invocation. Cancelling ctx interrupts compose
+// rather than killing it, so an up that is stopped still stops its
+// containers, and the wait is bounded in case it does not.
+func (c *Compose) command(ctx context.Context, sub ...string) *exec.Cmd {
+	args := c.args(sub...)
+	ui.Log.Debug("exec", "cmd", "docker "+strings.Join(args, " "), "dir", c.ProjectDir)
+	cmd := exec.CommandContext(ctx, "docker", args...)
+	cmd.Dir = c.ProjectDir
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = 15 * time.Second
+	return cmd
 }
 
 var _ Runner = (*Compose)(nil) // compile-time check that Compose satisfies Runner
@@ -102,8 +127,7 @@ func rel(base, path string) string {
 // wrapped into the error, since `exit status 1` alone reads as
 // "nothing happened".
 func (c *Compose) run(ctx context.Context, sub ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "docker", c.args(sub...)...)
-	cmd.Dir = c.ProjectDir
+	cmd := c.command(ctx, sub...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		msg := strings.TrimSpace(string(out))
@@ -123,10 +147,13 @@ func pullArgs() []string {
 // stream attaches the output to this process so progress arrives as it
 // happens. Both streams go to stderr, which is where logs belong.
 func (c *Compose) stream(ctx context.Context, sub ...string) error {
-	cmd := exec.CommandContext(ctx, "docker", c.args(sub...)...)
-	cmd.Dir = c.ProjectDir
-	cmd.Stdout = os.Stderr
-	cmd.Stderr = os.Stderr
+	cmd := c.command(ctx, sub...)
+	out := c.Out
+	if out == nil {
+		out = os.Stderr
+	}
+	cmd.Stdout = out
+	cmd.Stderr = out
 	if err := cmd.Run(); err != nil {
 		// The output already went to the terminal, so name the command rather
 		// than repeat it: `exit status 1` alone reads as nothing happened.
@@ -175,6 +202,40 @@ func (c *Compose) Logs(ctx context.Context, follow bool, since string, services 
 		args = append(args, "--since", since)
 	}
 	return c.stream(ctx, append(args, services...)...)
+}
+
+// Start, Stop and Restart act on existing containers, by service; no
+// service means the whole stack. Restart keeps the container and its
+// environment: the dashboard offers Recreate beside it for a changed file.
+func (c *Compose) Start(ctx context.Context, services ...string) error {
+	return c.stream(ctx, append([]string{"start"}, services...)...)
+}
+
+// Stop stops the named services, or the whole stack, keeping the containers.
+func (c *Compose) Stop(ctx context.Context, services ...string) error {
+	return c.stream(ctx, append([]string{"stop"}, services...)...)
+}
+
+// Restart restarts the named services, or the whole stack.
+func (c *Compose) Restart(ctx context.Context, services ...string) error {
+	return c.stream(ctx, append([]string{"restart"}, services...)...)
+}
+
+// LogsTo streams the logs of the named services, or all of them, to w
+// without colour, so a reader can parse the "service  | " prefix. tail
+// bounds the history; follow keeps the stream open until ctx ends.
+func (c *Compose) LogsTo(ctx context.Context, w io.Writer, follow bool, tail int, services ...string) error {
+	args := []string{"logs", "--no-color", "--tail", strconv.Itoa(tail)}
+	if follow {
+		args = append(args, "-f")
+	}
+	cmd := c.command(ctx, append(args, services...)...)
+	cmd.Stdout = w
+	cmd.Stderr = w
+	if err := cmd.Run(); err != nil && ctx.Err() == nil {
+		return fmt.Errorf("docker compose logs: %w", err)
+	}
+	return nil
 }
 
 // Down stops and removes the stack: containers, network, and with volumes the

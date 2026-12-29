@@ -27,6 +27,8 @@ func NewInitCmd(root *cobra.Command, flags *cli.Flags) *cobra.Command {
 			"Finally it offers to pull the missing images and start the stack. That is\n" +
 			"detached (`docker compose up -d`) unless --foreground is given, which\n" +
 			"streams the logs until Ctrl-C also stops the stack.\n\n" +
+			"Before anything is written every answer is shown, secrets masked,\n" +
+			"with a way back into any section.\n\n" +
 			"With --dry-run the same questions are asked but nothing is written: no\n" +
 			"directory, no file, no container. The files a real run would write are\n" +
 			"printed instead, so a run can be reviewed before it touches the machine.",
@@ -37,10 +39,12 @@ func NewInitCmd(root *cobra.Command, flags *cli.Flags) *cobra.Command {
 				Foreground:  flags.Foreground,
 				HostCerts:   flags.HostCerts,
 				DryRun:      dryRun,
+				Verbose:     flags.Verbose,
 				UI: &tui.Wizard{
 					In:         cmd.InOrStdin(),
 					Out:        cmd.OutOrStdout(),
 					Accessible: false,
+					Review:     true,
 				},
 				Out:  cmd.OutOrStdout(),
 				Warn: cmd.ErrOrStderr(),

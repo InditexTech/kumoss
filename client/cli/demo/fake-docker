@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# A stand-in for docker in the demo recordings: canned, deterministic output
+# for the compose subcommands the CLI runs, so a tape never touches a real
+# daemon. State (which services run, how far the health checks got) lives in
+# $FAKE_DOCKER_STATE.
+set -u
+STATE=${FAKE_DOCKER_STATE:-/tmp/fake-docker}
+mkdir -p "$STATE"
+SERVICES="proxy core core-db iac notifications searxng redis object-storage langfuse-web langfuse-worker langfuse-db langfuse-clickhouse langfuse-redis langfuse-bucket"
+[ -f "$STATE/up" ] || echo 0 >"$STATE/up"
+
+case "${1:-}" in
+--version) echo "Docker version 28.1.1, build 4eba377"; exit 0 ;;
+info) echo "28.1.1"; exit 0 ;;
+compose) shift ;;
+*) echo "fake docker: unsupported: $*" >&2; exit 1 ;;
+esac
+
+# Drop the global compose flags: -p name, -f file.
+while [ $# -gt 0 ]; do
+	case "$1" in
+	-p | -f) shift 2 ;;
+	*) break ;;
+	esac
+done
+
+sub=${1:-}
+shift || true
+polls() { cat "$STATE/polls" 2>/dev/null || echo 0; }
+
+ps_row() { # service state health status restarts
+	printf '{"Name":"kumoss-%s-1","Service":"%s","State":"%s","Health":"%s","Status":"%s","CreatedAt":"2026-12-28 09:00:00 +0000 UTC","RestartCount":%s}\n' "$1" "$1" "$2" "$3" "$4" "$5"
+}
+
+case "$sub" in
+version) echo "2.36.0" ;;
+ps)
+	[ "$(cat "$STATE/up")" = 1 ] || exit 0
+	n=$(polls)
+	echo $((n + 1)) >"$STATE/polls"
+	for s in $SERVICES; do
+		if [ -f "$STATE/stopped-$s" ]; then
+			ps_row "$s" exited "" "Exited (0) 5 seconds ago" 0
+			continue
+		fi
+		case "$s" in
+		core) ps_row core running healthy "Up 12 minutes (healthy)" 0 ;;
+		langfuse-web)
+			if [ "$n" -lt 2 ]; then
+				ps_row "$s" running starting "Up 20 seconds (health: starting)" 1
+			else
+				ps_row "$s" running healthy "Up 3 minutes (healthy)" 1
+			fi
+			;;
+		langfuse-bucket) ps_row "$s" exited "" "Exited (0) 11 minutes ago" 0 ;;
+		langfuse-db | langfuse-clickhouse | langfuse-redis) ps_row "$s" running healthy "Up 12 minutes (healthy)" 0 ;;
+		*) ps_row "$s" running "" "Up 12 minutes" 0 ;;
+		esac
+	done
+	;;
+exec) echo 200 ;;
+pull)
+	for s in core iac notifications searxng langfuse-web; do
+		echo " $s Pulling"
+		sleep 0.4
+		echo " $s Pulled"
+	done
+	;;
+up)
+	echo 1 >"$STATE/up"
+	echo 0 >"$STATE/polls"
+	rm -f "$STATE"/stopped-*
+	for s in $SERVICES; do
+		echo " Container kumoss-$s-1  Started"
+		sleep 0.1
+	done
+	;;
+start | restart)
+	for s in "$@"; do rm -f "$STATE/stopped-$s"; echo " Container kumoss-$s-1  ${sub^}ed"; sleep 0.5; done
+	;;
+stop)
+	for s in "$@"; do touch "$STATE/stopped-$s"; echo " Container kumoss-$s-1  Stopped"; sleep 0.5; done
+	;;
+down) echo 0 >"$STATE/up"; echo " Network kumoss_default  Removed" ;;
+logs)
+	follow=0
+	svcs=()
+	while [ $# -gt 0 ]; do
+		case "$1" in
+		-f) follow=1 ;;
+		--tail | --since) shift ;;
+		--no-color) ;;
+		*) svcs+=("$1") ;;
+		esac
+		shift
+	done
+	[ ${#svcs[@]} -gt 0 ] || svcs=(core iac langfuse-web proxy)
+	msgs=("GET /api/v1/auth/config 200 3ms" "plan generated for workspace demo" "worker heartbeat ok" "POST /api/v1/runs 201 41ms" "cache hit ratio 0.93" "warning: slow query 812ms")
+	i=0
+	emit() {
+		local s=${svcs[$((i % ${#svcs[@]}))]}
+		printf '%s-1  | 2026-12-28T09:%02d:%02dZ INFO %s\n' "$s" $((i / 60 % 60)) $((i % 60)) "${msgs[$((i % ${#msgs[@]}))]}"
+		i=$((i + 1))
+	}
+	for _ in $(seq 1 30); do emit; done
+	if [ $follow = 1 ]; then
+		while true; do sleep 0.7; emit; done
+	fi
+	;;
+*) echo " $sub: done" ;;
+esac

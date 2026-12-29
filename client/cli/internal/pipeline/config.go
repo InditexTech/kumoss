@@ -18,6 +18,7 @@ import (
 	"github.com/InditexTech/kumoss/client/cli/internal/home"
 	"github.com/InditexTech/kumoss/client/cli/internal/render"
 	"github.com/InditexTech/kumoss/client/cli/internal/state"
+	"github.com/InditexTech/kumoss/client/cli/internal/ui"
 )
 
 // ConfigOptions is the resolved input to RunConfig.
@@ -35,6 +36,8 @@ type ConfigOptions struct {
 	Docker docker.Runner
 	Out    io.Writer
 	Warn   io.Writer
+	// Verbose streams compose's output instead of hiding it behind a spinner.
+	Verbose bool
 }
 
 // RunConfig reopens one section, shows what would change with the secrets
@@ -79,9 +82,16 @@ func RunConfig(ctx context.Context, opts ConfigOptions) error {
 
 	// A state change does not migrate what is already stored, and the new
 	// backend would look empty. Say so before asking, not after writing.
+	t := ui.New(out, nil)
 	if section.Name == "storage" {
-		fmt.Fprintln(out, "Warning: changing the state backend does not migrate the existing state.")
-		fmt.Fprintln(out, "Terraform will not find it in the new backend and will offer to create everything again.")
+		if t.Rich {
+			t.Print(t.Theme.Callout.BorderForeground(t.Theme.P.Warn).Render(
+				t.Theme.Warn.Render(ui.SymWarn+" Changing the state backend does not migrate the existing state.")+"\n"+
+					t.Theme.Muted.Render("Terraform will not find it in the new backend and will offer to create everything again.")) + "\n\n")
+		} else {
+			fmt.Fprintln(out, "Warning: changing the state backend does not migrate the existing state.")
+			fmt.Fprintln(out, "Terraform will not find it in the new backend and will offer to create everything again.")
+		}
 	}
 
 	if err := section.Ask(opts.UI, s); err != nil {
@@ -92,9 +102,15 @@ func RunConfig(ctx context.Context, opts ConfigOptions) error {
 	// are masked there, and the new values do not exist yet. Name them, and
 	// what rotating costs, before asking to write.
 	if rotated := rotatedTokens(old, s); len(rotated) > 0 {
-		fmt.Fprintf(out, "Regenerating %s.\n", strings.Join(rotated, ", "))
-		fmt.Fprintln(out, "Each new value is written to core/.env and to the sidecar's own file, and both containers are recreated with it.")
-		fmt.Fprintln(out, "Any other client still holding an old token is refused until it is updated.")
+		if t.Rich {
+			t.Print(t.Note("warn", "regenerating", strings.Join(rotated, ", ")))
+			t.Print(t.Theme.Muted.Render("  Each new value is written to core/.env and to the sidecar's own file, and both containers are recreated with it.\n"+
+				"  Any other client still holding an old token is refused until it is updated.") + "\n\n")
+		} else {
+			fmt.Fprintf(out, "Regenerating %s.\n", strings.Join(rotated, ", "))
+			fmt.Fprintln(out, "Each new value is written to core/.env and to the sidecar's own file, and both containers are recreated with it.")
+			fmt.Fprintln(out, "Any other client still holding an old token is refused until it is updated.")
+		}
 	}
 
 	// Same gate as init: the service refuses to boot without a webhook.
@@ -173,11 +189,11 @@ func RunConfig(ctx context.Context, opts ConfigOptions) error {
 			return err
 		}
 		if !ok {
-			fmt.Fprintln(out, "Aborted; nothing was written.")
+			t.Print(t.Note("info", "", "Aborted; nothing was written."))
 			return nil
 		}
 	} else {
-		fmt.Fprint(out, diff)
+		t.Print(t.Diff(diff))
 	}
 
 	if err := state.Save(opts.Home.StateFile(), s); err != nil {
@@ -228,13 +244,29 @@ func RunConfig(ctx context.Context, opts ConfigOptions) error {
 		// a daemon that cannot answer is a problem either way.
 		switch running, err := runningServices(ctx, c); {
 		case err == nil && len(running) == 0:
+			if t.Rich {
+				t.Print(t.Note("ok", "", "Wrote the files. The stack is not running, so nothing was recreated."))
+				t.Print(t.Hint("", "start it with them using", "kumoss run"))
+				return nil
+			}
 			_, err = fmt.Fprintf(out, "Wrote the files. The stack is not running, so nothing was recreated; `kumoss run` starts it with them.\n")
 			return err
 		default:
-			if err := c.Recreate(ctx, recreate...); err != nil {
+			err := t.RunSteps(ctx, []ui.Step{{
+				Title: "Recreate " + strings.Join(recreate, ", "),
+				Run: func(ctx context.Context, w io.Writer) error {
+					defer withOutput(c, w)()
+					return c.Recreate(ctx, recreate...)
+				},
+			}}, ui.StepOptions{Verbose: opts.Verbose, Raw: opts.Warn})
+			if err != nil {
 				return err
 			}
 		}
+	}
+	if t.Rich {
+		t.Print(t.Note("ok", "", "Wrote the files and recreated "+strings.Join(recreate, ", ")+"."))
+		return nil
 	}
 	_, err = fmt.Fprintf(out, "Wrote the files and recreated %v.\n", recreate)
 	return err
