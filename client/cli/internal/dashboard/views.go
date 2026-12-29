@@ -74,14 +74,29 @@ func (m *Model) viewStatus() string {
 	return b.String()
 }
 
-// servicesTable is the status table with the cursor row highlighted.
+// tableChrome is the lines a table adds around its rows: the top border, the
+// header, the rule under it and the bottom border.
+const tableChrome = 4
+
+// servicesTable is the status table with the cursor row highlighted. When
+// the stack has more services than the body has rows, it shows the window
+// that holds the cursor, and says which rows those are.
 func (m *Model) servicesTable() string {
 	th := m.th
-	services := m.status.Services
+	all := m.status.Services
+	services, off := all, 0
+	if fit := m.bodyH - tableChrome - 1; m.bodyH > 0 && len(all) > fit {
+		fit = max(1, fit)
+		if m.selected >= fit {
+			off = m.selected - fit + 1
+		}
+		services = all[off:min(len(all), off+fit)]
+	}
+	selected := m.selected - off
 	rows := make([][]string, 0, len(services))
 	for i, s := range services {
 		cursor := "  "
-		if i == m.selected {
+		if i == selected {
 			cursor = ui.SymArrow + " "
 		}
 		health := s.Health
@@ -90,7 +105,7 @@ func (m *Model) servicesTable() string {
 		}
 		rows = append(rows, []string{cursor + s.Service, s.State, health, s.Uptime, strconv.Itoa(s.Restarts)})
 	}
-	return table.New().
+	out := table.New().
 		Border(lipgloss.RoundedBorder()).
 		BorderStyle(lipgloss.NewStyle().Foreground(th.P.Border)).
 		BorderColumn(false).
@@ -103,12 +118,12 @@ func (m *Model) servicesTable() string {
 				return base.Foreground(th.P.Primary).Bold(true)
 			}
 			s := services[row]
-			if row == m.selected {
+			if row == selected {
 				base = base.Background(th.P.Surface)
 			}
 			switch col {
 			case 0:
-				if row == m.selected {
+				if row == selected {
 					return base.Foreground(th.P.Primary).Bold(true)
 				}
 				return base.Foreground(th.P.Secondary)
@@ -126,7 +141,11 @@ func (m *Model) servicesTable() string {
 				return base.Foreground(th.P.Muted)
 			}
 			return base.Foreground(th.P.Text)
-		}).Render() + "\n"
+		}).Render()
+	if len(services) < len(all) {
+		out += "\n" + th.Faint.Render(fmt.Sprintf("rows %d–%d of %d; ↑/↓ scroll", off+1, off+len(services), len(all)))
+	}
+	return out + "\n"
 }
 
 func stateColor(th *ui.Theme, word string) color.Color {

@@ -104,16 +104,20 @@ func withOutput(r docker.Runner, w io.Writer) func() {
 // still unsettled. Ctrl-C ends the wait early without an error: the stack is
 // up either way.
 func waitHealthy(ctx context.Context, runner docker.Runner, w io.Writer, timeout time.Duration) ([]docker.PS, error) {
-	deadline := time.Now().Add(timeout)
+	// The deadline bounds each ps too: a daemon that stops answering must not
+	// hold the wait past it.
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	var pending []docker.PS
 	for {
 		rows, err := runner.PS(ctx)
 		if err != nil {
 			if ctx.Err() != nil {
-				return nil, nil
+				return pending, nil
 			}
 			return nil, fmt.Errorf("docker compose ps: %w", err)
 		}
-		pending := unsettled(rows)
+		pending = unsettled(rows)
 		if len(pending) == 0 {
 			fmt.Fprintf(w, "all %d containers ready\n", len(rows))
 			return nil, nil
@@ -123,9 +127,6 @@ func waitHealthy(ctx context.Context, runner docker.Runner, w io.Writer, timeout
 			names = append(names, r.Service+" ("+stateWord(r)+")")
 		}
 		fmt.Fprintf(w, "%d/%d ready, waiting for %s\n", len(rows)-len(pending), len(rows), strings.Join(names, ", "))
-		if time.Now().After(deadline) {
-			return pending, nil
-		}
 		select {
 		case <-ctx.Done():
 			return pending, nil

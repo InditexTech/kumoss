@@ -255,6 +255,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tea.BackgroundColorMsg:
+		if _, ok := ui.ThemeOverride(); ok {
+			return m, nil // KUMOSS_THEME beats what the terminal reports
+		}
 		m.dark = msg.IsDark()
 		m.th = ui.NewTheme(m.dark)
 		m.applyTheme()

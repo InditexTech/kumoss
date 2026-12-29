@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"charm.land/bubbles/v2/key"
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
 
@@ -61,6 +62,14 @@ func (w *Wizard) reviewLoop(s *state.State) error {
 	}
 }
 
+// reviewKeyMap makes Esc leave the review, as its description promises; huh
+// binds only Ctrl-C to quit.
+func reviewKeyMap() *huh.KeyMap {
+	km := huh.NewDefaultKeyMap()
+	km.Quit = key.NewBinding(key.WithKeys("ctrl+c", "esc"))
+	return km
+}
+
 // reviewForm is the real review screen: the summary table above a select.
 func (w *Wizard) reviewForm(s *state.State) (reviewChoice, error) {
 	sections := w.wizardSections()
@@ -75,7 +84,7 @@ func (w *Wizard) reviewForm(s *state.State) (reviewChoice, error) {
 			Description("Secrets are shown as set or not set. Esc or Ctrl-C leaves without writing.").
 			Options(opts...).
 			Value(&choice),
-	))
+	)).WithKeyMap(reviewKeyMap())
 
 	summary := w.renderSummary(s)
 	var err error
@@ -180,6 +189,12 @@ func summaryRows(s *state.State) []summaryRow {
 
 	add("Storage", "model", s.Storage.Model)
 	if s.Storage.Model != bundledStorageModel {
+		if s.Storage.EndpointURL != "" {
+			add("Storage", "endpoint", s.Storage.EndpointURL)
+		}
+		if s.Storage.PublicEndpointURL != "" {
+			add("Storage", "public endpoint", s.Storage.PublicEndpointURL)
+		}
 		add("Storage", "bucket", s.Storage.Bucket)
 		if s.Storage.Region != "" {
 			add("Storage", "region", s.Storage.Region)
@@ -213,6 +228,7 @@ func summaryRows(s *state.State) []summaryRow {
 	}
 	if a := s.Cloud.Azure; a != nil {
 		add("Cloud", "Azure tenant", a.TenantID)
+		add("Cloud", "Azure client", a.ClientID)
 		add("Cloud", "Azure secret", secret(a.ClientSecret))
 	}
 	if g := s.Cloud.GCP; g != nil {

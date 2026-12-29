@@ -6,7 +6,6 @@ package ui
 
 import (
 	"image/color"
-	"os"
 
 	"charm.land/fang/v2"
 	"charm.land/huh/v2"
@@ -32,11 +31,8 @@ func HuhStyles(dark bool) *huh.Styles { return huhStyles(dark) }
 func huhStyles(dark bool) *huh.Styles {
 	// KUMOSS_THEME wins over huh's own query, so a terminal that does not
 	// answer it gets the same palette as the rest of the output.
-	switch os.Getenv("KUMOSS_THEME") {
-	case "light":
-		dark = false
-	case "dark":
-		dark = true
+	if d, ok := ThemeOverride(); ok {
+		dark = d
 	}
 	t := huh.ThemeBase(dark)
 	p := NewPalette(dark)
@@ -88,7 +84,11 @@ func huhStyles(dark bool) *huh.Styles {
 }
 
 // FangColorScheme styles the help and error output fang draws for cobra.
+// KUMOSS_THEME overrides the background fang detected, as it does everywhere.
 func FangColorScheme(c lipgloss.LightDarkFunc) fang.ColorScheme {
+	if dark, ok := ThemeOverride(); ok {
+		c = lipgloss.LightDark(dark)
+	}
 	light, dark := NewPalette(false), NewPalette(true)
 	return fang.ColorScheme{
 		Base:           c(light.Text, dark.Text),

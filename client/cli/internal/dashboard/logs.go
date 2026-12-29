@@ -11,6 +11,7 @@ import (
 	"image/color"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textinput"
@@ -278,7 +279,6 @@ func (l *logsState) render() {
 	for _, ln := range l.lines {
 		l.nameW = max(l.nameW, len(ln.service))
 	}
-	atBottom := l.vp.AtBottom()
 	var b strings.Builder
 	needle := strings.ToLower(l.filter)
 	for _, ln := range l.lines {
@@ -294,7 +294,7 @@ func (l *logsState) render() {
 		b.WriteString("\n")
 	}
 	l.vp.SetContent(strings.TrimRight(b.String(), "\n"))
-	if l.follow || atBottom {
+	if l.follow {
 		l.vp.GotoBottom()
 	}
 }
@@ -337,17 +337,38 @@ func highlight(s, needle string) string {
 		return s
 	}
 	mark := lipgloss.NewStyle().Reverse(true)
-	lower, n := strings.ToLower(s), strings.ToLower(needle)
 	var b strings.Builder
-	for {
-		i := strings.Index(lower, n)
-		if i < 0 {
-			b.WriteString(s)
-			return b.String()
+	start := 0 // the first byte of s not written yet
+	for i := 0; i < len(s); {
+		if n := foldPrefix(s[i:], needle); n > 0 {
+			b.WriteString(s[start:i] + mark.Render(s[i:i+n]))
+			i += n
+			start = i
+			continue
 		}
-		b.WriteString(s[:i] + mark.Render(s[i:i+len(n)]))
-		s, lower = s[i+len(n):], lower[i+len(n):]
+		_, size := utf8.DecodeRuneInString(s[i:])
+		i += size
 	}
+	b.WriteString(s[start:])
+	return b.String()
+}
+
+// foldPrefix is how many bytes of s match needle case-insensitively from its
+// start, or 0. It compares rune by rune on s itself: lowering a string can
+// change its byte length, so offsets into a lowered copy would not fit s.
+func foldPrefix(s, needle string) int {
+	i := 0
+	for _, nr := range needle {
+		if i >= len(s) {
+			return 0
+		}
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if r != nr && !strings.EqualFold(string(r), string(nr)) {
+			return 0
+		}
+		i += size
+	}
+	return i
 }
 
 // serviceColors are the hues a service name is drawn in; the name picks one,

@@ -73,6 +73,10 @@ func RunDoctor(ctx context.Context, opts DoctorOptions) error {
 		out = io.Discard
 	}
 	t := ui.New(out, nil)
+	if opts.JSON {
+		// JSON is for a program: no spinner frames ahead of the object.
+		t = ui.Plain(out)
+	}
 	var report *DoctorReport
 	err := t.Spin(ctx, "Checking docker and the generated files…", func(ctx context.Context) error {
 		var err error
@@ -138,7 +142,14 @@ func CollectDoctor(ctx context.Context, opts DoctorOptions) (*DoctorReport, erro
 	r.Installed = true
 	s, err := state.Load(opts.Home.StateFile())
 	if err != nil {
-		return nil, err
+		// A broken kumoss.yaml is one more failed check, not a reason to hide
+		// the machine checks already made.
+		r.Problems = append(r.Problems, Problem{
+			Message: fmt.Sprintf("%s cannot be read: %v", opts.Home.StateFile(), err),
+			Fix:     "kumoss init",
+		})
+		r.Failed++
+		return r, nil
 	}
 	r.Problems = append(r.Problems, Preflight(opts.Home, s)...)
 	if len(r.Problems) > 0 {

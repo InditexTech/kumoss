@@ -108,6 +108,10 @@ func RunStatus(ctx context.Context, opts StatusOptions) error {
 		c = docker.NewCompose(opts.Home)
 	}
 	t := ui.New(out, nil)
+	if opts.JSON {
+		// JSON is for a program: no spinner frames ahead of the object.
+		t = ui.Plain(out)
+	}
 
 	var report *StatusReport
 	err := t.Spin(ctx, "Asking docker compose and probing the services…", func(ctx context.Context) error {

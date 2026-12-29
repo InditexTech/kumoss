@@ -101,16 +101,25 @@ func Plain(out io.Writer) *Term {
 // detectDark asks the terminal for its background. KUMOSS_THEME=light|dark
 // overrides it, for a terminal that does not answer the query.
 func detectDark(in io.Reader, out *os.File) bool {
-	switch strings.ToLower(os.Getenv("KUMOSS_THEME")) {
-	case "light":
-		return false
-	case "dark":
-		return true
+	if dark, ok := ThemeOverride(); ok {
+		return dark
 	}
 	if f, ok := in.(*os.File); ok && isTerminal(f) {
 		return lipgloss.HasDarkBackground(f, out)
 	}
 	return true
+}
+
+// ThemeOverride is the background KUMOSS_THEME names, and whether it names
+// one. It beats every detection: a terminal can misreport its background.
+func ThemeOverride() (dark, ok bool) {
+	switch strings.ToLower(os.Getenv("KUMOSS_THEME")) {
+	case "light":
+		return false, true
+	case "dark":
+		return true, true
+	}
+	return false, false
 }
 
 // isTerminal is true for an *os.File that is a terminal. Anything else — a

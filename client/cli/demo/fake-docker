@@ -32,8 +32,11 @@ sub=${1:-}
 shift || true
 polls() { cat "$STATE/polls" 2>/dev/null || echo 0; }
 
+# The containers were created 12 minutes ago, as their "Up 12 minutes" says:
+# a fixed date would make every file written since look pending a recreate.
+CREATED=$(date -u -d '-12 minutes' '+%Y-%m-%d %H:%M:%S +0000 UTC')
 ps_row() { # service state health status restarts
-	printf '{"Name":"kumoss-%s-1","Service":"%s","State":"%s","Health":"%s","Status":"%s","CreatedAt":"2026-12-28 09:00:00 +0000 UTC","RestartCount":%s}\n' "$1" "$1" "$2" "$3" "$4" "$5"
+	printf '{"Name":"kumoss-%s-1","Service":"%s","State":"%s","Health":"%s","Status":"%s","CreatedAt":"%s","RestartCount":%s}\n' "$1" "$1" "$2" "$3" "$4" "$CREATED" "$5"
 }
 
 case "$sub" in

@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/charmbracelet/x/ansi"
 	"io"
 	"os/exec"
 	"strings"
@@ -249,5 +250,37 @@ func TestNotInstalledPointsAtTheWizard(t *testing.T) {
 	}
 	if !strings.Contains(m.toast, "press i") {
 		t.Errorf("stack up toast = %q, want the wizard hint", m.toast)
+	}
+}
+
+// The filter highlight works on runes: lowering "Ⱥ" changes its byte length,
+// which used to slice the line mid-rune and panic.
+func TestHighlightSurvivesLengthChangingCase(t *testing.T) {
+	got := ansi.Strip(highlight("x Ⱥb y", "ⱥB"))
+	if got != "x Ⱥb y" {
+		t.Errorf("highlight changed the text: %q", got)
+	}
+	if !strings.Contains(highlight("x Ⱥb y", "ⱥB"), "\x1b[") {
+		t.Error("the match was not marked")
+	}
+}
+
+// More services than rows: the table shows the window holding the cursor.
+func TestStatusTableKeepsTheSelectionVisible(t *testing.T) {
+	m := New(t.Context(), newFake(), true)
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	r := &pipeline.StatusReport{}
+	for i := range 20 {
+		r.Services = append(r.Services, pipeline.ServiceStatus{Service: fmt.Sprintf("svc-%02d", i), State: "running"})
+	}
+	m.Update(statusMsg{report: r, installed: true})
+	m.View() // sizes the body
+	m.selected = 19
+	table := ansi.Strip(m.servicesTable())
+	if !strings.Contains(table, "svc-19") || strings.Contains(table, "svc-00") {
+		t.Errorf("window does not follow the cursor:\n%s", table)
+	}
+	if !strings.Contains(table, "of 20") {
+		t.Errorf("no row range shown:\n%s", table)
 	}
 }

@@ -185,3 +185,23 @@ func TestStartableNamesTheFirstProblem(t *testing.T) {
 		t.Fatalf("no install: got %v", err)
 	}
 }
+
+// A kumoss.yaml that does not parse is a failed check, printed with the
+// machine checks instead of hiding them.
+func TestDoctorKeepsTheMachineChecksWhenTheStateIsBroken(t *testing.T) {
+	h := doctorHome(t)
+	if err := os.MkdirAll(h.Root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(h.StateFile(), []byte("llm: [unclosed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lookPath, output := fakeTooling([]string{"docker"}, nil)
+	r, err := CollectDoctor(t.Context(), DoctorOptions{Home: h, LookPath: lookPath, Output: output})
+	if err != nil {
+		t.Fatalf("doctor stopped: %v", err)
+	}
+	if len(r.Checks) != 4 || len(r.Problems) != 1 || !strings.Contains(r.Problems[0].Message, "cannot be read") {
+		t.Errorf("report = %+v", r)
+	}
+}

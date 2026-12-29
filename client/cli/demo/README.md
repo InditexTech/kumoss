@@ -39,8 +39,9 @@ done
 Each tape writes `demo/<tape>.gif`.
 
 - Tape paths are relative to `client/cli`, which is mounted at `/vhs`.
-- `init.tape` reads the env samples from GitHub. Behind a TLS-inspecting proxy,
+- `init.tape` and `dashboard.tape` download from GitHub: the env samples, and
+  for the dashboard's off-camera install the stack's `config.yaml`. Behind a TLS-inspecting proxy,
   add `-v /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro`,
-  or the wizard warns that it is using its built-in key list.
+  or the downloads fail.
 - The tapes set `KUMOSS_THEME=dark` and `COLORTERM=truecolor`. Without
   `COLORTERM`, VHS gets the 256-colour fallback of the palette.

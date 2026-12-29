@@ -74,8 +74,10 @@ type composeBackend struct {
 func (b *composeBackend) compose() *docker.Compose { return docker.NewCompose(b.home) }
 
 func (b *composeBackend) Status(ctx context.Context) (*pipeline.StatusReport, error) {
-	if _, err := os.Stat(b.home.ComposeFile()); err != nil {
+	if _, err := os.Stat(b.home.ComposeFile()); err != nil || !b.Installed() {
 		// Not installed: an empty report, which the view turns into a hint.
+		// A cancelled init leaves the compose file without the .env files it
+		// names, and compose would fail on those rather than list nothing.
 		return pipeline.CollectStatus(ctx, b.home, nil)
 	}
 	return pipeline.CollectStatus(ctx, b.home, b.compose())
