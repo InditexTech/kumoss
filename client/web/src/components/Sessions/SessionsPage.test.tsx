@@ -18,6 +18,7 @@ import {
   findSessionPr,
 } from "@/services/workflows/session_outcome";
 import type { AdminSessionDetail, PanelRole } from "@/types/api";
+import { useBreakpoint } from "@/hooks/useBreakpoint";
 import SessionsPage from "./SessionsPage";
 
 vi.mock("@/services/workflows/session_outcome", async (importOriginal) => {
@@ -39,6 +40,16 @@ vi.mock("@/services/core/sessionsCache", () => ({
 
 const auth = vi.hoisted(() => ({ panelRole: null as PanelRole | null }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth }));
+
+// The columns depend on the viewport, and jsdom's default width counts as a
+// compact desktop, which hides some of them. Pin a full desktop unless a test
+// asks for another size.
+const desktop = { isMobile: false, isTablet: false, isDesktop: true, isCompactDesktop: false } as const;
+vi.mock("@/hooks/useBreakpoint", () => ({ useBreakpoint: vi.fn() }));
+const mockUseBreakpoint = vi.mocked(useBreakpoint);
+beforeEach(() => {
+  mockUseBreakpoint.mockReturnValue(desktop);
+});
 
 function paginated(items: AdminSessionDetail[]) {
   return { items, total: items.length, page: 1, page_size: 10, total_pages: 1 };
@@ -107,6 +118,17 @@ describe("SessionsPage session id column", () => {
     const cell = await screen.findByTitle(uuid);
     expect(cell).toHaveTextContent("9b2e4c1a");
     expect(screen.getByRole("columnheader", { name: "Session ID" })).toBeInTheDocument();
+  });
+
+  it("drops the id column from the admin table on a compact desktop", async () => {
+    mockUseBreakpoint.mockReturnValue({ ...desktop, isCompactDesktop: true });
+    auth.panelRole = "viewer";
+    mockAdminSession(makeSessionDetail({ uuid }));
+    renderPage("admin", "/admin");
+
+    expect(await screen.findByText("deploy a VM")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Session ID" })).toBeNull();
+    expect(screen.queryByTitle(uuid)).toBeNull();
   });
 
   it("has no id column in the user's own sessions view", async () => {
