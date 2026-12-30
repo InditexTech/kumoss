@@ -90,6 +90,22 @@ class IGit(ABC):
         """
 
     @abstractmethod
+    async def snapshot(self) -> str:
+        """Record the files of the working tree and return an id for ``restore``.
+
+        Uncommitted and untracked files are part of it, ignored ones are not.
+        """
+
+    @abstractmethod
+    async def restore(self, snapshot: str) -> None:
+        """Bring the working tree back to ``snapshot``.
+
+        Files created since are deleted and ignored ones are left alone. The
+        branch does not move: changes committed since the snapshot show up as
+        uncommitted ones that undo them.
+        """
+
+    @abstractmethod
     async def get_untracked_files(self) -> list[str]:
         """get_untracked_files returns a list of file names that are not tracked by git and
         are not ignored by standard excludes (e.g. .gitignore)."""

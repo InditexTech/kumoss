@@ -73,6 +73,7 @@ class TestTerraformDriftService(unittest.IsolatedAsyncioTestCase):
             kept=operations
         )
         self.artifact_svc = AsyncMock()
+        self.git = AsyncMock()
         self.targets = TARGETS
         self.conventions = MagicMock()
         self.round_ref = _ref("rev-round")
@@ -83,6 +84,7 @@ class TestTerraformDriftService(unittest.IsolatedAsyncioTestCase):
             terraform_service=self.terraform_svc,
             split_service=self.split_svc,
             artifact_service=self.artifact_svc,
+            git=self.git,
         )
 
     async def _run(
@@ -268,6 +270,30 @@ class TestTerraformDriftService(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self._drift_refs(), [self.round_ref, reconciled])
         self.assertFalse(result.in_sync)
         self.assertEqual(result.drift, "[drift b]")
+
+    async def test_an_abandoned_group_is_undone_before_the_next_one(self):
+        steps: list[str] = []
+        self.git.snapshot.side_effect = ["before a", "before b"]
+        self.git.restore.side_effect = lambda snapshot: steps.append(snapshot)
+        self.git.commit_and_push.side_effect = lambda branch: steps.append("push")
+        self.terraform_svc.drift.return_value = _drift("[drift]", self.round_ref)
+        self.split_svc.split_task.return_value = [["op a"], ["op b"]]
+
+        async def generate(q, **_) -> TerraformPlanDTO:
+            steps.append(q)
+            if "op a" in q:
+                raise UnfinisedTaskInferenceException(
+                    message="cannot do a", error_code=400
+                )
+            return _plan(self.round_ref)
+
+        self.validation_svc.generate_and_validate.side_effect = generate
+
+        await self._run(filter_session_changes=False, plan=self.round_ref)
+
+        # Only the group that gave up is undone, and before the next one
+        # runs: its commit takes everything in the working tree.
+        self.assertEqual(steps, [str(["op a"]), "before a", "push", str(["op b"])])
 
     async def test_the_last_reconciliation_plan_is_what_the_next_round_reads(self):
         reconciled = _ref("rev-reconciled")
