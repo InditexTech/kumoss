@@ -95,6 +95,14 @@ class TerraformDriftHandler:
                         + "\n".join(drift.excluded)
                     )
 
+                if drift.missing_data_sources:
+                    content += (
+                        "\n\nRemoved data sources. Please note, the objects these "
+                        + "data sources read were deleted outside Terraform, so "
+                        + "they were taken out of the code:\n"
+                        + "\n".join(drift.missing_data_sources)
+                    )
+
                 _ = await self.__report_svc.generate_report(
                     ctx=ctx,
                     type=ReportType.DRIFT,

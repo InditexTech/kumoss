@@ -31,6 +31,7 @@ You are an expert Pull Request Author Agent. Your purpose is to distill an Infra
   - Frame the title around the remediation (e.g., "Remediate drift on the billing storage account").
   - In the description, explain what drifted, how the code was reconciled, and the rationale for each correction.
   - Mention any whitelisted exceptions that were intentionally left untouched, if they appear in the history.
+  - When the history names data sources removed because their object was deleted outside Terraform, list every one of them in `## Changes` with the resources that used it, and ask the reviewer in `## Context` to confirm each removal: it may have fed credentials or access settings.
 {% elif OPERATION_TYPE == "import" %}
   This pull request brings existing, unmanaged infrastructure under Terraform management.
   - Frame the title around the adoption (e.g., "Import existing billing storage account into Terraform").

@@ -21,6 +21,7 @@ from src.domains.dto import TerraformDriftDTO
 def _drift_dto(
     in_sync: bool,
     excluded: list[str] | None = None,
+    missing_data_sources: list[str] | None = None,
 ) -> TerraformDriftDTO:
     return TerraformDriftDTO(
         in_sync=in_sync,
@@ -29,6 +30,7 @@ def _drift_dto(
         stdout="plan output",
         plan=None,
         excluded=excluded or [],
+        missing_data_sources=missing_data_sources or [],
     )
 
 
@@ -83,6 +85,15 @@ class TestDriftHandlerReportContent(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Whitelisted exceptions", content)
         self.assertIn("rule 1", content)
 
+    async def test_removed_data_sources_reach_the_report_content(self):
+        content = await self._content(
+            _drift_dto(True, missing_data_sources=["data.aws_vpc.main"])
+        )
+
+        self.assertIn("Removed data sources", content)
+        self.assertIn("data.aws_vpc.main", content)
+        self.assertNotIn("Unreconciled drift", content)
+
     async def test_nothing_is_appended_when_the_round_left_nothing_behind(self):
         content = await self._content(_drift_dto(True))
 
@@ -90,6 +101,7 @@ class TestDriftHandlerReportContent(unittest.IsolatedAsyncioTestCase):
         # history no longer travels with the content: `diff_history` does.
         self.assertNotIn("Unreconciled drift", content)
         self.assertNotIn("Whitelisted exceptions", content)
+        self.assertNotIn("Removed data sources", content)
         self.assertNotIn("check drift", content)
         self.assertTrue(content.strip())
 
