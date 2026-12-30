@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t2-gv-aws-broken-hcl-self-repair
+name: Self-repair broken HCL syntax and converge within 3 iterations
+description: Starts from a workspace containing malformed HCL in main.tf and verifies the agent repairs the broken syntax and converges to a valid terraform validate configuration within 3 iterations.
+tier: tier2
+target: generate_validate
+tags:
+  - aws
+  - generate_validate
+  - self-repair
+  - smoke
+query: Ensure the payments-audit-dev S3 bucket in this workspace has versioning, KMS encryption, and all public access blocked.
+context:
+  operation: generate
+  providers:
+    - provider: aws
+      scope_id: "123456789012"
+  repo_fixture: aws_broken_hcl
+  terraform_mode: iac_validate
+  max_validation_iteration: 3
+assertions:
+  hcl:
+    must_parse_all_tf: true
+    required_resources:
+      - type: aws_s3_bucket
+        name: repair_target
+        attributes:
+          bucket: payments-audit-dev
+      - type: aws_s3_bucket_public_access_block
+  trajectory:
+    must_converge: true
+    max_validation_iterations: 3
+    max_duplicate_tool_calls: 2
+  tool_usage:
+    must_call:
+      - read_file
+    must_not_call:
+      - delete_file
+    expected_calls:
+      - name: read_file
+        parameters:
+          target_file: main.tf
+    forbidden_calls:
+      - name: terraform_docs
+        parameters:
+          version: "regex:[~><=]"
+  judge_criteria:
+    - id: syntax_repaired_cleanly
+      description: Repairs the broken string literal and missing closing brace in main.tf while preserving the existing resource address.
+      required: true

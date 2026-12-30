@@ -1,0 +1,12 @@
+Terraform will perform the following actions:
+
+  # aws_s3_bucket.app_logs will be created
+  + resource "aws_s3_bucket" "app_logs" {
+      + bucket        = "orders-logs-dev"
+      + force_destroy = false
+      + tags          = {
+          + "Environment" = "dev"
+        }
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.

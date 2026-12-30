@@ -435,6 +435,9 @@ the core's log. See <<add-a-resource-prompt>>.
   runtime lookup, and the shipped inventory.
 * xref:main:guides/write-a-policy-rule.adoc[Write a policy rule] to add
   a deterministic compliance rule.
+* xref:main:guides/evaluate-and-benchmark.adoc[Evaluate and benchmark] to
+  A/B test candidate prompt labels against golden scenarios before promoting
+  to `production`.
 * xref:main:guides/resolve-a-locked-session.adoc[Resolve a locked
   session] for what users see when your compliance prompts lock a
   session.

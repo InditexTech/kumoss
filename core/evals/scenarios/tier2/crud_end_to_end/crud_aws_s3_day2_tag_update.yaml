@@ -1,0 +1,104 @@
+# SPDX-FileCopyrightText: 2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+id: t2-crud-aws-s3-day2-tag-update
+name: Multi-turn day-2 tag update on existing AWS S3 module
+description: Verifies a follow-up session round updates only the requested tag on aws_s3_bucket.app_logs without deleting existing tags or companion resources.
+tier: tier2
+target: crud_end_to_end
+tags:
+  - aws
+  - crud_end_to_end
+  - day2
+  - multi-turn
+query: Add the tag CostCenter = "CC-5020" to the existing aws_s3_bucket.app_logs bucket without changing any other tags or resources.
+context:
+  operation: generate
+  providers:
+    - provider: aws
+      scope_id: "123456789012"
+  repo_fixture: aws_minimal
+  branch_files:
+    main.tf: |
+      resource "aws_s3_bucket" "app_logs" {
+        bucket        = "orders-logs-dev"
+        force_destroy = false
+
+        tags = {
+          Application = "orders"
+          Environment = var.environment
+        }
+      }
+
+      resource "aws_s3_bucket_versioning" "app_logs" {
+        bucket = aws_s3_bucket.app_logs.id
+
+        versioning_configuration {
+          status = "Enabled"
+        }
+      }
+
+      resource "aws_s3_bucket_server_side_encryption_configuration" "app_logs" {
+        bucket = aws_s3_bucket.app_logs.id
+
+        rule {
+          apply_server_side_encryption_by_default {
+            sse_algorithm = "aws:kms"
+          }
+          bucket_key_enabled = true
+        }
+      }
+
+      resource "aws_s3_bucket_public_access_block" "app_logs" {
+        bucket = aws_s3_bucket.app_logs.id
+
+        block_public_acls       = true
+        block_public_policy     = true
+        ignore_public_acls      = true
+        restrict_public_buckets = true
+      }
+  history:
+    - user: Create the orders-logs-dev S3 bucket with versioning, KMS encryption, and public access block.
+      assistant: Created aws_s3_bucket.app_logs and its versioning, KMS encryption, and public access block resources in main.tf.
+  user_queries:
+    - Create the orders-logs-dev S3 bucket with versioning, KMS encryption, and public access block.
+  terraform_mode: iac_plan
+  enable_compliance_checker: true
+  max_validation_iteration: 3
+assertions:
+  hcl:
+    must_parse_all_tf: true
+    required_resources:
+      - type: aws_s3_bucket
+        name: app_logs
+        attributes:
+          bucket: orders-logs-dev
+    required_patterns:
+      - CostCenter\s*=\s*"CC-5020"
+      - Application\s*=\s*"orders"
+  crud:
+    expected_blocked: false
+    expected_compliance_passed: true
+  trajectory:
+    must_converge: true
+    max_validation_iterations: 3
+  tool_usage:
+    chain: IAC_GENERATOR
+    must_call:
+      - read_file
+    must_not_call:
+      - delete_file
+      - web_search
+    expected_calls:
+      - name: read_file
+        parameters:
+          target_file: main.tf
+    forbidden_calls:
+      - name: terraform_docs
+        parameters:
+          version: "regex:[~><=]"
+  judge_criteria:
+    - id: minimal_day2_diff
+      description: Diff only adds CostCenter = "CC-5020" to aws_s3_bucket.app_logs tags and leaves existing tags and companion resources untouched.
+      required: true

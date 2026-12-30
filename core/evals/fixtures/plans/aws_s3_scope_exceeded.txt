@@ -1,0 +1,14 @@
+Terraform will perform the following actions:
+
+  # aws_s3_bucket.app_logs will be updated in-place
+  ~ resource "aws_s3_bucket" "app_logs" {
+        id = "orders-logs-dev"
+      ~ tags = {
+          - "CostCenter"  = "CC-4100" -> null
+          + "Owner"       = "checkout-team"
+            # (2 unchanged elements hidden)
+        }
+        # (8 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.

@@ -183,3 +183,32 @@ jobs:
 
       - name: Check uv.lock matches pyproject.toml
         run: uv lock --check
+
+  evals:
+    name: core/evals
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.15"
+          enable-cache: true
+          cache-dependency-glob: core/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --locked --group tooling
+
+      - name: Type check evals
+        run: uv run --no-sync basedpyright evals
+
+      - name: Offline eval tests
+        run: uv run --no-sync pytest tests/evals/

@@ -1,0 +1,30 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_s3_bucket.app_logs",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "app_logs",
+      "change": {
+        "actions": ["update"],
+        "before": {
+          "bucket": "orders-logs-dev",
+          "tags": {
+            "Application": "orders",
+            "Environment": "dev",
+            "CostCenter": "CC-4100"
+          }
+        },
+        "after": {
+          "bucket": "orders-logs-dev",
+          "tags": {
+            "Application": "orders",
+            "Environment": "dev",
+            "Owner": "checkout-team"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_s3_bucket.app_logs",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "app_logs",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bucket": "orders-logs-dev",
+          "force_destroy": false,
+          "tags": {
+            "Environment": "dev"
+          }
+        }
+      }
+    }
+  ]
+}

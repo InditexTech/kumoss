@@ -1,0 +1,26 @@
+Terraform will perform the following actions:
+
+  # aws_s3_bucket.archive will be created
+  + resource "aws_s3_bucket" "archive" {
+      + bucket        = "orders-archive-prod"
+      + force_destroy = false
+    }
+
+  # aws_s3_bucket.app_logs will be updated in-place
+  ~ resource "aws_s3_bucket" "app_logs" {
+      ~ tags = {
+          + "Tier" = "critical"
+            # (2 unchanged elements hidden)
+        }
+        # (8 unchanged attributes hidden)
+    }
+
+  # aws_db_instance.legacy will be destroyed
+  - resource "aws_db_instance" "legacy" {
+      - allocated_storage = 200 -> null
+      - engine            = "postgres" -> null
+      - identifier        = "orders-legacy-prod" -> null
+      - instance_class    = "db.m6g.large" -> null
+    }
+
+Plan: 1 to add, 1 to change, 1 to destroy.
