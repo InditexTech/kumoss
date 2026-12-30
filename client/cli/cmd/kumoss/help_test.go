@@ -54,7 +54,7 @@ func TestHelpAllGroupsFlagsByCommand(t *testing.T) {
 		"--certs",
 		"\nlogs\n",
 		"--since string",
-		"config, doctor, home, self-install, status, version",
+		"config, home, self-install, version",
 		"(no flags)",
 	} {
 		if !strings.Contains(got, want) {

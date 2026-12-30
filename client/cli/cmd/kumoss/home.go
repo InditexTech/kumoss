@@ -6,9 +6,12 @@ package cmd
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 
 	"github.com/InditexTech/kumoss/client/cli/internal/cli"
 	"github.com/InditexTech/kumoss/client/cli/internal/home"
+	"github.com/InditexTech/kumoss/client/cli/internal/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -37,6 +40,38 @@ func NewHomeCmd(root *cobra.Command, flags *cli.Flags) *cobra.Command {
 }
 
 func printHome(cmd *cobra.Command, h home.Home, msg string) error {
-	_, err := fmt.Fprintf(cmd.OutOrStdout(), "%s: %s\n", msg, h.Root)
-	return err
+	t := ui.New(cmd.OutOrStdout(), nil)
+	if !t.Rich {
+		_, err := fmt.Fprintf(cmd.OutOrStdout(), "%s: %s\n", msg, h.Root)
+		return err
+	}
+	t.Println(t.Theme.Muted.Render(msg+":") + " " + t.Theme.Code.Render(h.Root))
+	if files := homeLayout(h); len(files) > 0 {
+		t.Println("")
+		t.Print(t.FileTree(h.Root, files))
+	}
+	return nil
+}
+
+// homeLayout is what the home holds today, from the files init writes: an
+// empty list for a home that was never installed.
+func homeLayout(h home.Home) []ui.File {
+	var files []ui.File
+	for _, f := range []struct{ path, note string }{
+		{h.StateFile(), "your answers"},
+		{h.ComposeOverride(), "generated"},
+		{h.ConfigYAML(), "mounted into core"},
+		{h.ComposeFile(), "at the release tag"},
+		{h.CoreEnv(), "secrets"},
+		{h.ServiceEnv("iac"), "secrets"},
+		{h.ServiceEnv("notifications"), "secrets"},
+	} {
+		if _, err := os.Stat(f.path); err != nil {
+			continue
+		}
+		if rel, err := filepath.Rel(h.Root, f.path); err == nil {
+			files = append(files, ui.File{Rel: rel, Note: f.note})
+		}
+	}
+	return files
 }

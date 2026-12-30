@@ -10,11 +10,13 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/InditexTech/kumoss/client/cli/internal/docker"
 	"github.com/InditexTech/kumoss/client/cli/internal/home"
 	"github.com/InditexTech/kumoss/client/cli/internal/state"
+	"github.com/InditexTech/kumoss/client/cli/internal/ui"
 )
 
 // RunOptions is the resolved input to RunStack.
@@ -25,7 +27,11 @@ type RunOptions struct {
 	// Foreground keeps `up` attached: logs stream until Ctrl-C, which also
 	// stops the stack.
 	Foreground bool
-	Out        io.Writer
+	// Verbose streams compose's output instead of hiding it behind spinners.
+	Verbose bool
+	Out     io.Writer
+	// Err receives compose's raw output when it is shown. nil is stderr.
+	Err io.Writer
 }
 
 // RunStack starts an already-configured stack. It writes nothing: the files
@@ -37,22 +43,14 @@ func RunStack(ctx context.Context, opts RunOptions) error {
 		out = io.Discard
 	}
 
-	exists, err := state.StateFileExist(opts.Home.StateFile())
-	if err != nil {
-		return err
-	}
-	if !exists {
-		// Without the recorded answers there is nothing to reconcile the
-		// generated files against, so run cannot vouch for what it would start.
-		return fmt.Errorf("no %s: run kumoss init first", opts.Home.StateFile())
-	}
-	s, err := state.Load(opts.Home.StateFile())
+	s, problems, err := startCheck(opts.Home)
 	if err != nil {
 		return err
 	}
 
-	if problems := Preflight(opts.Home, s); len(problems) > 0 {
-		printProblems(out, problems)
+	t := ui.New(out, nil)
+	if len(problems) > 0 {
+		t.Print(renderProblems(t, problems))
 		return fmt.Errorf("%s", plural(len(problems), "problem", "problems")+" found; the stack was not started")
 	}
 
@@ -68,49 +66,85 @@ func RunStack(ctx context.Context, opts RunOptions) error {
 
 	// No containers means no images either, on a first run or after a down.
 	// It is the only path that pays for a pull.
+	plan := startPlan{foreground: opts.Foreground}
 	if len(rows) == 0 {
-		fmt.Fprintln(out, "No containers yet; pulling the images.")
-		if err := runner.Pull(ctx); err != nil {
-			return err
+		plan.pull = true
+		if !t.Rich {
+			fmt.Fprintln(out, "No containers yet; pulling the images.")
 		}
-		if err := runner.Up(ctx, false, !opts.Foreground); err != nil {
-			return err
+	} else {
+		// Compose compares the service definition, not the bytes of a mounted
+		// file, so an edited config.yaml or .env needs the containers replaced.
+		stale := staleFiles(opts.Home, rows)
+		for _, line := range stale {
+			t.Print(t.Note("warn", "recreating", line))
 		}
-		return started(out, s, opts.Foreground)
+		plan.recreate = len(stale) > 0
 	}
-
-	// Compose compares the service definition, not the bytes of a mounted
-	// file, so an edited config.yaml or .env needs the containers replaced.
-	stale := staleFiles(opts.Home, rows)
-	for _, line := range stale {
-		fmt.Fprintln(out, "recreating:", line)
-	}
-	if err := runner.Up(ctx, len(stale) > 0, !opts.Foreground); err != nil {
+	unready, err := startStack(ctx, t, runner, plan, opts.Verbose, opts.Err)
+	if err != nil {
 		return err
 	}
-	return started(out, s, opts.Foreground)
-}
-
-// started prints where the stack can be reached. Attached, the logs own the
-// terminal until Ctrl-C, so there is no moment to print anything.
-func started(out io.Writer, s *state.State, foreground bool) error {
-	if foreground {
+	if opts.Foreground {
 		return nil
 	}
-	_, err := fmt.Fprint(out, stackURLs(s))
-	return err
+	t.Print(renderStarted(t, s, unready))
+	return nil
 }
 
-// printProblems lists what blocks the run, each with the command that fixes
+// renderProblems lists what blocks the run, each with the command that fixes
 // it. Values are already masked by the checks that produced them.
-func printProblems(w io.Writer, problems []Problem) {
+// startCheck is what run checks before it hands the stack to compose: the
+// recorded answers, and the problems the generated files have against them.
+func startCheck(h home.Home) (*state.State, []Problem, error) {
+	exists, err := state.StateFileExist(h.StateFile())
+	if err != nil {
+		return nil, nil, err
+	}
+	if !exists {
+		// Without the recorded answers there is nothing to reconcile the
+		// generated files against, so run cannot vouch for what it would start.
+		return nil, nil, fmt.Errorf("no %s: run kumoss init first", h.StateFile())
+	}
+	s, err := state.Load(h.StateFile())
+	if err != nil {
+		return nil, nil, err
+	}
+	return s, Preflight(h, s), nil
+}
+
+// Startable is run's check as one error, for a caller that cannot print the
+// whole list: nil when the stack can start, else what is missing and the
+// command that fixes it.
+func Startable(h home.Home) error {
+	_, problems, err := startCheck(h)
+	if err != nil || len(problems) == 0 {
+		return err
+	}
+	msg := problems[0].Message
+	if problems[0].Fix != "" {
+		msg += "; fix with " + problems[0].Fix
+	}
+	if n := len(problems); n > 1 {
+		msg += fmt.Sprintf(" (and %s more: kumoss run lists them)", plural(n-1, "problem", "problems"))
+	}
+	return fmt.Errorf("%s", msg)
+}
+
+func renderProblems(t *ui.Term, problems []Problem) string {
+	var b strings.Builder
 	for _, p := range problems {
-		fmt.Fprintln(w, "-", p.Message)
+		if t.Rich {
+			b.WriteString(t.Note("err", "", p.Message))
+		} else {
+			b.WriteString("- " + p.Message + "\n")
+		}
 	}
-	fmt.Fprintln(w)
+	b.WriteString("\n")
 	for _, fix := range fixes(problems) {
-		fmt.Fprintln(w, "fix with:", fix)
+		b.WriteString(t.Hint("fix with: "+fix, "fix with", fix))
 	}
+	return b.String()
 }
 
 // fixes is the deduplicated command list, in the order the problems appeared,

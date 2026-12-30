@@ -21,9 +21,9 @@ import (
 // Problem is one reason `kumoss run` refuses to start the stack.
 type Problem struct {
 	// Message says what is wrong, naming the file or variable.
-	Message string
+	Message string `json:"message"`
 	// Fix is the command that resolves it.
-	Fix string
+	Fix string `json:"fix"`
 }
 
 // Preflight reports what stands between the recorded answers and a stack that

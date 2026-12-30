@@ -9,6 +9,7 @@ import (
 
 	"github.com/InditexTech/kumoss/client/cli/internal/buildinfo"
 	"github.com/InditexTech/kumoss/client/cli/internal/cli"
+	"github.com/InditexTech/kumoss/client/cli/internal/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -20,8 +21,13 @@ func NewVersionCmd(root *cobra.Command, _ *cli.Flags) *cobra.Command {
 			"The tag is the release version for release builds, else the KUMOSS_TAG\n" +
 			"env var, else \"main\".",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			_, err := fmt.Fprintf(cmd.OutOrStdout(), "kumoss %s (stack %s)\n", buildinfo.Version, buildinfo.KumossTag())
-			return err
+			t := ui.New(cmd.OutOrStdout(), nil)
+			if !t.Rich {
+				_, err := fmt.Fprintf(cmd.OutOrStdout(), "kumoss %s (stack %s)\n", buildinfo.Version, buildinfo.KumossTag())
+				return err
+			}
+			t.Print(t.Wordmark("kumoss " + buildinfo.Version + " · stack " + buildinfo.KumossTag()))
+			return nil
 		},
 	}
 	root.AddCommand(cmd)

@@ -133,8 +133,23 @@ section explains how they fit together.
 * *`kumoss status`, `kumoss doctor`, `kumoss logs` and `kumoss home`
   observe.* None of them writes anything; `doctor` does not even create a
   missing home.
+* *`kumoss`, with no arguments, watches and acts.* It opens a dashboard over
+  the same calls: the `status` table and probes, `logs`, the `doctor` checks,
+  and the `config` sections. From it you can start, stop, restart, and
+  recreate containers, after a confirmation for the destructive ones. It holds
+  no state of its own: each refresh asks `docker compose` again.
 * *`kumoss uninstall` removes.* It deletes the home and its volumes; the
   binary and the pulled images stay.
+
+=== Output for people and for scripts
+
+Every command decides once, at start, whether stdout is a terminal. In a
+terminal it draws tables, coloured checks, and a spinner per long step, and
+hides the raw `docker compose` output unless a step fails or `--verbose` is
+set. Otherwise it prints the same plain text the CLI has always printed, so
+scripts that parse it keep working. `NO_COLOR` turns the colour off and keeps
+the layout. `status` and `doctor` take `--json` for a stable machine-readable form. Errors
+follow the same rule on stderr.
 
 == How the generated files are produced
 
@@ -348,6 +363,8 @@ Then, in order:
 . *Do the files agree?* `kumoss run` names the drift without writing or
   starting anything.
 . *What would it write?* `kumoss init --dry-run` - no side effects.
+. *What did docker do?* Run the failing command again with `--verbose` for the
+  raw compose output, or `--debug` to log each `docker` command the CLI runs.
 . *What does compose think?* `docker compose -f src/docker-compose.yml -f
   compose.override.yml config` from the home root is the only reliable answer to
   "is my mount there?".

@@ -93,6 +93,10 @@ curl -fsSL https://raw.githubusercontent.com/InditexTech/kumoss/main/install.sh 
 kumoss init
 ```
 
+Then run `kumoss` with no arguments for the dashboard:
+
+<img alt="The kumoss dashboard" src="demo/dashboard.gif" width="720">
+
 ## Features
 
 ### 🧭 What the CLI does for you
@@ -103,6 +107,8 @@ kumoss init
 - **Configuration without rebuilds.** The generated `config.yaml` is bind-mounted over the path the core already reads, so a change needs `docker compose up -d --force-recreate core`, never an image build.
 - **Idempotent.** Every step is safe to repeat; a failed run is fixed by running it again, and an existing install is offered a reconfigure or a keep.
 - **Refuses to start a stack that cannot work.** `kumoss run` reconciles the recorded answers against the generated files and the credentials they need, and names the command that fixes each problem instead of handing compose a stack that boots into an error.
+- **A dashboard for the running stack.** Bare `kumoss` opens a full-screen view with the live service table, the logs of every container (with a filter), the doctor checks and the config sections. You can start, stop, restart and recreate containers from it, and it asks before anything destructive.
+- **Readable output, scriptable when piped.** In a terminal, commands show spinners, tables and coloured checks. Piped, they print the plain text that scripts already parse. `NO_COLOR` turns the colour off. `status` and `doctor` also take `--json`.
 - **Says what the machine is missing.** `kumoss doctor` checks docker, Compose, the daemon and the home in one pass, so "it will not start" becomes a named failure instead of a guess. It only reads.
 
 ### 🏢 Designed to fit the stack you already run
@@ -216,9 +222,52 @@ integration.
 `kumoss --help` lists the commands; `kumoss help --all` lists every flag of every
 command, grouped.
 
+### Global flags and output
+
+| Flag / variable      | Effect                                                                     |
+| -------------------- | -------------------------------------------------------------------------- |
+| `-v`, `--verbose`    | Stream the raw `docker compose` output instead of collapsing it into spinners |
+| `--debug`            | Log every docker command the CLI runs, with timestamps, on stderr           |
+| `--version`          | Same as `kumoss version`                                                    |
+| `NO_COLOR=1`         | No colour; in a terminal the layout stays the same                          |
+| `KUMOSS_THEME`       | `dark` or `light`, when the terminal's background is detected wrongly       |
+
+Output adapts to where it goes. In a terminal, long steps such as pulling
+images or recreating containers show a spinner each, and their raw output stays
+hidden. If a step fails, the last 20 lines of its output are printed under it.
+When stdout is not a terminal, every command prints the same plain text as
+before, without colour, so `kumoss status | grep core` keeps working.
+
+`kumoss completion bash|zsh|fish|powershell|nushell` prints a shell completion
+script. `kumoss config <TAB>` completes the section names.
+
+### `kumoss` (the dashboard)
+
+`kumoss` with no arguments, or `kumoss ui`, opens a full-screen dashboard. When
+stdout is not a terminal, bare `kumoss` prints the help instead, and `kumoss ui`
+exits with an error.
+
+| Tab          | Shows                                                         | Keys                                             |
+| ------------ | ------------------------------------------------------------- | ------------------------------------------------ |
+| **1 Status** | The service table and the health probes, refreshed every 5 s  | `r` restart, `s` start, `x` stop, `R` recreate, `enter` the service's logs |
+| **2 Logs**   | The logs of the whole stack, or of one service, followed live | `[` / `]` change service, `f` follow, `/` filter |
+| **3 Doctor** | The `kumoss doctor` checks                                    | `g` refresh                                      |
+| **4 Config** | The `kumoss config` sections                                  | `enter` reconfigure one, `i` run the init wizard |
+
+`tab` or `1`–`4` switch tabs, `?` shows every key, and `q` quits. `u` and `D`
+bring the whole stack up and down. Stop, down and recreate ask for confirmation
+first. `uninstall` is not available from the dashboard. The config forms and the
+wizard run in the normal terminal and return to the dashboard when they finish.
+
 ### `kumoss init`
 
 Install or reconfigure the stack. See [How it works](#how-it-works).
+
+The wizard shows its sections across the top (LLM, Git, Storage, Cloud, Engine,
+Notifications) with the current one highlighted. After the last section, a
+review screen lists every answer. Secrets appear only as `set` or `not set`. From
+there you can write the files or reopen any section. After writing, `init` lists
+the files it wrote.
 
 | Flag             | Default      | Effect                                                                 |
 | ---------------- | ------------ | ---------------------------------------------------------------------- |
@@ -226,9 +275,10 @@ Install or reconfigure the stack. See [How it works](#how-it-works).
 | `--foreground`   | off          | Stream logs instead of detaching; Ctrl-C also stops the stack          |
 | `--certs`         | off          | Trust this host's CA roots in `core` and `searxng`, behind a TLS proxy |
 
-Once the stack is up it prints the app, Langfuse and RustFS console addresses.
-With
-`--foreground` the logs own the terminal, so the list is not printed.
+Once the stack is up it waits up to three minutes for the services to report
+healthy, then prints the app, Langfuse and RustFS console addresses. A service
+that is still not healthy is named, with the `kumoss logs -f` command to watch it.
+With `--foreground` the logs own the terminal, so the list is not printed.
 
 ### `kumoss run`
 
@@ -354,7 +404,14 @@ One screen for the whole stack:
 
 ```bash
 kumoss status
+kumoss status --json | jq '.services[] | select(.state != "running")'
 ```
+
+| Flag     | Effect                                                                   |
+| -------- | ------------------------------------------------------------------------ |
+| `--json` | Print the same report as JSON: `services`, `probes`, `pending_recreate`, `skipped` |
+
+<img alt="kumoss status" src="demo/status.gif" width="720">
 
 ### `kumoss doctor`
 
@@ -376,7 +433,15 @@ reads: doctor writes nothing, and never creates the managed home.
   `KUMOSS_HOME` when the root was not the default.
 
 Every check is printed, so one failure does not hide the rest, and the command
-exits non-zero if any failed.
+exits non-zero if any failed. In a terminal, a failed check also gets a "How to
+fix" section underneath.
+
+| Flag     | Effect                                                                      |
+| -------- | --------------------------------------------------------------------------- |
+| `--json` | Print the checks as JSON. The exit status is the same as without the flag   |
+
+The samples below are the plain output, which is what you get when the output
+is piped.
 
 ```console
 $ kumoss doctor
@@ -580,6 +645,8 @@ dc config                         # the fully merged stack
 | A cloud credential file is not found       | The wizard checks the GCP key file as you enter it; for a path edited into `kumoss.yaml` by hand, re-run `kumoss config cloud`, or paste the GCP JSON inline |
 | The engine cannot read a mounted key file  | The `iac` container runs as uid `10001`: `chmod o+r` the file on the host, or paste the GCP JSON inline |
 | `bubbletea: could not open TTY`            | `kumoss init` needs a terminal; headless mode is not implemented    |
+| Colours unreadable on a light terminal     | The background was detected as dark: `export KUMOSS_THEME=light`     |
+| A step failed but its output was hidden    | Run it again with `--verbose` to stream everything, or `--debug` to see each docker command |
 
 When a stack will not start at all, `kumoss doctor` turns the daemon, Compose
 and home rows into one named line each.
@@ -609,6 +676,11 @@ go build ./... && go vet ./... && go test ./...
 gofmt -l .                        # must print nothing
 ```
 
+The dashboard's status tab and the shared renderers have golden files under
+`testdata/`. After an intended change to the output, regenerate them with
+`go test ./internal/ui ./internal/dashboard -update` and review the diff. The GIFs in `demo/` are
+recorded with VHS against a fake docker; see [demo/README.md](demo/README.md).
+
 The suite needs no network, Docker daemon or TTY: every side effect goes through
 an injected seam (`tui.UI`, `render.Download`, `docker.Runner`, `io.Writer`).
 `--dry-run` swaps each writer for its pure `Render` counterpart. Commit subjects
@@ -634,7 +706,7 @@ The full documentation is published at **[inditextech.github.io/kumoss](https://
 | **Live credential validation**                    | Planned     | Run it against your providers and report what fails        |
 | **AWS named profiles in the wizard**              | Planned     | The `~/.aws` mount has to land on the container's own home before an SSO profile can resolve its token cache |
 | **Preflight checks**                              | Planned     | Share the host conditions that break a start               |
-| **Wizard polish: step sidebar, back navigation**  | Planned     | Describe where you got lost                                |
+| **Wizard polish: back navigation within a section** | Planned   | Describe where you got lost                                |
 | **Published docs page for the CLI**               | Planned     | Contribute examples from your own setup                    |
 
 The roadmap states intent, not commitment. See the full
@@ -644,7 +716,7 @@ opportunity.
 
 ## Built with
 
-[Go](https://go.dev/) · [Cobra](https://github.com/spf13/cobra) · [Bubble Tea](https://github.com/charmbracelet/bubbletea) · [Huh](https://github.com/charmbracelet/huh) · [Lip Gloss](https://github.com/charmbracelet/lipgloss) · [GoReleaser](https://goreleaser.com/) · [Docker Compose](https://docs.docker.com/compose/)
+[Go](https://go.dev/) · [Cobra](https://github.com/spf13/cobra) · [Fang](https://github.com/charmbracelet/fang) · [Bubble Tea](https://github.com/charmbracelet/bubbletea) · [Bubbles](https://github.com/charmbracelet/bubbles) · [Huh](https://github.com/charmbracelet/huh) · [Lip Gloss](https://github.com/charmbracelet/lipgloss) · [Glamour](https://github.com/charmbracelet/glamour) · [Log](https://github.com/charmbracelet/log) · [VHS](https://github.com/charmbracelet/vhs) · [GoReleaser](https://goreleaser.com/) · [Docker Compose](https://docs.docker.com/compose/)
 
 ## Security
 

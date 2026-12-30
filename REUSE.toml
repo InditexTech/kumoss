@@ -32,6 +32,13 @@ path = [
 SPDX-FileCopyrightText = "2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)"
 SPDX-License-Identifier = "Apache-2.0"
 
+# Golden files hold the exact expected output, so a header would be part of
+# what the test compares; the demo GIFs are recordings of the CLI.
+[[annotations]]
+path = ["client/cli/**/testdata/*.golden", "client/cli/demo/*.gif"]
+SPDX-FileCopyrightText = "2026 INDUSTRIA DE DISEÑO TEXTIL S.A. (INDITEX S.A.)"
+SPDX-License-Identifier = "Apache-2.0"
+
 # Helm templates: a comment header would be rendered into every manifest.
 [[annotations]]
 path = ["charts/**/templates/**"]

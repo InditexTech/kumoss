@@ -17,6 +17,7 @@ import (
 	"github.com/InditexTech/kumoss/client/cli/internal/buildinfo"
 	"github.com/InditexTech/kumoss/client/cli/internal/home"
 	"github.com/InditexTech/kumoss/client/cli/internal/state"
+	"github.com/InditexTech/kumoss/client/cli/internal/ui"
 )
 
 // DoctorOptions is the resolved input to RunDoctor.
@@ -32,13 +33,34 @@ type DoctorOptions struct {
 	LookPath func(string) (string, error)
 	Output   func(ctx context.Context, name string, args ...string) (string, error)
 	Out      io.Writer
+	// JSON prints the report as one JSON object instead of the text layout.
+	JSON bool
 }
 
 // Check is one line of the doctor report.
 type Check struct {
-	Label  string // what was checked, e.g. "docker compose"
-	OK     bool   // false marks the line FAIL
-	Detail string // the version, the path, or why it failed
+	Label  string `json:"label"`  // what was checked, e.g. "docker compose"
+	OK     bool   `json:"ok"`     // false marks the line FAIL
+	Detail string `json:"detail"` // the version, the path, or why it failed
+}
+
+// DoctorReport is every check doctor made, collected before any of it is
+// printed so the text and the JSON say the same thing.
+type DoctorReport struct {
+	Version string  `json:"version"`
+	Stack   string  `json:"stack"`
+	Checks  []Check `json:"checks"`
+	// Installed is false for a home that never ran init. That is a pass: the
+	// files are only checked once there are files.
+	Installed bool   `json:"installed"`
+	InitHint  string `json:"init_hint,omitempty"`
+	// InitCommand is the command alone, for the styled hint.
+	InitCommand string `json:"init_command,omitempty"`
+	StateFile   string `json:"state_file"`
+	// Problems are the generated files that disagree with kumoss.yaml, each
+	// with the command that rewrites them.
+	Problems []Problem `json:"problems"`
+	Failed   int       `json:"failed"`
 }
 
 // RunDoctor checks what the stack needs from the machine, then the generated
@@ -50,6 +72,35 @@ func RunDoctor(ctx context.Context, opts DoctorOptions) error {
 	if out == nil {
 		out = io.Discard
 	}
+	t := ui.New(out, nil)
+	if opts.JSON {
+		// JSON is for a program: no spinner frames ahead of the object.
+		t = ui.Plain(out)
+	}
+	var report *DoctorReport
+	err := t.Spin(ctx, "Checking docker and the generated files…", func(ctx context.Context) error {
+		var err error
+		report, err = CollectDoctor(ctx, opts)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if opts.JSON {
+		if err := writeJSON(out, report); err != nil {
+			return err
+		}
+	} else {
+		t.Print(RenderDoctor(t, report))
+	}
+	if report.Failed == 0 {
+		return nil
+	}
+	return fmt.Errorf("%s failed", plural(report.Failed, "check", "checks"))
+}
+
+// CollectDoctor runs every check without printing any of them.
+func CollectDoctor(ctx context.Context, opts DoctorOptions) (*DoctorReport, error) {
 	lookPath := opts.LookPath
 	if lookPath == nil {
 		lookPath = exec.LookPath
@@ -58,17 +109,22 @@ func RunDoctor(ctx context.Context, opts DoctorOptions) error {
 	if output == nil {
 		output = runOutput
 	}
-
-	fmt.Fprintf(out, "Kumoss %s (stack %s)\n\n", buildinfo.Version, buildinfo.KumossTag())
-
-	checks := []Check{
-		checkBinary("docker", lookPath, output),
-		checkCompose(ctx, lookPath, output),
-		checkDaemon(ctx, output),
-		checkHome(opts.Home),
+	r := &DoctorReport{
+		Version: buildinfo.Version,
+		Stack:   buildinfo.KumossTag(),
+		Checks: []Check{
+			checkBinary("docker", lookPath, output),
+			checkCompose(ctx, lookPath, output),
+			checkDaemon(ctx, output),
+			checkHome(opts.Home),
+		},
+		StateFile: opts.Home.StateFile(),
+		Problems:  []Problem{},
 	}
-	for _, c := range checks {
-		printCheck(out, c)
+	for _, c := range r.Checks {
+		if !c.OK {
+			r.Failed++
+		}
 	}
 
 	// The files are checked only once a home exists: an install that never ran
@@ -76,27 +132,94 @@ func RunDoctor(ctx context.Context, opts DoctorOptions) error {
 	// reports the machine checks above, which is what a fresh machine needs.
 	exists, err := state.StateFileExist(opts.Home.StateFile())
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !exists {
-		fmt.Fprintf(out, "\nNo %s yet. %s\n", opts.Home.StateFile(), initHint(opts.Home, opts.Source))
-		return failed(checks)
+		r.InitHint = initHint(opts.Home, opts.Source)
+		r.InitCommand = initCommand(opts.Home, opts.Source)
+		return r, nil
 	}
-
+	r.Installed = true
 	s, err := state.Load(opts.Home.StateFile())
 	if err != nil {
-		return err
+		// A broken kumoss.yaml is one more failed check, not a reason to hide
+		// the machine checks already made.
+		r.Problems = append(r.Problems, Problem{
+			Message: fmt.Sprintf("%s cannot be read: %v", opts.Home.StateFile(), err),
+			Fix:     "kumoss init",
+		})
+		r.Failed++
+		return r, nil
 	}
-	problems := Preflight(opts.Home, s)
-	if len(problems) == 0 {
-		printCheck(out, Check{Label: "generated files", OK: true, Detail: "agree with kumoss.yaml"})
-		return failed(checks)
+	r.Problems = append(r.Problems, Preflight(opts.Home, s)...)
+	if len(r.Problems) > 0 {
+		// Every drifted file is one failed check: they share the fix list.
+		r.Failed++
 	}
-	for _, p := range problems {
-		printCheck(out, Check{Label: "generated files", Detail: p.Message + " (" + p.Fix + ")"})
+	return r, nil
+}
+
+// RenderDoctor lays the report out for t. A terminal gets the checks grouped,
+// with the fixes as rendered Markdown; anything else the "ok"/"FAIL" column
+// the CLI always printed.
+func RenderDoctor(t *ui.Term, r *DoctorReport) string {
+	return t.Banner(r.Version, r.Stack) + "\n" + RenderDoctorChecks(t, r)
+}
+
+// RenderDoctorChecks is the report without the banner, for a view that
+// already shows the version.
+func RenderDoctorChecks(t *ui.Term, r *DoctorReport) string {
+	var b strings.Builder
+	if t.Rich {
+		b.WriteString(t.Heading("Machine"))
 	}
-	checks = append(checks, Check{Label: "generated files"})
-	return failed(checks)
+	for _, c := range r.Checks {
+		b.WriteString(t.Check(c.OK, c.Label, c.Detail))
+	}
+	if t.Rich {
+		b.WriteString("\n")
+		b.WriteString(t.Heading("Install"))
+	}
+	if !r.Installed {
+		if t.Rich {
+			b.WriteString(t.Note("info", "", "No "+r.StateFile+" yet."))
+			b.WriteString(t.Hint("", "install it with", r.InitCommand))
+			return b.String()
+		}
+		fmt.Fprintf(&b, "\nNo %s yet. %s\n", r.StateFile, r.InitHint)
+		return b.String()
+	}
+	if len(r.Problems) == 0 {
+		b.WriteString(t.Check(true, "generated files", "agree with kumoss.yaml"))
+		return b.String()
+	}
+	for _, p := range r.Problems {
+		detail := p.Message + " (" + p.Fix + ")"
+		if t.Rich {
+			detail = p.Message
+		}
+		b.WriteString(t.Check(false, "generated files", detail))
+	}
+	if t.Rich {
+		b.WriteString(t.Markdown(fixesMarkdown(r.Problems)))
+	}
+	return b.String()
+}
+
+// fixesMarkdown lists each distinct fix once, with the problems it resolves.
+func fixesMarkdown(problems []Problem) string {
+	var b strings.Builder
+	b.WriteString("### How to fix\n\n")
+	for _, fix := range fixes(problems) {
+		n := 0
+		for _, p := range problems {
+			if p.Fix == fix {
+				n++
+			}
+		}
+		fmt.Fprintf(&b, "- `%s` rewrites %s\n", fix, plural(n, "problem", "problems"))
+	}
+	return b.String()
 }
 
 // initHint is the command that creates the missing home. The default root needs
@@ -104,33 +227,17 @@ func RunDoctor(ctx context.Context, opts DoctorOptions) error {
 // supported way to pick another home, and it still works with the flag hidden.
 func initHint(h home.Home, src home.Source) string {
 	if src == home.SourceDefault {
-		return "Run kumoss init."
+		return "Run " + initCommand(h, src) + "."
 	}
-	return "Run KUMOSS_HOME=" + h.Root + " kumoss init to install into this home."
+	return "Run " + initCommand(h, src) + " to install into this home."
 }
 
-// failed returns an error naming how many required checks failed, so the exit
-// status matches the report.
-func failed(checks []Check) error {
-	n := 0
-	for _, c := range checks {
-		if !c.OK {
-			n++
-		}
+// initCommand is initHint's command alone, for the styled hint.
+func initCommand(h home.Home, src home.Source) string {
+	if src == home.SourceDefault {
+		return "kumoss init"
 	}
-	if n == 0 {
-		return nil
-	}
-	return fmt.Errorf("%s failed", plural(n, "check", "checks"))
-}
-
-// printCheck writes one aligned line: ok or FAIL, the label, then the detail.
-func printCheck(w io.Writer, c Check) {
-	mark := "ok  "
-	if !c.OK {
-		mark = "FAIL"
-	}
-	fmt.Fprintf(w, "%-4s %-16s %s\n", mark, c.Label, c.Detail)
+	return "KUMOSS_HOME=" + h.Root + " kumoss init"
 }
 
 // checkBinary reports whether name is on PATH, with its version when the binary

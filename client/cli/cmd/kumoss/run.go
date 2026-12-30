@@ -28,12 +28,17 @@ func NewRunCmd(root *cobra.Command, flags *cli.Flags) *cobra.Command {
 			"after the container that mounts it, since compose compares the service\n" +
 			"definition and would otherwise keep the old values.\n\n" +
 			"That is detached (`docker compose up -d`) unless --foreground is given,\n" +
-			"which streams the logs until Ctrl-C also stops the stack.",
+			"which streams the logs until Ctrl-C also stops the stack.\n\n" +
+			"On a terminal each step runs behind a spinner, with compose's output\n" +
+			"hidden unless it fails or --verbose is given, and a detached start\n" +
+			"waits up to three minutes for the services to be healthy.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return pipeline.RunStack(cmd.Context(), pipeline.RunOptions{
 				Home:       flags.Home,
 				Foreground: flags.Foreground,
+				Verbose:    flags.Verbose,
 				Out:        cmd.OutOrStdout(),
+				Err:        cmd.ErrOrStderr(),
 			})
 		},
 	}

@@ -11,6 +11,7 @@ import (
 )
 
 func NewStatusCmd(root *cobra.Command, flags *cli.Flags) *cobra.Command {
+	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "status",
 		Short: "Show the stack's state, health and pending changes",
@@ -21,14 +22,17 @@ func NewStatusCmd(root *cobra.Command, flags *cli.Flags) *cobra.Command {
 			"optional pieces an init left unset.\n\n" +
 			"Finally it names any generated file changed after its container was\n" +
 			"created: compose compares the service definition, not the bytes of a\n" +
-			"mounted file, so those changes are not live until a recreate.",
+			"mounted file, so those changes are not live until a recreate.\n\n" +
+			"With --json the same report is printed as one JSON object, for scripts.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return pipeline.RunStatus(cmd.Context(), pipeline.StatusOptions{
 				Home: flags.Home,
 				Out:  cmd.OutOrStdout(),
+				JSON: asJSON,
 			})
 		},
 	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the report as JSON")
 	root.AddCommand(cmd)
 	return cmd
 }
